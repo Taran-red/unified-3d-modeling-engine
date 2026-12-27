@@ -237,6 +237,24 @@ files in [samples/](../samples)).
 - The `loading_docks` check measures each dock from its own solids and says what runs into it. Plans name each dock with its height above the yard.
 - Example: `jobs/examples/demo-loading-docks-r1.json`.
 
+### Pipe racks, and many lines at once
+```json
+{"op": "pipe_rack", "name": "Rack", "container": "$grade", "at_mm": {"grid": "A/1"}, "width_mm": 6000, "bay_mm": 6000, "bays": 6, "levels_mm": [4800, 6300],
+ "column": "HEB240", "beam": "HEA240", "stringer": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4}, "as": "rack"},
+{"op": "rack_lines", "rack": "$rack", "level": 1, "lines": [{"name": "P-101", "size": "DN200", "as": "p101"}, {"name": "P-102", "size": "DN150"}, {"name": "P-105", "size": "DN50", "from_mm": 11500}]}
+```
+- `pipe_rack` makes frames of two columns with a beam at every level, stringers along it, beams between the frames, base plates and braces. `at_mm` is the middle of its
+  first column; it runs to +X unless `direction_deg` says otherwise, and its width lies to the left of that. `levels_mm` are the tops of the beams. [Usual sizes](https://www.whatispiping.com/rack-piping)
+  are frames 6 m apart, 6, 8 or 10 m wide, up to four levels. **No strength is calculated**: the sections come from you.
+- `rack_lines` lays lines side by side on one level: one step per level, in the order given from the row of columns at `at_mm`. Put big pipes near the columns. They keep
+  half of one's flange, half the other pipe and 25 mm between them (`flange` says whose flanges, PN16 unless given), or `spacing_mm` from middle to middle.
+- Lines run from end to end and 500 mm past it (`beyond_mm`), or from `from_mm` to `to_mm` along the rack. Each is an ordinary `pipe`: it can have `valves`, a branch can start
+  `on` it by its `as`, and it gets its row in the pipe list and its isometric.
+- A pipe that would span too far for its size is refused, and the message says to add `beams_between`. The table is for steel pipe full of water; `most_span_mm` is for a calculated span.
+- The `pipe_racks` check measures every part of the steel, and `rack_lines` whether each line lies on the beams, keeps its distance and spans no more than allowed. Leave the
+  free height under the lowest beam that what passes below needs.
+- Example: `jobs/examples/demo-pipe-rack-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
@@ -386,6 +404,8 @@ near the building? By default it only warns (`warnings` in the result, and the p
   where there is no room. Valves have their names too. Not at scales smaller than 1:200. When a name fits nowhere the job fails: draw at a
   larger scale.
 - **Pipes** on elevations and sections: every line and valve that can be seen there has its name, once; what a wall or a tank hides has none.
+  Of pipes side by side on a rack, seen from the side, only those that show at least 0.7 mm of their width on paper are named (thinner pipes when nearly all of them shows);
+  the plan and the view along the rack name them all.
 - **Heights of pipes** on plans, elevations and sections: every stretch of a line that stays level has "CL 2600" beside it, the height of
   the pipe's centre line in mm above the floor of the storey it is on; a note on the sheet says so. A stretch ends where the line climbs. Stretches
   shorter than 8 mm on paper have none, and one without room is left out with a warning. For the bottom of the pipe, take off half its outside diameter.

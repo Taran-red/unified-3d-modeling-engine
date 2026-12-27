@@ -130,6 +130,18 @@ def test_every_pipe_in_a_tight_rack_gets_its_name():
     assert pk.label_problems(read_back, wanted, 0, 3000, at100, []) == []
 
 
+def test_names_on_a_long_rack_are_found_quickly():  # 21 s for one sheet before places were tried in batches
+    import time
+    round_pad = lambda x, y: [((x + 3 * np.cos(a), y + 3 * np.sin(a)), (x + 3 * np.cos(b), y + 3 * np.sin(b))) for a, b in zip(np.linspace(0, 6.2, 300), np.linspace(0, 6.2, 300)[1:])]  # noqa: E731
+    pads = [round_pad(60 * i, y) for i in range(7) for y in (-6, 66)]
+    lines = [line(y, 0, 360, 1.2) for y in range(0, 60, 6)]
+    edges = [((x, r["straights"][0][0][1] + s), (x + 3.6, r["straights"][0][0][1] + s)) for r in lines for s in (-1.2, 1.2) for x in np.arange(0, 360, 3.6)]
+    began = time.perf_counter()
+    got = pp.place(lines, pads, edges, [])
+    assert time.perf_counter() - began < 4
+    assert all(got) and len({g["text"] for g in got}) == 10
+
+
 # ---- the check
 
 def rectangle(x0, y0, x1, y1):

@@ -264,6 +264,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   "canopy": {"out_mm": 3000, "clear_mm": 4700}}` makes the pit, leveller, bumpers and canopy at a door; don't add `pit` or `slab_opening` for it. The floor must reach the outside of
   the door's wall (in a hall about 600 mm past the grid line), `clear_mm` counts from the yard, and the yard slab goes in `{"query": "IfcSite"}`. Ask for the dock height and the
   leveller's size; if you guess them, say so. Example: `jobs/examples/demo-loading-docks-r1.json`.
+- **Pipe racks**: `{"op": "pipe_rack", "name": "Rack", "container": "$grade", "at_mm": {"grid": "A/1"}, "width_mm": 6000, "bay_mm": 6000, "bays": 6, "levels_mm": [4800, 6300], "column": "HEB240",
+  "beam": "HEA240", "stringer": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4}, "as": "rack"}`, then one step per level for all its lines:
+  `{"op": "rack_lines", "rack": "$rack", "level": 1, "lines": [{"name": "P-101", "size": "DN200", "as": "p101"}, {"name": "P-102", "size": "DN100"}]}`. It spaces them by their flanges; don't work out
+  coordinates or add `supports` for them. A branch to equipment is a `pipe` with `"from": {"on": "$p101", ...}`: leave upwards (`"facing": "+z"`), cross over the other lines and go down outside
+  the rack. If a small pipe spans too far, give the rack more `beams_between`. Sections are the engineer's to choose; if you guess them, say so. Example: `jobs/examples/demo-pipe-rack-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:
@@ -317,7 +322,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     With plans comes a door and window schedule: one mark per size and kind (D1, W1), a tag beside each on the plans, a last sheet
     with sizes, sills, storeys and quantities, and `schedule.csv`. `"schedule": false` leaves it out. The marks aren't written
     into the model.
-    On plans, windows, beams, rafters, braces and pipes above the cut (1.2 m over the floor) are dashed and each `pipe` run has its name and size beside it, each valve its name; elevations and sections name the runs and valves that can be seen there. Every level stretch has its height ("CL 2600": the centre line, mm above its floor). So
+    On plans, windows, beams, rafters, braces and pipes above the cut (1.2 m over the floor) are dashed and each `pipe` run has its name and size beside it, each valve its name; elevations and sections name the runs and valves that can be seen there (on a rack seen from the side, not the thin strips of pipes behind others). Every level stretch has its height ("CL 2600": the centre line, mm above its floor). So
     give runs and valves short names ("P-101", "V-101"). "no label at ..." from the `pipe_plans` or `pipe_views` check means there was no room: use a larger scale.
     What `insert_step` and `insert_assembly` put in has its `name` on the drawings too, and a line in an equipment list (last sheets and
     `equipment.csv`: size, x and y of its middle, base above its floor). So name it as the user would ("Pump P-101"). `"equipment": true` names

@@ -221,59 +221,113 @@ def _box(at, half, way, high=HIGH):
     return np.array([at + i * half * way + j * high * side for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
 
-def _crossings(at, half, way, p, q):
-    """How many of the pieces p-q touch the words' box."""
-    if not len(p):
-        return 0
-    turn = np.stack([way, [-way[1], way[0]]])
-    a, b = (p - at) @ turn.T, (q - at) @ turn.T
-    d, room = b - a, np.array([half, HIGH + 0.25])
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t0, t1 = (-room - a) / d, (room - a) / d
-    still = np.abs(d) < 1e-9
-    first = np.where(still, np.where(np.abs(a) <= room, -np.inf, np.inf), np.minimum(t0, t1)).max(1)
-    last = np.where(still, np.where(np.abs(a) <= room, np.inf, -np.inf), np.maximum(t0, t1)).min(1)
-    return int(((first <= last) & (last >= 0) & (first <= 1)).sum())
+class _Edges:
+    """Straight pieces ((point, point) lists, one for each outline), kept so that those near some words are found at once."""
+
+    def __init__(self, outlines):
+        kept = [np.array(o, float).reshape(-1, 2, 2) for o in outlines if len(o)]
+        e = np.concatenate(kept) if kept else np.empty((0, 2, 2))
+        self.p, self.q, self.many = e[:, 0], e[:, 1], len(kept)
+        self.owner = np.repeat(np.arange(len(kept)), [len(o) for o in kept])
+        self.shapes = shapely.linestrings(e)
+        self.tree = shapely.STRtree(self.shapes)
+
+    def _near(self, lo, hi):
+        """Pairs (which box, which piece) whose surroundings meet. lo, hi: the corners of the boxes."""
+        return self.tree.query(shapely.box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1]))
+
+    def crossings(self, at, half, way):
+        """How many of the pieces touch the words' box, for words at each of many places."""
+        room, side = np.array([half, HIGH + 0.25]), np.stack([-way[:, 1], way[:, 0]], 1)
+        reach = np.abs(way) * room[0] + np.abs(side) * room[1] + 1e-6
+        i, j = self._near(at - reach, at + reach)
+        turned = lambda v: np.stack([(v * way[i]).sum(1), (v * side[i]).sum(1)], 1)  # noqa: E731
+        a, b = turned(self.p[j] - at[i]), turned(self.q[j] - at[i])
+        d = b - a
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t0, t1 = (-room - a) / d, (room - a) / d
+        still = np.abs(d) < 1e-9
+        first = np.where(still, np.where(np.abs(a) <= room, -np.inf, np.inf), np.minimum(t0, t1)).max(1, initial=-np.inf)
+        last = np.where(still, np.where(np.abs(a) <= room, np.inf, -np.inf), np.maximum(t0, t1)).min(1, initial=np.inf)
+        return np.bincount(i[(first <= last) & (last >= 0) & (first <= 1)], minlength=len(at))
+
+    def around(self, at):
+        """Is each of many places inside one of the outlines?"""
+        if not self.many or not len(at):
+            return np.zeros(len(at), bool)
+        far = np.stack([np.full(len(at), max(self.p[:, 0].max(), self.q[:, 0].max()) + 1), at[:, 1]], 1)
+        i, j = self._near(np.minimum(at, far), np.maximum(at, far))
+        (x, y), p, q = at[i].T, self.p[j], self.q[j]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            hit = ((p[:, 1] > y) != (q[:, 1] > y)) & (x < p[:, 0] + (q[:, 0] - p[:, 0]) * (y - p[:, 1]) / (q[:, 1] - p[:, 1]))
+        times = np.bincount(i[hit] * self.many + self.owner[j[hit]], minlength=len(at) * self.many)
+        return (times.reshape(len(at), self.many) % 2).any(1)
+
+    def closer(self, shape, than):
+        near = self.tree.query(shape, predicate="dwithin", distance=than)
+        return bool(len(near)) and float(shapely.distance(shape, self.shapes[near]).min()) < than
 
 
-def _inside(at, p, q):
-    x, y = at
-    hit = (p[:, 1] > y) != (q[:, 1] > y)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return bool((hit & (x < p[:, 0] + (q[:, 0] - p[:, 0]) * (y - p[:, 1]) / (q[:, 1] - p[:, 1]))).sum() % 2)
-
-
-def _ends(pieces):
-    e = np.array(pieces, float).reshape(-1, 2, 2)
-    return e[:, 0], e[:, 1]
-
-
-def _from(point, a, b):
+def _from(points, a, b):
+    """How far each of the points is from the piece a-b."""
     a, d = np.asarray(a, float), np.subtract(b, a)
-    return float(np.linalg.norm(point - a - d * min(1.0, max(0.0, float((point - a) @ d / max(d @ d, 1e-12))))))
+    along = np.clip((points - a) @ d / max(d @ d, 1e-12), 0.0, 1.0)
+    return np.linalg.norm(points - a - along[:, None] * d, axis=1)
 
 
 INSIDE = 0.8  # of a pipe's half width: where the dot of a leader lands, so that it can't be on something behind the pipe
 
 
+# how a label can stand off its pipe: (how far, which side, how far along the end of its leader)
+OFFSETS = np.array([(off, s, aside) for off in (*np.arange(0, LEADER_FROM, 0.75), *np.arange(LEADER_FROM + 0.5, REACH, 1.5)) for s in (-1, 1)
+                    for aside in ((0, 1, -1) if off > LEADER_FROM else (0,))])  # words beside the end of their leader let others past
+
+
 def _tries(run):
-    """Every place worth trying for a label: (cost, middle, way of the words, how far off its pipe, point on the pipe)."""
+    """Every place worth trying for a label, the best first: arrays of (cost, middle, way of the words, how far off its pipe, point on the pipe)."""
+    parts = [*_along(run)]
+    others = [*_beside(run)]
+    if others:
+        parts.append(tuple(np.array(c, float) for c in zip(*others)))
+    if not parts:
+        return np.empty(0), np.empty((0, 2)), np.empty((0, 2)), np.empty(0), np.empty((0, 2))
+    cost, at, way, off, on = (np.concatenate(c) for c in zip(*parts))
+    order = np.argsort(cost, kind="stable")
+    return cost[order], at[order], way[order], off[order], on[order]
+
+
+def _run(a, b):
+    """(a, b, how long, the way its words read) of a straight pipe on paper."""
+    a, b = np.array(a), np.array(b)
+    size = float(np.linalg.norm(b - a))
+    way = (b - a) / size
+    if way[0] < -1e-6 or abs(way[0]) <= 1e-6 and way[1] > 0:  # read from below or from the right
+        way = -way
+    return a, b, size, way
+
+
+def _along(run):
+    """The places along each straight pipe, as arrays."""
+    half = wide(run["text"]) / 2
+    off, s, aside = OFFSETS.T
+    for a, b, r in run["straights"]:
+        a, b, size, way = _run(a, b)
+        side = np.array([-way[1], way[0]])
+        k = np.linspace(0, 1, max(3, 2 * int(size / 3) + 1))[:, None]
+        over = np.maximum(0.0, half - np.minimum(k, 1 - k) * size)  # words that run past the pipe's end
+        cost = (off + 0.8 * over * (aside == 0) + 3 * np.abs(k - 0.5) + 0.3 * (s > 0) + 3 * (off > LEADER_FROM) + 2 * np.abs(aside) - min(size, 60) / 30)
+        on = (a + (b - a) * k)[:, None]
+        at = on + (s * (r + GAP + HIGH + off))[:, None] * side + (aside * (half + 0.5))[:, None] * way
+        dot = on + (s * INSIDE * r)[:, None] * side
+        yield cost.ravel(), at.reshape(-1, 2), np.tile(way, (cost.size, 1)), np.tile(off, len(k)), dot.reshape(-1, 2)
+
+
+def _beside(run):
+    """The other places: just inside the ends of a short pipe, around a riser, and in and around a valve or a machine."""
     half = wide(run["text"]) / 2
     for a, b, r in run["straights"]:
-        a, b = np.array(a), np.array(b)
-        size = float(np.linalg.norm(b - a))
-        way = (b - a) / size
-        if way[0] < -1e-6 or abs(way[0]) <= 1e-6 and way[1] > 0:  # read from below or from the right
-            way = -way
+        a, b, size, way = _run(a, b)
         side = np.array([-way[1], way[0]])
-        for k in np.linspace(0, 1, max(3, 2 * int(size / 3) + 1)):
-            on = a + (b - a) * k
-            over = max(0.0, half - min(k, 1 - k) * size)  # words that run past the pipe's end
-            for off in (*np.arange(0, LEADER_FROM, 0.75), *np.arange(LEADER_FROM + 0.5, REACH, 1.5)):
-                for s in (-1, 1):
-                    for aside in (0, 1, -1) if off > LEADER_FROM else (0,):  # words beside the end of their leader let others past
-                        yield (off + 0.8 * over * (not aside) + 3 * abs(k - 0.5) + 0.3 * (s > 0) + 3 * (off > LEADER_FROM) + 2 * abs(aside)
-                               - min(size, 60) / 30, on + s * side * (r + GAP + HIGH + off) + aside * (half + 0.5) * way, way, off, on + s * side * INSIDE * r)
         for end in (1, -1) if size < 2 * half else ():  # words longer than the pipe may also start just inside either end of it
             on = (a + b) / 2
             for off in np.arange(0, LEADER_FROM, 0.75):
@@ -309,44 +363,66 @@ def _away(at, box):
     return math.hypot(max(box[0] - at[0], at[0] - box[2], 0), max(box[1] - at[1], at[1] - box[3], 0))
 
 
+def _free(costs, ats, ways, offs, half, others, tree, solid, best):
+    """The places, in turn, where words stand clear of the other lines' pipes, of words and of what is filled black: (which, their outline).
+    They are looked at in batches, until one costs more than the best so far, best()."""
+    start, many = 0, 64
+    while start < len(costs):
+        i = np.arange(start, min(start + many, len(costs)))
+        start, many = start + many, min(4 * many, 4096)
+        if best() is not None:
+            i = i[costs[i] < best()]
+            if not len(i):
+                return
+        led = offs[i] > LEADER_FROM
+        for a, b, r in others:  # beside another line's pipe it would read as that line's
+            keep = led | (_from(ats[i], a, b) - r >= offs[i] + GAP + HIGH + 0.8)
+            i, led = i[keep], led[keep]
+        at, way = ats[i], ways[i]
+        x, y = way * (half + 0.2), np.stack([-way[:, 1], way[:, 0]], 1) * (HIGH + 0.2)
+        words = shapely.polygons(np.stack([at - x - y, at + x - y, at + x + y, at - x + y], 1))
+        bad = np.zeros(len(i), bool)
+        bad[tree.query(words, predicate="intersects")[0]] = True
+        for hides in (lambda k: solid.crossings(at[k], half, way[k]) > 0, lambda k: solid.around(at[k])):
+            left = np.flatnonzero(~bad)
+            bad[left] = hides(left)
+        for k in np.flatnonzero(~bad):
+            if best() is not None and costs[i[k]] >= best():
+                return
+            yield i[k], words[k]
+
+
 def place(runs, solids, lines, taken):
     """Where each label goes: [{"text", "at", "way", "leader": None or (from, to)} or None], paper mm. runs: {"text", "straights",
     "spots"} (places_for), for a valve with "boxes" (its corners), "on" (a point of its body) and "line" (the guid of the line it is in), for equipment also with "within" (its name may stand in it) and "body" (its shape); solids: outlines filled black, each a list of (point, point); lines: other lines, better not covered;
     taken: outlines of words, never covered."""
-    solid, (p, q) = [_ends(s) for s in solids if len(s)], _ends(lines)
-    black = shapely.MultiLineString([s for edges in solids for s in edges])
+    solid, others_drawn = _Edges(solids), _Edges([lines])
     taken, out = [shapely.Polygon(t) for t in taken], []
     for n, run in enumerate(runs):
         half, best = wide(run["text"]) / 2, None
-        others = [s for i, o in enumerate(runs) if i != n and ("line" not in run or o.get("guid") != run["line"]) for s in o["straights"]]
+        others = [s for i, o in enumerate(runs) if i != n and ("line" not in run or o.get("guid") != run["line"]) for s in (*o["straights"], *o.get("slivers", ()))]
         mine, boxes = run.get("boxes", ()), [b for i, o in enumerate(runs) if i != n for b in o.get("boxes", ())]
-        for cost, at, way, off, on in sorted(_tries(run), key=lambda t: t[0]):
-            if best and cost >= best[0]:
-                break
+        costs, ats, ways, offs, ons = _tries(run)
+        tree = shapely.STRtree(taken)
+        for i, words in _free(costs, ats, ways, offs, half, others, tree, solid, lambda: best and best[0]):
+            cost, at, way, off, on = float(costs[i]), ats[i], ways[i], float(offs[i]), ons[i]
             led = off > LEADER_FROM
-            if not led and any(_from(at, a, b) - r < off + GAP + HIGH + 0.8 for a, b, r in others):
-                continue  # it would read as the other line's
             if mine and not led and any(_away(at, b) < min(_away(at, m) for m in mine) + 0.5 for b in boxes):
-                continue  # or as the other valve's
-            if any(_crossings(at, half, way, *s) or _inside(at, *s) for s in solid):
-                continue
-            words = shapely.Polygon(_box(at, half + 0.2, way, HIGH + 0.2))
+                continue  # it would read as the other valve's
             if mine and any(words.distance(shapely.LineString((a, b))) < r for o in runs for a, b, r in o["straights"]):
                 continue  # a valve's name on a pipe
-            if any(words.intersects(t) for t in taken):
-                continue
             if not led and run.get("body") is not None and words.distance(run["body"]) > 2:
                 continue  # beside the box around it, but not beside the thing
-            cost += min(20, 4 * _crossings(at, half, way, p, q))
+            cost += min(20, 4 * int(others_drawn.crossings(at[None], half, way[None])[0]))
             leader = None
             if led:
                 turn = np.stack([way, [-way[1], way[0]]])
                 near = np.clip(turn @ (on - at), (-half, -HIGH), (half, HIGH)) @ turn  # the point of the words nearest to the pipe
                 leader = (tuple(at + near), tuple(on))
                 strip = shapely.LineString(leader)
-                if any(strip.intersects(t) for t in taken):
+                if len(tree.query(strip, predicate="intersects")):
                     continue
-                cost += 8 * (strip.distance(black) < 0.8 if solids else 0)  # a line to a wall's edge seems to mean the wall
+                cost += 8 * solid.closer(strip, 0.8)  # a line to a wall's edge seems to mean the wall
             if not best or cost < best[0]:
                 best = (cost, {**{k: run[k] for k in ("text", "guid", "line") if k in run}, "at": tuple(at), "way": tuple(way), "leader": leader}, words)
         out.append(best and best[1])
@@ -360,14 +436,16 @@ def place(runs, solids, lines, taken):
 def heights(runs, placed, solids, lines, taken):
     """Where the heights of level stretches go, clear of the names placed before them: (placed as place() does, [[guid, text] of those without room]).
     runs: {"guid", "text", "straights", "spots"} for every stretch that shows; one shorter than SHORTEST goes without."""
-    runs = [r for r in runs if r["straights"] and np.ptp([e for a, b, _ in r["straights"] for e in (a, b)], axis=0).max() >= SHORTEST]
+    strips = [{"text": "", "straights": [], "spots": [], "slivers": [*r["straights"], *r.get("slivers", ())]} for r in runs]
+    named = [bool(r["straights"]) and np.ptp([e for a, b, _ in r["straights"] for e in (a, b)], axis=0).max() >= SHORTEST for r in runs]
+    runs, strips = [r for r, ok in zip(runs, named) if ok], [r for r, ok in zip(strips, named) if not ok]
     taken = list(taken)
     for t in placed:
         if t:
             taken.append(_box(np.array(t["at"]), wide(t["text"]) / 2 + 0.2, np.array(t["way"]), HIGH + 0.2))
             if t["leader"]:
                 taken.append(list(shapely.LineString(t["leader"]).buffer(0.2).exterior.coords))
-    out = place([{**r, "spots": []} for r in runs], solids, lines, taken)
+    out = place([*({**r, "spots": []} for r in runs), *strips], solids, lines, taken)
     return [t for t in out if t], [[r["guid"], r["text"]] for r, t in zip(runs, out) if not t]
 
 

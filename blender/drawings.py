@@ -581,7 +581,7 @@ def name_view(doc, g, kind, dims, lines, parts, scale, storeys):
             levels.append({"text": f"CL {round(s['z'] - floor)}", "guid": ln["guid"],
                            **pipeviews.places({"ids": ln["ids"], "parts": [(pipeviews.turned(v, plane), f, True) for v, f, _ in s["parts"]]}, blockers, spot, hi)})
         at = pipeviews.places({**ln, "parts": [(pipeviews.turned(v, plane), f, straight) for v, f, straight in ln["parts"]]}, blockers, spot, hi)
-        if at["straights"] or at["spots"]:
+        if at["straights"] or at["spots"] or at.get("slivers"):
             named.append({"text": ln["text"], "guid": ln["guid"], **at})
         for v in ln["valves"]:
             shows = v["text"] and pipeviews.box_of(v["id"], (pipeviews.turned(v["mesh"][0], plane), v["mesh"][1]), blockers, spot, hi)

@@ -1823,6 +1823,55 @@ def c_steel_halls():
     return not problems, {"halls": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength and stability were not calculated"}
 
 
+def rack_sizes(f):
+    """What a pipe_rack step asks for, as rackcheck takes it."""
+    return {"width": value(f, "width_mm"), "levels": [float(res.value(z)) for z in f["levels_mm"]], "between": int(value(f, "beams_between", 1)), "plate": value(f, "base_plate_mm", 25),
+            "bays": [float(res.value(b)) for b in f["bays_mm"]] if "bays_mm" in f else [value(f, "bay_mm")] * int(value(f, "bays")),
+            **{k: plain_profile(f[k]) for k in ("column", "beam", "stringer", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {})}
+
+
+def c_pipe_racks():
+    """Each pipe rack as the job describes it: every column, base plate, beam, stringer and brace where the job's sizes put it, nothing missing, nothing extra,
+    and no two running into each other. What is free under its lowest beam is told; strength isn't looked at."""
+    import rackcheck as rc
+    rows, problems = [], []
+    for f, el in built("pipe_rack"):
+        local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
+        shapes = [scene()["mesh"][e.id()] for e in parts]
+        m = rc.measure([{"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], rack_sizes(f))
+        if "material" in f:
+            m["problems"] += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        m["problems"] += run_into(parts, parts)
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"rack": f["name"], **m})
+    return not problems, {"racks": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength and stability were not calculated"}
+
+
+def c_rack_lines():
+    """The lines of every rack_lines step, measured on the rack: each rests on the beams of its level, in the order asked, from where to where, clear of the columns,
+    with room between its flanges and the next pipe, and spans no more than such a pipe takes."""
+    import rackcheck as rc
+    racks, runs = {f["as"]: (f, el) for f, el in built("pipe_rack") if "as" in f}, {f["name"]: s for f, s in built("pipe")}
+    rows, problems = [], []
+    for f in of_kind("rack_lines"):
+        rack, el = racks[str(f["rack"])[1:]]
+        local, sizes = frame(rack, "at_mm", "direction_deg"), rack_sizes(rack)
+        of = lambda kind: [local(scene()["mesh"][e.id()][0]) for e in ue.get_decomposition(el) if e.is_a(kind)]  # noqa: E731, B023
+        beyond, length = value(f, "beyond_mm", 500), sum(sizes["bays"])
+        asked = {"level": sizes["levels"][f["level"] - 1], "flange": f.get("flange", "PN16"),
+                 "lines": [{"name": x["name"], "size": x["size"], "from": value(x, "from_mm", -beyond), "to": value(x, "to_mm", length + beyond)} for x in f["lines"]],
+                 **{k: value(f, s) for k, s in (("first", "first_mm"), ("spacing", "spacing_mm"), ("most", "most_span_mm")) if s in f}}
+        pipes = {}
+        for x in f["lines"]:
+            straight = [e for rel in (runs[x["name"]].IsGroupedBy if x["name"] in runs else ()) for e in rel.RelatedObjects if e.is_a("IfcFlowSegment")]
+            if straight:
+                pipes[x["name"]] = np.concatenate([local(fine(e)[0]) for e in straight])
+        m = rc.lines(of("IfcColumn"), of("IfcBeam"), pipes, asked)
+        problems += [f"{rack['name']} level {f['level']}: {p}" for p in m["problems"]]
+        rows.append({"rack": rack["name"], "level": f["level"], "lines": m["lines"]})
+    return not problems, {"levels": rows, "problems": problems[:12], "found": len(problems)}
+
+
 def c_ramps():
     """Each ramp as the job describes it: the slope, width and thickness of every run, every landing's height and size, and clear
     headroom over all of it. A ramp that is hard with a wheelchair, or whose top meets no floor or only part of its door, is a warning."""
@@ -2391,6 +2440,8 @@ def c_pipe_views():
                 tri = [seen[e.id()] for e in r["els"] if e.id() in seen]
                 tri = np.concatenate(tri) if tri else None
                 wanted = r["wanted"] and tri is not None and np.ptp(tri.reshape(-1, 2), axis=0).max() >= 3
+                if wanted and kind == "pipe":  # only a strip of it between other pipes can't be pointed at
+                    wanted = pk.told_apart([seen.get(e.id()) for e in r["els"]], [parts[e.id()] for e in r["els"]], view["place"], hi) >= 3
                 if wanted and kind == "valve":  # a corner of a valve behind a wall may go without
                     alone = pk.sight({i: parts[i] for i in [r["els"][0].id()]}, view["place"], hi)
                     wanted = pk.area(tri) > 0.5 * sum(map(pk.area, alone.values()))
@@ -2408,10 +2459,14 @@ def c_pipe_views():
 
 def view_sight(view, runs):
     """What a view shows of every part, painted once for the checks that ask."""
+    import pipecheck as pc
     import pipeplancheck as pk
     if "seen" not in view:
         shapes = {e.id(): scene()["mesh"][e.id()] for e in scene()["elements"]}
-        shapes.update({e.id(): fine(e) for r in runs.values() for e in r["els"]})
+        lids = scene().setdefault("closed_pipes", {})  # the same for every view
+        for e in [e for r in runs.values() for e in r["els"] if e.id() not in lids]:
+            lids[e.id()] = pk.closed_mouths(fine(e), pc.mouths(*fine(e)))
+        shapes.update(lids)
         turn, at = view["plane"][:3, :3], view["plane"][:3, 3] * 1000
         depth = np.array([0.0, 0.0, at @ turn[:, 2]])
         view["parts"] = {i: (v @ turn - depth, f) for i, (v, f) in shapes.items()}
@@ -2451,13 +2506,15 @@ def c_pipe_heights():
                 shape = {"meshes": s["meshes"]}
                 paper = np.array([view["place"](q) for v, _ in s["meshes"] for q in v])
             else:
-                seen = view_sight(view, runs)[1]
+                parts, seen = view_sight(view, runs)
                 tri = [seen[k] for k in s["keys"] if k in seen]
                 shape = {"seen": np.concatenate(tri) if tri else None}
                 paper = np.concatenate(tri).reshape(-1, 2) if tri else np.zeros((1, 2))
             half = abs(s["above"] % 1 - 0.5) < 0.1  # half a millimetre may be written either way
             said = next((t["text"] for t in found if half and t["text"] in (f"CL {int(np.floor(s['above']))}", f"CL {int(np.ceil(s['above']))}")), f"CL {round(s['above'])}")
             long = np.ptp(paper, axis=0).max() >= 10  # mm of paper; the drawing gives one from 8
+            if long and view["kind"] != "plan":
+                long = pk.told_apart([seen.get(k) for k in s["keys"]], [parts[k] for k in s["keys"]], view["place"], np.inf if view["kind"] == "elevation" else 0.0) >= 10
             left_out = [s["line"], said] in kept
             if long and left_out:
                 warnings.append(f"{view['name']}: no room for the height of {s['name']} ({said})")
@@ -3036,7 +3093,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

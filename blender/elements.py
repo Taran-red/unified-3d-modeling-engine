@@ -26,6 +26,7 @@ import gates
 import halls
 import joints
 import pits
+import racks
 import railings
 import ramps
 import shapes
@@ -853,6 +854,52 @@ def steel_hall(ifc, res, body, f):
     if "material" in f and bare:
         api.material.assign_material(ifc, products=bare, type="IfcMaterial", material=material_named(ifc, f["material"]))
     HALLS[whole.GlobalId] = (h, m)
+    return whole
+
+
+def pipe_rack(ifc, res, body, f):
+    """A pipe rack (racks.layout): an IfcElementAssembly with its columns, base plates, beams, stringers and braces. at_mm is the middle of its first column; it
+    runs along direction_deg, its width to the left."""
+    said = {k: f[k] if isinstance(f[k], str) else {x.removesuffix("_mm"): v if x == "shape" else num(res, v) for x, v in f[k].items()} for k in ("column", "beam", "stringer", "brace")}
+    bays = [num(res, b) for b in f["bays_mm"]] if "bays_mm" in f else [num(res, f["bay_mm"])] * int(num(res, f["bays"]))
+    try:
+        r = racks.layout(num(res, f["width_mm"]), bays, [num(res, z) for z in f["levels_mm"]], **{k: framing.section(p) for k, p in said.items()},
+                         between=num(res, f.get("beams_between", 1)), plate=num(res, f.get("base_plate_mm", 25)), braced=f.get("braced_bays"))
+    except ValueError as exc:
+        raise ValueError(f"pipe rack '{f['name']}': {exc}") from None
+    container, called = res.element(f["container"]), f["name"]
+    x, y = (num(res, c) for c in f["at_mm"])
+    m = matrix_mm([x, y, world_si(ifc, container)[2, 3] * 1000 + num(res, f.get("base_mm", 0))], num(res, f.get("direction_deg", 0)))
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=called, predefined_type="NOTDEFINED")
+    whole.ObjectType = "Pipe rack"
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    plates, count = [], {}
+    for p in r["parts"]:
+        kind = p["kind"]
+        name = f"{called} " + {"column": "column {frame}.{line}", "base_plate": "base plate {frame}.{line}", "beam": "beam {frame} level {level}", "stringer": "stringer {bay}.{line} level {level}",
+                               "between": "beam {bay}{letter} level {level}", "brace": "brace {bay}.{line}"}[kind].format(**p, letter=chr(96 + p.get("number", 1)))
+        if kind == "brace":
+            count[name] = count.get(name, 0) + 1
+            name += f" {count[name]}"
+        if kind == "base_plate":
+            wide, deep, thick = p["size"]
+            plates.append(part_of(ifc, whole, "IfcPlate", name, m @ matrix_mm([*p["at"], 0]), extrusion(
+                ifc, body, [[-wide / 2, -deep / 2], [wide / 2, -deep / 2], [wide / 2, deep / 2], [-wide / 2, deep / 2]], thick)))
+            continue
+        of = {"name": name, "profile": f["beam" if kind == "between" else kind], **({"material": f["material"]} if "material" in f else {})}
+        if kind == "column":
+            _member(ifc, res, body, of, "IfcColumn", whole, m @ matrix_mm([*p["at"], p["base"]]), p["height"])
+            continue
+        start, end = (p["from"], p["to"]) if kind == "brace" else ([*p["start"], p["top"]], [*p["end"], p["top"]])
+        t = np.eye(4)
+        t[:3, :3], length, lean = framing.slope(start[:2], end[:2], end[2] - start[2], False)
+        t[:3, 3] = np.array(start) / 1000
+        if kind == "brace":  # _member wants the top of it
+            t[:3, 3] += t[:3, 1] * framing.section(said["brace"])["depth"] / 2000
+        _member(ifc, res, body, of, "IfcMember" if kind == "brace" else "IfcBeam", whole, m @ t, length, "BRACE" if kind == "brace" else "BEAM", lean)
+    if "material" in f and plates:
+        api.material.assign_material(ifc, products=plates, type="IfcMaterial", material=material_named(ifc, f["material"]))
     return whole
 
 

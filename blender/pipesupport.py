@@ -5,10 +5,9 @@ import math
 import numpy as np
 
 import piping
+from pipespans import SPANS  # noqa: F401  (pipework.py takes it from here)
 
-# The most between two supports of steel pipe with water in it, and the hanger's rod: engineeringtoolbox.com/piping-support-d_362.html, in feet
-# and inches there, rounded down to 50 mm and up to a metric rod. It leaves out DN32 and DN125: those take the next smaller size's.
-SPANS = {15: 2100, 20: 2100, 25: 2100, 32: 2100, 40: 2700, 50: 3000, 65: 3350, 80: 3650, 100: 4250, 125: 4250, 150: 5150, 200: 5750, 250: 6700, 300: 7000}
+# The hanger's rod in rod() comes from the page that pipespans.py names, rounded up to a metric one.
 HOSTS = {"floor": ("IfcSlab", "IfcFooting", "IfcBeam"), "above": ("IfcSlab", "IfcRoof", "IfcBeam"), "wall": ("IfcWall",)}
 REACH = {"floor": 6000, "above": 6000, "wall": 1000}  # no further from the pipe's middle than this
 STEP = 10  # between the places tried

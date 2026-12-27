@@ -105,6 +105,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   measures it all again: 913 m² of roof, 848 m² of walls, every column on its pad, nothing running into anything else, and the room above and behind both gates free for their tracks.
 - A warehouse with **three loading docks**, its floor 1200 mm above the yard: at each sectional gate a leveller in a pit that is open to the yard, bumpers and a canopy, and a dock wall
   with a hole for each pit. The checker finds each dock from its door and the floor's edge, measures every part and says how far the leveller reaches (312 mm up or down).
+- A 36 m **pipe rack** with two levels of steel and nine lines side by side, laid in two steps; two branches rise over the side and drop to the ground.
+  Every line gets its isometric, and the plan names each with its height
 - A **tank hall**, 18 x 12 m: a bund round two tanks, a pump pit, a drain trench and saw cuts in the floor. The checker works out what the bund holds with the tanks standing in it
   (15.4 m³ where the job asked for 10), finds every pit as deep and every joint as wide as asked, and compares the names on the plan with the concrete.
 - A **plant room**: a tank and two pumps from STEP files joined by five pipe runs in DN100 and DN50, with bends, tees and
@@ -201,6 +203,7 @@ far: a typed steel column.
   them or to the joints, and the foundation plan leaves them out.
 - Loading docks: a leveller is a plain plate that lies level, without its lip, legs or hydraulics. No dock shelters, wheel guides, lights, or sloping yards, and a dock's canopy isn't
   on the plan. The leveller's reach is worked out from its length only.
+- Pipe racks: lines lie straight on the steel, without shoes, guides, anchors or insulation, and only on racks along X or Y. No expansion loops, no trays, and all racks have two rows of columns.
 - Door swings for double or folding doors (single-swing, sectional, roller and sliding doors are drawn).
 - The tracks, springs and motors of industrial doors as parts: the room they need is in the model and is kept free, with usual sizes until you give the maker's.
 - Detailed buildings from other programs: nine public files, eight of them made with Revit, were tried. The simpler ones pass every check; on the crowded ones

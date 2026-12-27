@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 pytest.importorskip("shapely")
+import pipecheck as pc  # noqa: E402
 import pipeplan as pp  # noqa: E402
 import pipeplancheck as pk  # noqa: E402
 import pipeviews as pv  # noqa: E402
@@ -180,3 +181,115 @@ def test_a_thick_pipe_behind_a_narrow_gap_is_named_as_the_check_wants():
     assert np.ptp(seen.reshape(-1, 2), axis=0).max() >= 3, "the check asks for a name here"
     got = shown(thick, *walls)
     assert got["straights"] or got["spots"]
+
+
+# ---- pipes side by side on a rack, seen from the side: one stands in front of the other, so only a strip of each shows
+
+at100 = lambda q: np.array([100 + q[0] / 100, 80 - q[1] / 100])  # noqa: E731
+RACKED = {"P-104 DN100": tube((0, 57.2, -1000), (1, 0, 0), 9000, 114.3, 107.1), "P-102 DN150": tube((0, 84.2, -1500), (1, 0, 0), 9000, 168.3, 159),
+          "P-101 DN200": tube((0, 109.6, -2000), (1, 0, 0), 9000, 219.1, 210)}
+
+
+def racked(at, meshes=None):
+    meshes = meshes or RACKED
+    blockers = pv.Blockers([(k, *m) for k, m in meshes.items()])
+    return {k: pv.places({"guid": k, "text": k, "parts": [(*m, True)], "ids": [k], "valves": []}, blockers, at, np.inf) for k, m in meshes.items()}
+
+
+def test_a_strip_too_thin_to_point_at_has_no_name_but_is_known():
+    got = racked(at100)
+    assert len(got["P-104 DN100"]["straights"]) == 1 and "slivers" not in got["P-104 DN100"]
+    for k, strip in (("P-102 DN150", 0.54), ("P-101 DN200", 0.51)):
+        assert not got[k]["straights"] and not got[k]["spots"]
+        (a, b, half), = got[k]["slivers"]
+        assert 2 * half == pytest.approx(strip, abs=0.1) and abs(b[0] - a[0]) > 85
+
+
+def test_a_strip_wide_enough_is_named_where_it_shows():
+    got = racked(lambda q: at100(np.asarray(q, float) * 4))["P-101 DN200"]  # 1:25: 2 mm of it stand above the others
+    (a, b, half), = got["straights"]
+    assert 2 * half == pytest.approx(2.03, abs=0.3) and a[1] == pytest.approx(80 - 4 * 1.937, abs=0.2)
+
+
+def test_a_thin_pipe_in_plain_view_keeps_its_name():
+    got = racked(at100, {"P-105 DN50": tube((0, 30, 0), (1, 0, 0), 9000, 60.3, 54), **RACKED})
+    assert len(got["P-105 DN50"]["straights"]) == 1 and not got["P-104 DN100"]["straights"]
+
+
+def test_beside_strips_of_other_pipes_a_name_has_a_line_to_its_own():
+    got = racked(at100)
+    runs = [{"text": k, "guid": k, **v} for k, v in got.items()]
+    solids = [[((100, 80), (190, 80)), ((100, 82.4), (190, 82.4))]]  # the steel beam below them
+    placed = pp.place(runs, solids, [], [[(100, 80.1), (190, 80.1), (190, 90), (100, 90)]])  # and no room for words under it
+    assert [bool(t) for t in placed] == [True, False, False] and placed[0]["leader"]
+    y = placed[0]["leader"][1][1]
+    assert 80 - 1.143 < y < 80
+
+
+def test_the_height_of_a_pipe_isn_t_written_beside_the_strip_of_another():
+    runs = [{"text": f"CL {i}", "guid": k, **v} for i, (k, v) in enumerate(racked(at100).items())]
+    placed, left_out = pp.heights(runs, [], [], [], [[(100, 80.1), (190, 80.1), (190, 90), (100, 90)]])
+    (one,) = placed
+    assert one["text"] == "CL 0" and one["leader"] and not left_out
+
+
+def test_a_line_that_ends_in_the_mouth_of_a_pipe_means_that_pipe():
+    end = tube((600, 84, -1000), (0, 0, 1), 900, 168.3, 164.1)  # its wall is thinner on paper than a pixel of the check's picture
+    run = {"text": "P-102 DN150", "guid": "a", **racked(at100, {"P-102 DN150": end})["P-102 DN150"]}
+    (t,) = pp.place([run], [], [], [])
+    other = tube((600, 84, -5000), (0, 0, 1), 900, 60.3, 54)  # seen down the bore of the first
+    parts = {"a": pk.closed_mouths(end, pc.mouths(*end)), "b": pk.closed_mouths(other, pc.mouths(*other))}
+    seen = pk.sight(parts, at100, np.inf)
+    runs = {k: {"text": x, "seen": seen.get(k), "wanted": k == "a"} for k, x in (("a", "P-102 DN150"), ("b", "P-105 DN50"))}
+    assert "b" not in seen
+    assert pk.label_problems([said("P-102 DN150", *t["at"], leader=t["leader"][1])], runs, None, None, None, []) == []
+
+
+def test_a_strip_on_either_side_of_a_thinner_pipe_is_known():
+    thin = tube((0, 57.2, 0), (1, 0, 0), 9000, 60.3, 54)
+    got = racked(at100, {"P-113 DN50": thin, "P-111 DN100": RACKED["P-104 DN100"]})
+    assert not got["P-111 DN100"]["straights"]
+    (a, b, half), = got["P-111 DN100"]["slivers"]
+    assert half == pytest.approx(0.57, abs=0.02) and a[1] == pytest.approx(80 - 0.572, abs=0.02)
+    runs = [{"text": k, "guid": k, **v} for k, v in got.items()]
+    placed = pp.place(runs, [], [], [])
+    assert placed[0]["leader"] and not placed[1]
+
+
+def test_a_line_of_which_a_bend_and_a_stub_show_together_is_named():
+    up, bend = tube((0, 0, -1000), (0, 1, 0), 180, 114.3, 107.1), box(-57, 180, -1057, 57, 400, -943)
+    ln = {"guid": "a", "text": "P-111 DN100", "ids": ["up", "bend"], "valves": [], "parts": [(*up, False), (*bend, False)]}
+    cover = box(-200, 350, 0, 200, 500, 10)
+    blockers = pv.Blockers([("up", *up), ("bend", *bend), ("cover", *cover), ("low", *box(-200, -100, 0, 200, 20, 10))])
+    got = pv.places(ln, blockers, at100, np.inf)
+    assert len(got["spots"]) == 1
+
+
+def test_the_check_wants_a_name_only_where_a_pipe_can_be_told_apart():
+    def wants(at, meshes):
+        seen = pk.sight(meshes, at, np.inf)
+        return {k: pk.told_apart([seen.get(k)], [m], at, np.inf) for k, m in meshes.items()}
+    small = {"P-105 DN50": tube((0, 30, 0), (1, 0, 0), 9000, 60.3, 54), **RACKED}
+    got = wants(at100, RACKED)
+    assert got["P-104 DN100"] > 85 and got["P-102 DN150"] == got["P-101 DN200"] == 0
+    got = wants(at100, small)
+    assert got["P-105 DN50"] > 85 and got["P-104 DN100"] == 0
+    assert wants(lambda q: at100(np.asarray(q, float) * 4), RACKED)["P-101 DN200"] > 300
+
+
+def test_a_short_riser_that_shows_with_its_bend_is_named_on_the_riser():
+    up, bend = tube((0, 0, -1000), (0, 1, 0), 230, 114.3, 107.1), box(-57, 230, -1057, 57, 440, -943)
+    ln = {"guid": "a", "text": "P-111 DN100", "ids": ["up", "bend"], "valves": [], "parts": [(*up, True), (*bend, False)]}
+    blockers = pv.Blockers([("up", *up), ("bend", *bend), ("pipe in front", *box(-200, 350, 0, 200, 410, 10)), ("low", *box(-200, -100, 0, 200, 60, 10))])
+    (at, half), = pv.places(ln, blockers, at100, np.inf)["spots"]
+    assert at == pytest.approx((100, 80 - 1.45), abs=0.2) and half == pytest.approx(0.57, abs=0.02)
+
+
+def test_one_height_beside_two_pipes_of_that_height_belongs_to_the_one_that_needs_it():
+    behind, front = tube((0, 57.2, -900), (1, 0, 0), 9000, 114.3, 107.1), tube((0, 57.2, 0), (1, 0, 0), 9000, 60.3, 54)
+    seen = pk.sight({"behind": behind, "front": front}, at100, np.inf)
+    runs = {k: {"text": "CL 5450", "seen": seen[k], "wanted": k == "front"} for k in ("behind", "front")}
+    dot = at100((4000, 57.2 + 30))
+    assert pk.label_problems([said("CL 5450", 140, 70, leader=dot)], runs, None, None, None, []) == []
+    runs["front"]["text"] = "CL 5451"
+    assert len(pk.label_problems([said("CL 5452", 140, 70, leader=dot)], runs, None, None, None, [])) == 2

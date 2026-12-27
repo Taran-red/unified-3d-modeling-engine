@@ -182,7 +182,7 @@ def label_problems(found, runs, lo, hi, place, words, lines=(), from_words=False
             continue
         least = min(far.values())
         mine = [g for g, d in far.items() if d <= least + 0.05]
-        right = [g for g in mine if runs[g]["text"] == t["text"]]
+        right = sorted((g for g in mine if runs[g]["text"] == t["text"]), key=lambda g: (g in seen, not runs[g]["wanted"]))  # of two at one height, the one that needs it
         if not right:
             problems.append(f"the label {t['text']!r} stands beside {runs[mine[0]]['text']}")
         elif right[0] in seen:
@@ -201,10 +201,10 @@ def label_problems(found, runs, lo, hi, place, words, lines=(), from_words=False
     return problems
 
 
-def sight(parts, place, hi, step=0.15):
+def sight(parts, place, hi, step=0.15, grid=None):
     """What a view shows of each part: {key: triangles on paper that cover its visible pixels}, without the keys that don't show. parts:
     {key: (verts, faces)}, the third axis towards the viewer; hi: where a section cuts, nothing beyond it counts. A picture of the
-    view in pixels of `step` mm of paper, each pixel taken by the part nearest to the viewer."""
+    view in pixels of `step` mm of paper, each pixel taken by the part nearest to the viewer; grid: a corner of a pixel of another picture, to match."""
     keys = [k for k, (_, f) in parts.items() if len(f)]
     if not keys:
         return {}
@@ -221,6 +221,8 @@ def sight(parts, place, hi, step=0.15):
     if not len(tri):
         return {}
     corner = tri[:, :, :2].min((0, 1)) - step
+    if grid is not None:
+        corner = grid + np.floor((corner - grid) / step) * step
     tri[:, :, :2] = (tri[:, :, :2] - corner) / step
     wide, high = np.ceil(tri[:, :, :2].max((0, 1))).astype(int) + 1
     depth, who = np.full(wide * high, -np.inf), np.full(wide * high, -1)
@@ -255,6 +257,57 @@ def sight(parts, place, hi, step=0.15):
             p = np.stack([np.stack([x0, y], 1), np.stack([x1, y], 1), np.stack([x1, y + 1], 1), np.stack([x0, y + 1], 1)], 1) * step + corner
             out[k] = np.concatenate([p[:, [0, 1, 2]], p[:, [0, 2, 3]]])
     return out
+
+
+def closed_mouths(mesh, mouths):
+    """A (verts, faces) with a lid on every open end (pipecheck.mouths): seen on its end a pipe is a circle, and what points into it means that pipe."""
+    verts, faces = np.asarray(mesh[0], float), np.asarray(mesh[1], int)
+    for m in mouths:
+        u = np.cross(m["facing"], (0, 0, 1) if abs(m["facing"][2]) < 0.9 else (1, 0, 0))
+        u /= np.linalg.norm(u)
+        turn = np.linspace(0, 2 * np.pi, 48, endpoint=False)[:, None]
+        rim = m["at"] + (m["bore"] + m["od"]) / 4 * (np.cos(turn) * u + np.sin(turn) * np.cross(m["facing"], u))
+        n = len(verts)
+        verts = np.concatenate([verts, rim, [m["at"]]])
+        faces = np.concatenate([faces, [(n + i, n + (i + 1) % 48, n + 48) for i in range(48)]])
+    return verts, faces
+
+
+def _mask(tri, origin, step):
+    """Triangles of sight() as pixels again, with their first one."""
+    rows = np.round((tri[:len(tri) // 2] - origin) / step).astype(int)  # the first half: (left, top), (right, top), (right, bottom)
+    first = rows.min((0, 1))
+    out = np.zeros(rows.max((0, 1)) - first + 1, bool)
+    for (x0, y), (x1, _), _ in rows - first:
+        out[x0:x1, y] = True
+    return out
+
+
+def _squares(mask, k):
+    """Where a square of k pixels fits in a mask: its first corners."""
+    if min(mask.shape) < k:
+        return np.zeros((0, 2), int)
+    total = np.pad(mask.astype(int), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    return np.argwhere(total[k:, k:] - total[:-k, k:] - total[k:, :-k] + total[:-k, :-k] == k * k)
+
+
+def told_apart(seen, parts, place, hi, wide=0.9, step=0.15):
+    """How far on paper (mm) what shows of some parts reaches, counting only where it is `wide`, or as wide as a thinner part is by itself: a strip between
+    other pipes that is thinner can't be pointed at. seen: what sight() found of each part, or None; parts: their (verts, faces)."""
+    corners = []
+    for tri, part in zip(seen, parts):
+        if tri is None or not len(tri):
+            continue
+        origin = tri[0, 0]
+        alone = sight({0: part}, place, hi, step, origin).get(0)
+        k = round(wide / step)
+        while k > 1 and not len(_squares(_mask(alone, origin, step), k)):
+            k -= 1
+        rows = tri[:len(tri) // 2]
+        at = _squares(_mask(tri, origin, step), k) * step + rows.min((0, 1))
+        if len(at):
+            corners += [at.min(0), at.max(0) + k * step]
+    return float(np.ptp(corners, axis=0).max()) if corners else 0.0
 
 
 def area(tri):

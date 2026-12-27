@@ -8,11 +8,12 @@ import difflib
 import importlib.util
 import json
 import re
+import sys
 from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import loops, skill_index
+from . import loops, racklines, skill_index
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -174,7 +175,11 @@ def _shapes(name="shapes"):
     """The builder's own geometry (blender/shapes.py, railings.py, framing.py: plain numbers, no Blender), to refuse a shape before a run."""
     spec = importlib.util.spec_from_file_location(f"blender_mcp_{name}", ROOT / "blender" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.path.insert(0, str(ROOT / "blender"))  # some of them use each other
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(ROOT / "blender"))
     return module
 
 
@@ -222,6 +227,9 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
                 _shapes("framing").slope(*ends, tops[1] - tops[0], f.get("cut", "plumb" if f.get("kind") == "rafter" else "square") == "plumb")
         elif f["op"] == "steel_hall":
             made = _hall(f, parameters)
+            return made if isinstance(made, str) else None
+        elif f["op"] == "pipe_rack":
+            made = _rack(f, parameters)
             return made if isinstance(made, str) else None
         elif f["op"] == "hall_cladding":
             return _unbuildable_cladding(f, parameters, hall)
@@ -312,6 +320,55 @@ def _hall(f, parameters):
             return f"bays is a whole number from 1 to 200, not {bays[1]:g}"
         bays = [bays[0]] * int(bays[1])
     return _shapes("halls").layout(size[0], bays, size[1], size[2], **made, spans=size[3], plate=size[4], braced=f.get("braced_bays"), **more)
+
+
+def _rack(f, parameters):
+    """racks.layout() of a pipe_rack step, why its bays make no sense, or None when a number isn't known until the run."""
+    n = lambda field, default=None: _number(f.get(field, default), parameters)  # noqa: E731
+    made = {k: _section(f[k], parameters) for k in ("column", "beam", "stringer", "brace")}
+    if ("bays_mm" in f) == ("bays" in f) or ("bays" in f) != ("bay_mm" in f):
+        return "give either bay_mm and bays (bays all alike), or bays_mm (the length of each)"
+    bays = [_number(b, parameters) for b in f["bays_mm"]] if "bays_mm" in f else [n("bay_mm"), n("bays")]
+    levels, size = [_number(z, parameters) for z in f["levels_mm"]], [n("width_mm"), n("beams_between", 1), n("base_plate_mm", 25)]
+    if None in [*made.values(), *bays, *levels, *size]:
+        return None
+    if "bays" in f:
+        if bays[1] != int(bays[1]) or not 1 <= bays[1] <= 200:
+            return f"bays is a whole number from 1 to 200, not {bays[1]:g}"
+        bays = [bays[0]] * int(bays[1])
+    return _shapes("racks").layout(size[0], bays, levels, **made, between=size[1], plate=size[2], braced=f.get("braced_bays"))
+
+
+def _lay_racks(job, origins):
+    """Put the pipes of every rack_lines step after it (racklines.lay): (features, origins, problems)."""
+    parameters, features, named, problems, racks, taken = job["parameters"], [], [], [], {}, set()
+    for i, (f, origin) in enumerate(zip(job["features"], origins)):
+        features.append(f)
+        named.append(origin)
+        if f["op"] == "pipe_rack" and "as" in f:
+            racks[f["as"]] = f
+        if f["op"] != "rack_lines":
+            continue
+        rack = racks.get(str(f["rack"])[1:])
+        try:
+            if rack is None:
+                raise ValueError("rack has to be the alias of a pipe_rack earlier in this job")
+            if (f["rack"], f["level"]) in taken:
+                raise ValueError(f"level {f['level']} already has lines: give all lines of a level in one step, so they are kept apart")
+            taken.add((f["rack"], f["level"]))
+            try:
+                made = _rack(rack, parameters)
+            except ValueError:
+                continue  # said of the rack itself
+            if not isinstance(made, dict):
+                continue
+            pipes = racklines.lay(f, rack, made, lambda v: _number(v, parameters), _shapes)
+        except ValueError as exc:
+            problems.append(f"{origin} (rack_lines): {exc}")
+            continue
+        features += pipes
+        named += [f"{origin} → {p['name']}" for p in pipes]
+    return features, named, problems
 
 
 def _unbuildable_footing(f, parameters):
@@ -565,10 +622,19 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         expanded, origins = loops.expand(job)
     except loops.ExpandError as exc:
         return None, exc.problems
-    if loops.has_loops(job):
+    looped = loops.has_loops(job)
+    if looped:
         problems = [_relabel(p, origins) for p in _schema_problems(expanded)]
         if problems:
             return expanded, problems
+    if any(f["op"] == "rack_lines" for f in expanded["features"]):
+        features, origins, problems = _lay_racks(expanded, origins)
+        if len(features) > loops.MAX_FEATURES:
+            problems.append(f"the job has {len(features):,} features with the lines on its racks; the limit is {loops.MAX_FEATURES:,}")
+        if problems:
+            return expanded, problems
+        expanded, looped = {**expanded, "features": features}, True
+    if looped:
         return expanded, [_relabel(p, origins) for p in _rules(expanded)]
     return expanded, _rules(expanded)
 
@@ -752,7 +818,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

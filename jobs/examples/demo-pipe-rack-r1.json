@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-pipe-rack-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "A pipe rack of 36 x 6 m across a yard, with two levels and nine lines laid by two steps, and two branches from them down to grade. Pads under its columns. The sections and pads are placeholders: a structural engineer has to choose them.",
+  "parameters": {"bay": 6000, "width": 6000},
+  "dependencies": {},
+  "outputs": {"model": "demo-pipe-rack.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Pipe rack", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}]},
+    {"op": "grid_lines", "name": "Rack grid", "container": "$grade", "x": {"count": 7, "spacing_mm": {"param": "bay"}}, "y": {"count": 2, "spacing_mm": {"param": "width"}}},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-3000, -5000], [39000, -5000], [39000, 9000], [-3000, 9000]], "depth_mm": 200, "top_mm": 0},
+    {"op": "pipe_rack", "name": "Rack", "container": "$grade", "at_mm": {"grid": "A/1"}, "width_mm": {"param": "width"}, "bay_mm": {"param": "bay"}, "bays": 6, "levels_mm": [4800, 6300],
+     "column": "HEB240", "beam": "HEA240", "stringer": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4}, "braced_bays": [1, 6], "material": "S355", "as": "rack"},
+    {"op": "repeat", "for": {"i": [0, 7], "j": [0, 2]}, "features": [
+      {"op": "footing", "name": "Pad {i+1}.{j+1}", "container": "$grade", "at_mm": [{"expr": "i*bay"}, {"expr": "j*width"}], "size_mm": [1800, 1800], "depth_mm": 500, "top_mm": -200, "material": "C30/37"}]},
+    {"op": "rack_lines", "rack": "$rack", "level": 1, "lines": [
+      {"name": "P-101", "size": "DN200", "as": "p101"}, {"name": "P-102", "size": "DN150"}, {"name": "P-103", "size": "DN100", "as": "p103"}, {"name": "P-104", "size": "DN100"}, {"name": "P-105", "size": "DN50", "from_mm": 11500}]},
+    {"op": "rack_lines", "rack": "$rack", "level": 2, "flange": "CLASS150", "lines": [
+      {"name": "P-201", "size": "DN150"}, {"name": "P-202", "size": "DN100", "as": "p202"}, {"name": "P-203", "size": "DN80"}, {"name": "P-204", "size": "DN50"}]},
+    {"op": "pipe", "name": "P-111", "container": "$grade", "size": "DN100", "from": {"on": "$p101", "near_mm": [10000, 300, 4900], "facing": "+z"}, "to": {"at_mm": [10000, -2500, 1000], "facing": "-z", "flange": "PN16"}, "via": [{"z_mm": 5450}, {"y_mm": -2500}]},
+    {"op": "pipe", "name": "P-113", "container": "$grade", "size": "DN50", "from": {"on": "$p103", "near_mm": [22000, 1000, 4850], "facing": "+z"}, "to": {"at_mm": [22000, -2500, 1000], "facing": "-z", "flange": "PN16"}, "via": [{"z_mm": 5450}, {"y_mm": -2500}]}
+  ],
+  "validation": {"expect_counts": {"IfcSlab": 1, "IfcFooting": 14}}
+}

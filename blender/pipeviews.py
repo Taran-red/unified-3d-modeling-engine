@@ -3,6 +3,8 @@
 A view here is a model turned so that its first axis runs right, its second up and its third towards the viewer, world mm. Points along
 each pipe are tested against every triangle in front of them. The verifier paints its own picture of the view instead (sight() in
 pipeplancheck.py) and shares no code with this."""
+import math
+
 import numpy as np
 
 import pipeplan
@@ -10,6 +12,8 @@ import pipeplan
 LEAST = 1.5  # mm of paper: a shorter piece of pipe is named like a pipe seen on its end, with a line to it
 GLIMPSE = 2.5  # paper: a line that shows no more than this, through a gap in what hides it, has no name
 STEP = 0.5  # paper: between the points tested along a pipe
+APART = 0.7  # paper: of a pipe behind others so much of its width shows, or nearly all of it, where it can be named: the dot on a line to it is as wide
+ACROSS = np.linspace(-0.9, 0.9, 13)  # where a pipe's width is tested, from side to side
 
 
 def turned(verts, plane):
@@ -79,7 +83,7 @@ def _some(verts, faces, most=60):
 
 
 def _shows(verts, faces, blockers, own, spot, hi):
-    """How far what can be seen of a part reaches on paper: points all over its triangles, which can be as long as the part."""
+    """What can be seen of a part on paper: points all over its triangles, which can be as long as the part."""
     tri = np.asarray(verts, float)[np.asarray(faces, int)]
     size = max(np.linalg.norm(np.subtract(spot(t[i]), spot(t[i - 1]))) for t in tri[::max(1, len(tri) // 200)] for i in range(3))
     n = int(np.clip(np.ceil(size / STEP), 1, 40))
@@ -88,14 +92,34 @@ def _shows(verts, faces, blockers, own, spot, hi):
     points = np.einsum("pc,tcx->tpx", share, tri).reshape(-1, 3)
     points = points[points[:, 2] < hi - 1]
     points = points[~blockers.hidden(points, own, hi)]
-    return float(np.ptp([spot(p) for p in points], axis=0).max()) if len(points) else 0.0
+    return np.array([spot(p) for p in points]).reshape(-1, 2)
+
+
+def _bands(points, side, half, there, see):
+    """How much of a pipe's width shows at every point along it: (from, to) of the widest strip and of all of them, from side to side -1 to 1; nan where nothing does.
+    side: the way across it in the view; see: which of some points can be seen."""
+    out, wide = np.full((len(points), 4), np.nan), side * half
+    seen = np.stack([there & see(points + u * wide) for u in (ACROSS[0], 0.0, ACROSS[-1])], 1)
+    out[seen.all(1)] = -1, 1, -1, 1
+    some = np.flatnonzero(seen.any(1) & ~seen.all(1))
+    if not len(some):
+        return out
+    seen = see((points[some][:, None] + ACROSS[:, None] * wide).reshape(-1, 3)).reshape(len(some), -1)
+    edges = np.array([-1, *(ACROSS[1:] + ACROSS[:-1]) / 2, 1])
+    for n, row in zip(some, seen):
+        change = np.flatnonzero(np.diff(np.concatenate([[False], row, [False]]).astype(int)))
+        if len(change):
+            strips = edges[change].reshape(-1, 2)
+            out[n] = *strips[np.argmax(strips[:, 1] - strips[:, 0])], strips[0, 0], strips[-1, 1]
+    return out
 
 
 def places(line, blockers, spot, hi):
     """Where a line of pipe can be named in a view: {"straights": [(end, end, half its width)], "spots": [(point, half)]} on paper, as
-    pipeplan.place() takes them. line: one of pipeplan.collect(), turned; spot: view mm -> paper; hi: 0 for a section, else infinite."""
+    pipeplan.place() takes them, of a pipe partly behind others of the strip that shows; "slivers" are strips too thin for a name.
+    line: one of pipeplan.collect(), turned; spot: view mm -> paper; hi: 0 for a section, else infinite."""
     scale, own = 1000 / np.linalg.norm(np.subtract(spot((1000.0, 0, 0)), spot((0.0, 0, 0)))), set(line["ids"])
-    straights, spots, rest, ends, covered, thick = [], [], [], False, False, 0.0
+    straights, spots, slivers, rest, ends, covered, thick = [], [], [], [], False, False, 0.0
     for verts, faces, straight in line["parts"]:
         if verts[:, 2].min() >= hi - 1:
             continue
@@ -119,29 +143,51 @@ def places(line, blockers, spot, hi):
         points = a + (b - a) * k[:, None]
         there = points[:, 2] - half < hi - 1  # the rest of it a section cuts away
         points[:, 2] = np.minimum(points[:, 2], hi - 1)
-        seen = np.concatenate([[False], there & ~blockers.hidden(points, own, hi), [False]])
-        covered |= not seen[1:-1].all()
-        thick = max(thick, 2 * half / scale * seen.any())
-        change = np.flatnonzero(seen[1:] != seen[:-1])
-        for i, j in zip(change[::2], change[1::2]):
-            p, q = (tuple(spot(a + (b - a) * x / n)) for x in (i, j))
-            if np.linalg.norm(np.subtract(p, q)) >= LEAST:
-                straights.append((p, q, half / scale))
+        side = np.array([a[1] - b[1], b[0] - a[0], 0.0]) / size
+        bands = _bands(points, side, half, there, lambda q: ~blockers.hidden(q, own, hi))
+        change = [0, *(np.flatnonzero(~np.isclose(bands[1:], bands[:-1], equal_nan=True).all(1)) + 1), n]
+        for i, j in zip(change, change[1:]):
+            low, high, *whole = bands[i]
+            covered |= not high - low == 2
+            if np.isnan(low):
+                continue
+            clear = (high - low) * half / scale >= APART or high - low >= 1.7
+            if not clear or whole != [low, high]:
+                slivers.append((*(tuple(spot(a + (b - a) * x / n + side * half * sum(whole) / 2)) for x in (i, j)), (whole[1] - whole[0]) / 2 * half / scale))
+            if not clear:
+                continue
+            p, q = (tuple(spot(a + (b - a) * x / n + side * half * (low + high) / 2)) for x in (i, j))
+            strip, long = (high - low) / 2 * half / scale, np.linalg.norm(np.subtract(p, q)) >= LEAST
+            thick = max(thick, 2 * strip)
+            if long:
+                straights.append((p, q, strip))
             else:
-                spots.append((tuple(np.add(p, q) / 2), half / scale))
+                spots.append((tuple(np.add(p, q) / 2), strip))
     lengths = np.array([q for a, b, _ in straights for q in (a, b)] + [q for q, _ in spots])
+    thin, together, shown = {"slivers": slivers} if slivers else {}, None, []  # together: too little of it to name alone, but maybe not with what shows next to it
     if len(lengths) and covered and not ends and max(thick, np.ptp(lengths, axis=0).max()) < GLIMPSE:
-        return {"straights": [], "spots": []}
+        most = max(straights, key=lambda s: math.dist(s[0], s[1]), default=None)
+        together, shown = (tuple(np.add(most[0], most[1]) / 2), most[2]) if most else spots[0], [lengths]
+        straights, spots = [], []
     for verts, faces in rest if not straights and not spots else ():  # only a bend, a flange or a tee of it shows
         points = _some(verts, faces)
         points = points[points[:, 2] < hi - 1]
         hidden = blockers.hidden(points, own, hi)
         points = points[~hidden]
-        if len(points) and not (hidden.any() and _shows(verts, faces, blockers, own, spot, hi) < GLIMPSE):
-            best = points[np.argmin(np.linalg.norm(points[:, :2] - points[:, :2].mean(0), axis=1))]
-            spots.append((tuple(spot(best)), 0.2))
-            break
-    return {"straights": straights, "spots": spots}
+        if not len(points):
+            continue
+        best = points[np.argmin(np.linalg.norm(points[:, :2] - points[:, :2].mean(0), axis=1))]
+        if hidden.any():
+            shown.append(_shows(verts, faces, blockers, own, spot, hi))
+            if not len(shown[-1]) or np.ptp(shown[-1], axis=0).max() < GLIMPSE:
+                together = together or (tuple(spot(best)), 0.2)
+                continue
+        spots.append((tuple(spot(best)), 0.2))
+        break
+    else:
+        if together and np.ptp(np.concatenate(shown), axis=0).max() >= GLIMPSE:
+            spots.append(together)
+    return {"straights": straights, "spots": spots, **thin}
 
 
 def box_of(key, mesh, blockers, spot, hi, cut=False):
