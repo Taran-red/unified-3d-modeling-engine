@@ -152,6 +152,18 @@ files in [samples/](../samples)).
   repeat over X and Y points, for column grids). They are expanded into ordinary features before the job is
   checked, hashed and built, so `check_job` tells you how many features the job really has.
 
+### Grid lines
+```json
+{"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 6, "spacing_mm": 6000}, "y": {"at_mm": [0, 9000, 18000]}},
+{"op": "column", "name": "C-B4", "container": "$ground", "at_mm": {"grid": "B/4"}, "height_mm": 6000, "profile": "HEB300"}
+```
+- Lines across X are numbered (1, 2, 3...), lines across Y lettered (A, B, C..., without I and O). `"names": [...]` in `x` or `y` gives your own.
+- `{"grid": "B/4"}` goes wherever a point goes, with `"offset_mm": [dx, dy]` for a point beside the crossing and `"z_mm"` where three numbers are asked for.
+- The grid is written into the model as an `IfcGrid`, and drawn with its names and bay sizes on plans, elevations and sections (layer `Grid` in the DXF files). Grids
+  that other programs put into a model are drawn too, as far as their lines are straight.
+- The check finds every line in the model and on each sheet, and names columns that stand near a crossing but not on it.
+- See `jobs/examples/demo-warehouse-r1.json`.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

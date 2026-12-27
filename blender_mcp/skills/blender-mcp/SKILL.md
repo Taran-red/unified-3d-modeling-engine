@@ -224,6 +224,14 @@ pass. If it says BLOCKED, report the reason; don't work around it.
 - A STEP file's parts are listed after any run that stages it, in `runs/<job_id>/verified/inputs/<dep>.facts.json`
   (or `partial/attempt-N/inputs/`): `label`, `bbox_mm`, `volume_mm3`, `face_types` per solid. Read it to pick
   `solid` indexes; don't guess them from the file name.
+- **Grid lines** (`grid_lines`): set up the building's grid first on anything with columns (halls, warehouses, plants), then place by its names.
+  `{"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 6, "spacing_mm": 6000}, "y": {"at_mm": [0, 9000, 18000]}}` makes lines 1 to 6
+  across X and A to C across Y (letters without I and O); give your own with `"names": ["A", "B", "C.1"]` in `x` or `y`. After it, `{"grid": "B/4"}` stands
+  for that crossing in any `at_mm`, `start_mm`, `end_mm`, `outline_mm`, `path_mm` or `position_mm` (either name first), with `"offset_mm": [dx, dy]` to stand off it and
+  `"z_mm"` where a height is asked for. In a loop: `{"grid": "{line}/{i}"}`. The lines are in the model (`IfcGrid`) and, with their names and the bays between them,
+  on every plan, elevation and section. The `grid` check measures them, counts the columns on a crossing and warns about columns up to 300 mm off
+  one: tell the user. One grid per job, square to X and Y. A model's own grid from another program is drawn too, but its names can't be used for placing.
+  Not the same as `grid`, which only repeats features. Example: `jobs/examples/demo-warehouse-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

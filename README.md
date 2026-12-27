@@ -96,6 +96,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   checker measures each one's place, length and cross-section against the published section tables, and says what
   every beam end rests on. A second one has a **pitched top**: rafters that meet at the ridge, and diagonal braces. Plans show the
   members above their cut dashed. Windows above the cut are dashed in their walls.
+- The frame of a **warehouse**, 30 x 18 m, on a named grid: columns and beams are placed at "B/4" instead of by coordinates, and the lines, their names and the bay
+  sizes are on every plan, elevation and section. The checker finds each column on its crossing, or says how far off it is.
 - A **plant room**: a tank and two pumps from STEP files joined by five pipe runs in DN100 and DN50, with bends, tees and
   flanges, 800 mm kept free on three sides of each pump, and a pipe list with cut lengths. The checker finds each nozzle
   in the equipment's own geometry again and measures the joint: 0 mm off, bolt holes in line. On the plan, pipes under the

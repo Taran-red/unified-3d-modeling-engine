@@ -20,6 +20,7 @@ declared check passed. Failures are listed too: they show what the checks catch.
 | `demo-gallery-r1` | A gallery with a corner cut off at 45°, a rounded corner with two windows and a slanting inner wall with a door: the slanting walls dimensioned along their faces, the rounded one round its curve (884, 1006, 644, 1006 and 781 mm) with its radius, 3,000 mm |
 | `demo-frame-r1` | A steel frame of 9 HEA 200 columns, 6 IPE 300 and 10 IPE 200 beams in S355, one step each inside three loops: 3 shared types, every member's place, length and cross-section measured (53.9, 53.9 and 28.5 cm²), every beam end resting on a column or a beam |
 | `demo-frame-r2` | A pitched steel frame, 12 × 8 m: 6 columns, 4 eaves beams, 6 IPE 240 rafters rising 1.5 m over 4 m, and 2 round pipe braces. Slope, length (4,272 mm along the slope, 4,362 mm tip to tip), plumb and square ends and cross-section (39.2 and 13.1 cm²) measured; each rafter rests on its column and on its partner at the ridge |
+| `demo-warehouse-r1` | The frame of a warehouse, 30 × 18 m: named grid lines 1 to 6 and A to C, 18 HEB 300 columns and 12 IPE 500 beams placed by their names ("B/4"), the grid on all 7 sheets; about 45 s |
 | `demo-column-r2` | A typed HEA 200 steel column with an S355 material profile set, written from the `ifc-profiles` reference skill using low-level calls: 200 × 190 × 3000 mm at the placed corner, length quantity 3.0 m |
 | `demo-grid-r1` | 15 of those columns (5 × 3, 6 m × 4 m bays) written once with a `grid` loop: count, first, middle and last positions, and length quantity checked |
 
@@ -109,6 +110,7 @@ openings, spaces, materials, and 5 schema errors already in the file.
 | The plant room's plan with faults planted (a line missing, an outline 20 mm off, a wrong size, two names swapped, a name nobody can see) | All five found by the `pipe_plans` check; names moved along their own pipes still pass |
 | A plan of an empty floor that really showed the floor below it (the engine cuts such a floor at height 0) | A test of the new dashed beams; the drawings check now compares every plan's cut with its floor |
 | Tampered names on a plant room's drawings (a line's name missing, two swapped, a valve's name missing, one invisible, one wrong, one for a pipe behind a wall) | All six found by the `pipe_plans` and `pipe_views` checks |
+| A tampered warehouse grid (a line moved 250 mm, one renamed, a column 40 mm off; on the plan a line missing, one misnamed, a wrong bay size) | All found by the `grid` check, the column as a warning; a line 0.05 mm off passed |
 | A tampered plan (a dashed beam missing, one moved 100 mm, one invisible, one that belongs to nothing) | All four found by the `beam_plans` check |
 | A tampered plan (a high window missing, one moved, one invisible, one whose gap is filled in, one that belongs to nothing) | All five found by the `high_windows` check; thicker dashes passed |
 | Tampered heights of pipes (one missing on a plan and one on another view, one 10 mm wrong, one invisible, one beside nothing) | All five found by the `pipe_heights` check; a thinner white edge round the numbers passed |

@@ -16,10 +16,13 @@ import math
 import re
 from functools import lru_cache
 
+from . import gridlines
+
 MAX_FEATURES = 5000          # features in a job after expansion
 MAX_ITERATIONS = 50000       # loop iterations in a job, empty ones included (bounds the work of expanding)
 MAX_EXPR = 200               # characters in one expression
 MAX_DEPTH = 32               # nesting in one expression
+MAX_LINES = 200              # grid lines in one direction
 MAX_ABS = 1e12               # largest value an expression may produce
 LOOP_OPS = ("repeat", "grid")
 VAR = re.compile(r"[a-z][a-z0-9_]{0,31}\Z")
@@ -488,6 +491,39 @@ class _Expander:
         return value
 
 
+def with_grid(ex):
+    """Turn the grid_lines feature into names and places, and every {"grid": "B/4"} into coordinates."""
+    found = [i for i, f in enumerate(ex.features) if isinstance(f, dict) and f.get("op") == "grid_lines"]
+    if len(found) > 1:
+        ex.fail(ex.origins[found[1]], "a job has one grid; give this one's lines to the first")
+    named = None
+    for i in found:
+        f, where = ex.features[i], ex.origins[i]
+        axes = {}
+        for axis in ("x", "y"):
+            spec = f.get(axis)
+            if not isinstance(spec, dict) or not ("at_mm" in spec or {"count", "spacing_mm"} <= set(spec)):
+                return  # the schema says what is wrong
+            at = ex.axis(spec, {}, f"{where}/{axis}")
+            n = len(spec["at_mm"]) if "at_mm" in spec else ex.number(spec["count"], {}, f"{where}/{axis}/count", "a number of grid lines")
+            if n > MAX_LINES:
+                ex.fail(f"{where}/{axis}", f"{n:,} grid lines; the limit is {MAX_LINES}")
+            try:
+                axes[axis] = gridlines.lines(f, axis, [at(k) for k in range(n)])
+            except gridlines.GridError as exc:
+                ex.fail(where, str(exc))
+        try:
+            named = gridlines.known(axes["x"], axes["y"])
+        except gridlines.GridError as exc:
+            ex.fail(where, str(exc))
+        ex.features[i] = {**f, **axes}
+    for i, f in enumerate(ex.features):
+        try:
+            ex.features[i] = gridlines.resolve(f, named)
+        except gridlines.GridError as exc:
+            ex.fail(ex.origins[i], str(exc))
+
+
 def expand(job: dict) -> tuple[dict, list[str]]:
     """Return (job with every repeat/grid expanded, origin of each expanded feature).
 
@@ -500,6 +536,7 @@ def expand(job: dict) -> tuple[dict, list[str]]:
             ex.fail(found, '{"expr": ...} only works inside a repeat or grid feature')
     for i, f in enumerate(job["features"]):
         ex.feature(f, {}, f"features/{i}", [])
+    with_grid(ex)
     # Aliases made by a loop must differ per iteration ("as": "col_{i}_{j}"), or the second one collides.
     seen = {}
     for f, origin in zip(ex.features, ex.origins):

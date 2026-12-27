@@ -22,6 +22,7 @@ import dimensions
 import engine
 import equipment
 import equipnames
+import gridplan
 import highwindows
 import isometric
 import paper as papers
@@ -61,6 +62,7 @@ text { font-size: 2.5px; font-family: Arial, Helvetica, sans-serif; fill: #000; 
 PLAN_NOTE = "Dimensions in mm. Outside: to the outer faces of the walls. Inside rooms: clear, between the inner faces of the walls."
 ANGLED_NOTE = "Beside slanting walls: along the wall's face."
 CURVED_NOTE = "After an arc sign: round the curve of the face beside it, so an opening reads a little more than its straight width."
+GRID_NOTE = "Dimensions in mm, between the grid lines or the middles of the columns. Overall: to their outer faces."
 COLUMNS_NOTE = "Dimensions in mm, between the middles of the columns. Overall: to their outer faces."
 
 NUM = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
@@ -607,7 +609,23 @@ def everything(model, pipes=()):
     return parts
 
 
-def lay_out(found, model, scale, north, dimensioned, listed=None, pipes=(), machines=()):
+def grid_group(doc, g, kind, grid, box, bare, scale, dims, marked, names):
+    """The grid lines of one view (a group, or None), clear of every word that is on it already."""
+    plane, page = json.loads(g.getAttribute("ifc:plane")), json.loads(g.getAttribute("ifc:matrix3"))
+    along = lambda q, k: sum((q[i] - plane[i][3] * 1000) * plane[i][k] for i in range(3)) / scale  # noqa: E731
+    lines = gridplan.on_view(grid, kind, lambda q: (page[0][2] + along(q, 0), page[1][2] - along(q, 1)), plane)
+    words = words_on(g, 2.5, 0.6) + words_on(dims, dimensions.TEXT, 0.556)
+    for n in names:
+        words += words_on(n, pipeplan.TEXT, 0.58)
+    for tag in marked.childNodes if marked else ():
+        for c in tag.getElementsByTagName("circle"):
+            x, y, r = (float(c.getAttribute(k)) for k in ("cx", "cy", "r"))
+            words.append([(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)])
+        words += [path_points(p.getAttribute("d")) for p in tag.getElementsByTagName("path") if p.getAttribute("class") == "shape"]
+    return gridplan.drawn(doc, lines, box, bare, scale, words)
+
+
+def lay_out(found, model, scale, north, dimensioned, listed=None, pipes=(), machines=(), grid=()):
     """What stands around each view: [{"doc", "dims" (group), "tags" (group or None), "names" (groups), "arrow", "box" (paper, all of it), "bare" (paper, the view)}]."""
     out, parts = [], []
     if (machines or any(ln["text"] for ln in pipes)) and scale <= schedule.FINEST_WITHOUT_TAGS and any(info[0] != "plan" for _, info, _ in found):
@@ -617,7 +635,7 @@ def lay_out(found, model, scale, north, dimensioned, listed=None, pipes=(), mach
         bare = box = extent(g)
         dims = dimensions.group(doc)
         if dimensioned:
-            around = dimensions.add(doc, dims, kind, g, model, paper_points(g), scale)
+            around = dimensions.add(doc, dims, kind, g, model, paper_points(g), scale, grid)
             if around:
                 box = (min(box[0], around[0]), min(box[1], around[1]), max(box[2], around[2]), max(box[3], around[3]))
         marked = tag_view(doc, g, storey, dims, listed, scale) if listed and kind == "plan" and scale <= schedule.FINEST_WITHOUT_TAGS else None
@@ -637,12 +655,16 @@ def lay_out(found, model, scale, north, dimensioned, listed=None, pipes=(), mach
         for n in names:
             around = extent(n)
             box = (min(box[0], around[0]), min(box[1], around[1]), max(box[2], around[2]), max(box[3], around[3]))
+        lines = grid_group(doc, g, kind, grid, box, bare, scale, dims, marked, names) if grid else None
+        if lines:
+            around = gridplan.extent(lines)
+            box = (min(box[0], around[0]), min(box[1], around[1]), max(box[2], around[2]), max(box[3], around[3]))
         arrow = None
         d = paper_north(g, north) if kind == "plan" and north is not None else None
         if d is not None:  # room for the arrow right of the plan's top corner
             arrow = (box[2] + MARGIN / 2 + NORTH_ARROW_R + 4, box[1] + NORTH_ARROW_R + 4, d)
             box = (box[0], box[1], arrow[0] + NORTH_ARROW_R + 4, max(box[3], arrow[1] + NORTH_ARROW_R + 4))
-        out.append({"doc": doc, "dims": dims, "tags": marked, "names": names, "arrow": arrow, "box": box, "bare": bare})
+        out.append({"doc": doc, "dims": dims, "tags": marked, "names": names, "grid": lines, "arrow": arrow, "box": box, "bare": bare})
     return out
 
 
@@ -731,11 +753,12 @@ def make(ifc, folder, spec, job_id, model_name):
     beams = beamplan.collect(ifc, model) if "plans" in views else {}
     openings = highwindows.collect(ifc, model) if "plans" in views else {}
     slopes = rampplan.collect(ifc, model) if "plans" in views else []
+    grid = gridplan.collect(ifc, model) if views else []
     machines = equipnames.collect(ifc, model, every=bool(spec.get("equipment"))) if views and spec.get("equipment", bool(equipnames.PLACED)) else []
 
     def draw_at(scale):
         drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes)
-        return drawn, lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines)
+        return drawn, lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
     border = papers.BORDER if sheet_size else FRAME
     tables = []
@@ -764,8 +787,10 @@ def make(ifc, folder, spec, job_id, model_name):
             h = box[3] - box[1] + 2 * (MARGIN + FRAME) + TITLE_H
             y0 = box[1] - MARGIN - FRAME
         x0 = (box[0] + box[2] - w) / 2
-        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else ""), x0, y0, w, h)
+        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
+        if lay["grid"]:
+            new.appendChild(lay["grid"])
         if lay["dims"].childNodes:
             new.appendChild(lay["dims"])
         if lay["tags"]:
@@ -775,7 +800,7 @@ def make(ifc, folder, spec, job_id, model_name):
         says = []
         if kind == "plan" and lay["dims"].childNodes:
             walls = any(n_.getAttribute("class").startswith("IfcWall") for n_ in new.getElementsByTagName("g"))
-            says.append(PLAN_NOTE if walls else COLUMNS_NOTE)
+            says.append(PLAN_NOTE if walls else GRID_NOTE if lay["grid"] else COLUMNS_NOTE)
             if any("angled" in n_.getAttribute("class").split() for n_ in lay["dims"].getElementsByTagName("g")):
                 kinds = [n_.getAttribute("class").split() for n_ in lay["dims"].getElementsByTagName("g")]
                 says += [ANGLED_NOTE] if any("angled" in k and "curved" not in k for k in kinds) else []

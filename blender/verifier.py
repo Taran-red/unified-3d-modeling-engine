@@ -1387,6 +1387,41 @@ def ramp_asked(f):
     return asked, lambda verts: turn(verts) + off
 
 
+def c_grid():
+    """The building's grid: the model has the lines the job asks for, each where it should be; every column near a crossing stands on it, or
+    there is a warning; and every plan, elevation and section shows the model's lines that cross it, with their names and the bays between them."""
+    import drawcheck as dc
+    import gridcheck as gc
+    import pipeplancheck as pk
+    import schedulecheck as sd
+    lines, problems, rows = gc.measure(ifc), [], []
+    for f, el in built("grid_lines"):
+        problems += gc.model_problems([n for n in lines if n["grid"] == el.GlobalId], f["x"], f["y"])
+    middles = {}
+    for c in ifc.by_type("IfcColumn"):
+        verts = scene()["mesh"].get(c.id(), ((), ()))[0]
+        if len(verts):
+            middles[c.Name or c.GlobalId] = (verts.min(0) + verts.max(0))[:2] / 2
+    on, off = gc.columns(middles, lines)
+    for view in [{**p_, "kind": "plan"} for p_ in sheets.get("plans", ())] + [v for v in sheets.get("views", ()) if v["kind"] != "plan"]:
+        sheet, scale = view["group"].parentNode, sheets["scale"]
+        plane = np.array(json.loads(view["group"].getAttribute("ifc:plane")))
+        o = plane[:3, 3] * 1000
+        corner = view["place"](o if view["kind"] == "plan" else o @ plane[:3, :3])
+        want = gc.on_paper(lines, view["kind"], plane, [[0, 0, corner[0]], [0, 0, corner[1]]], scale)
+        boxes = [d["box"] for d in dc.dims(sheet)] + dc.room_labels(view["group"]) + [t["box"] for k in ("pipe", "valve", "height", "equipment") for t in pk.labels(sheet, k)]
+        boxes += [(t["at"], 0.7 * t["r"], 0.7 * t["r"], np.array([1.0, 0.0])) for t in sd.tags(sheet)]
+        words = [[c + way * w * i + np.array([-way[1], way[0]]) * h * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for c, w, h, way in boxes]
+        wrong = gc.problems(sheet, want, scale, gc.bare(view["group"]), words)
+        if view["px"]:
+            wrong += [f"the name {n['name']!r} of a grid line can't be read on the rendered sheet" for n in gc.read(sheet)
+                      if not 0.04 < pk.word_ink(sheets["gray"], view["px"], (np.array(n["circle"][:2]), 0.8 * len(n["name"]), 1.1, np.array([1.0, 0.0]))) < 0.7]
+        rows.append({"view": view["name"], "lines": [n["name"] for n in gc.read(sheet)]})
+        problems += [f"{view['name']}: {p_}" for p_ in wrong]
+    return not problems, {"lines": len(lines), "columns_on_a_crossing": len(on), "rows": rows, "problems": problems[:12], "found": len(problems),
+                          **({"warnings": [f"{c} stands {how}" for c, how in off.items()][:12]} if off else {})}
+
+
 def c_ramps():
     """Each ramp as the job describes it: the slope, width and thickness of every run, every landing's height and size, and clear
     headroom over all of it. A ramp that is hard with a wheelchair, or whose top meets no floor or only part of its door, is a warning."""
@@ -2554,6 +2589,8 @@ try:
             check("pipe_heights", c_pipe_heights)
         if "isometrics" in sheets and (sheets["isometrics"] or of_kind("pipe") or (native.get("drawings") or {}).get("isometrics_left_out")):
             check("isometrics", c_isometrics)
+    if of_kind("grid_lines") or sheets.get("views") and ifc.by_type("IfcGrid"):
+        check("grid", c_grid)
     check("layout", c_layout)
     progress("verify", "bonsai_and_preview")
     try:

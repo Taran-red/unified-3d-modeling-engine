@@ -386,20 +386,34 @@
       ]
     },
     "xy_mm": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/num"
-      },
-      "minItems": 2,
-      "maxItems": 2
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/num"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "$ref": "#/$defs/grid_point"
+        }
+      ]
     },
     "position_mm": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/num"
-      },
-      "minItems": 3,
-      "maxItems": 3
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/num"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        {
+          "$ref": "#/$defs/grid_point_z"
+        }
+      ]
     },
     "rotation_deg": {
       "description": "Degrees about the fixed X, then Y, then Z axes (R = Rz Ry Rx).",
@@ -847,7 +861,7 @@
               "description": "The door, the window, or the IfcOpeningElement when nothing stands in it."
             },
             "by_mm": {
-              "$ref": "#/$defs/xy_mm",
+              "$ref": "#/$defs/xy_plain",
               "description": "How far it moves, [x, y] in the model's directions; it has to run along the wall."
             },
             "sill_mm": {
@@ -977,7 +991,7 @@
               "description": "The wall, or several in one line that move together."
             },
             "by_mm": {
-              "$ref": "#/$defs/xy_mm",
+              "$ref": "#/$defs/xy_plain",
               "description": "How far, along the model's X and Y; square to the wall. Or give the size to reach (size)."
             },
             "size": {
@@ -1190,11 +1204,18 @@
               "description": "The height of its top at end_mm, for one that slopes (default: top_mm, level)."
             },
             "kind": {
-              "enum": ["beam", "rafter", "brace"],
+              "enum": [
+                "beam",
+                "rafter",
+                "brace"
+              ],
               "description": "Default beam."
             },
             "cut": {
-              "enum": ["square", "plumb"],
+              "enum": [
+                "square",
+                "plumb"
+              ],
               "description": "Its ends: square to it, or plumb (upright), so that two rafters meet at a ridge. Default plumb for a rafter, square otherwise."
             },
             "profile": {
@@ -1401,17 +1422,17 @@
                     "description": "Which way the ramp goes on, looking up it: straight on, a quarter turn, or back beside itself (half turn)."
                   },
                   "up_mm": {
-              "$ref": "#/$defs/num",
-              "description": "Height of this landing above the ramp's foot. For all of them or none (default: they share the rise evenly)."
-            },
+                    "$ref": "#/$defs/num",
+                    "description": "Height of this landing above the ramp's foot. For all of them or none (default: they share the rise evenly)."
+                  },
                   "length_mm": {
-              "$ref": "#/$defs/num",
-              "description": "Length along the way in (default 1525, or the ramp's width for a turn where that is more). A quarter turn's landing is square."
-            },
+                    "$ref": "#/$defs/num",
+                    "description": "Length along the way in (default 1525, or the ramp's width for a turn where that is more). A quarter turn's landing is square."
+                  },
                   "gap_mm": {
-              "$ref": "#/$defs/num",
-              "description": "Half turns only: the space between the two runs (default 0)."
-            }
+                    "$ref": "#/$defs/num",
+                    "description": "Half turns only: the space between the two runs (default 0)."
+                  }
                 }
               }
             },
@@ -1638,7 +1659,7 @@
               "description": "Corner of the main part's outer wall faces with the smallest x and y (before rotation_z_deg)."
             },
             "size_mm": {
-              "$ref": "#/$defs/xy_mm",
+              "$ref": "#/$defs/xy_plain",
               "description": "Length along x and width along y, outer face to outer face."
             },
             "rotation_z_deg": {
@@ -1772,13 +1793,17 @@
                 "type": "object",
                 "minProperties": 1,
                 "if": {
-                  "required": ["diagonal"]
+                  "required": [
+                    "diagonal"
+                  ]
                 },
                 "then": {
                   "minProperties": 2,
                   "maxProperties": 2,
                   "not": {
-                    "required": ["at_mm"]
+                    "required": [
+                      "at_mm"
+                    ]
                   }
                 },
                 "else": {
@@ -1812,7 +1837,11 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "kind", "near_mm"],
+                "required": [
+                  "name",
+                  "kind",
+                  "near_mm"
+                ],
                 "properties": {
                   "name": {
                     "type": "string",
@@ -1820,14 +1849,26 @@
                     "description": "Its own name, e.g. V-101: used in the model and in pipes.csv."
                   },
                   "kind": {
-                    "enum": ["gate", "globe", "ball", "check"]
+                    "enum": [
+                      "gate",
+                      "globe",
+                      "ball",
+                      "check"
+                    ]
                   },
                   "near_mm": {
                     "$ref": "#/$defs/position_mm",
                     "description": "Where along the run its middle goes: the model's XY and the height above the storey."
                   },
                   "stem": {
-                    "enum": ["+x", "-x", "+y", "-y", "+z", "-z"],
+                    "enum": [
+                      "+x",
+                      "-x",
+                      "+y",
+                      "-y",
+                      "+z",
+                      "-z"
+                    ],
                     "description": "The way its handwheel, lever or cover points, square to the pipe (default: up, or +x on a riser)."
                   },
                   "length_mm": {
@@ -1839,7 +1880,10 @@
                     "description": "From the pipe's middle to the top of its handle, from the maker's sheet (default: a rough guess, since makers differ)."
                   },
                   "flange": {
-                    "enum": ["PN16", "CLASS150"],
+                    "enum": [
+                      "PN16",
+                      "CLASS150"
+                    ],
                     "description": "Default: as at the run's ends, else PN16."
                   }
                 }
@@ -1859,7 +1903,11 @@
                   "description": "The most pipe between two supports, risers not counted; half of it to an open end. Left out: a published table for steel pipe with water."
                 },
                 "from": {
-                  "enum": ["floor", "above", "wall"],
+                  "enum": [
+                    "floor",
+                    "above",
+                    "wall"
+                  ],
                   "description": "Only this kind. Left out: whichever is shortest at each place."
                 }
               }
@@ -2021,6 +2069,38 @@
             "op",
             "x",
             "features"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The building's named grid (IfcGrid): lines at the places in x are numbered 1, 2, 3, those in y lettered A, B, C (no I or O). One per job. Any point in plan may then be {\"grid\": \"B/4\"}, and plans, sections and elevations show the lines with their names and distances.",
+          "properties": {
+            "op": {
+              "const": "grid_lines"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "x": {
+              "$ref": "#/$defs/named_axis"
+            },
+            "y": {
+              "$ref": "#/$defs/named_axis"
+            },
+            "container": {
+              "$ref": "#/$defs/ref",
+              "description": "The storey or building it belongs to; the first building when left out."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "x",
+            "y"
           ],
           "additionalProperties": false
         }
@@ -2527,6 +2607,125 @@
           "description": "On a nozzle of another size than the pipe (smaller or larger): the reducer that joins them. eccentric keeps the top or the bottom of the pipe level with the nozzle's, so the pipe's middle is higher or lower than the nozzle's; it needs a level nozzle. A pump's suction usually gets eccentric_flat_top, so no air is trapped."
         }
       }
+    },
+    "xy_plain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/num"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "grid_point": {
+      "description": "A crossing of two of the job's grid_lines: {\"grid\": \"B/4\"}, or beside it with offset_mm.",
+      "type": "object",
+      "required": [
+        "grid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "type": "string"
+        },
+        "offset_mm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/num"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "How far from the crossing, along X and Y."
+        }
+      }
+    },
+    "grid_point_z": {
+      "description": "A crossing of two of the job's grid_lines at a height: {\"grid\": \"B/4\", \"z_mm\": 0}.",
+      "type": "object",
+      "required": [
+        "grid",
+        "z_mm"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "type": "string"
+        },
+        "offset_mm": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/num"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "How far from the crossing, along X and Y."
+        },
+        "z_mm": {
+          "$ref": "#/$defs/num"
+        }
+      }
+    },
+    "named_axis": {
+      "description": "Lines in one direction: {\"count\": n, \"spacing_mm\": s, \"start_mm\": 0} for equal bays, or {\"at_mm\": [0, 6000, 13500]}; \"names\" for names of their own.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "count",
+            "spacing_mm"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "$ref": "#/$defs/loop_int"
+            },
+            "spacing_mm": {
+              "$ref": "#/$defs/loop_num"
+            },
+            "start_mm": {
+              "$ref": "#/$defs/loop_num"
+            },
+            "names": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              },
+              "description": "Their names in order, when they aren't 1, 2, 3 along X and A, B, C along Y."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "at_mm"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "at_mm": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 5000,
+              "items": {
+                "$ref": "#/$defs/loop_num"
+              }
+            },
+            "names": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              },
+              "description": "Their names in order, when they aren't 1, 2, 3 along X and A, B, C along Y."
+            }
+          }
+        }
+      ]
     }
   }
 }

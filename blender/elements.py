@@ -542,6 +542,22 @@ def roof(ifc, res, body, f):
     return el
 
 
+def grid_lines(ifc, res, body, f):
+    """The building's named grid: x holds the names and places of the lines across X (its U axes), y those across Y (its V axes). Every line
+    runs past the outermost lines of the other direction."""
+    container = res.element(f["container"]) if "container" in f else ifc.by_type("IfcBuilding")[0]
+    grid = api.root.create_entity(ifc, ifc_class="IfcGrid", name=f["name"])
+    contain(ifc, container, grid)
+    api.geometry.edit_object_placement(ifc, product=grid, matrix=matrix_mm([0, 0, world_si(ifc, container)[2, 3] * 1000]), is_si=True)
+    past = 2000
+    for axes, own, other, at in (("UAxes", f["x"], f["y"], lambda v, w: (v, w)), ("VAxes", f["y"], f["x"], lambda v, w: (w, v))):
+        ends = min(other["at_mm"]) - past, max(other["at_mm"]) + past
+        made = [ifc.createIfcGridAxis(name, ifc.createIfcPolyline([ifc.createIfcCartesianPoint(tuple(float(model_units(ifc, c)) for c in at(v, e))) for e in ends]), True)
+                for name, v in zip(own["names"], own["at_mm"])]
+        setattr(grid, axes, made)
+    return grid
+
+
 def column(ifc, res, body, f):
     """An upright column standing at at_mm, base_mm above its storey. Unturned, its profile's width runs along X and its
     depth along Y."""

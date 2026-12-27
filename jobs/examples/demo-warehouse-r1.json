@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-warehouse-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "The frame of a warehouse, 30 x 18 m: named grid lines 1 to 6 and A to C, a steel column on every crossing and beams from crossing to crossing.",
+  "parameters": {"bay": 6000, "steel_top": 6500},
+  "dependencies": {},
+  "outputs": {"model": "demo-warehouse.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Warehouse", "storeys": [{"name": "Ground", "elevation_mm": 0, "as": "ground"}]},
+    {"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 6, "spacing_mm": {"param": "bay"}}, "y": {"at_mm": [0, 9000, 18000]}},
+    {"op": "slab", "name": "Floor", "container": "$ground", "outline_mm": [{"grid": "A/1", "offset_mm": [-500, -500]}, {"grid": "A/6", "offset_mm": [500, -500]}, {"grid": "C/6", "offset_mm": [500, 500]}, {"grid": "C/1", "offset_mm": [-500, 500]}], "depth_mm": 200, "top_mm": 0},
+    {"op": "repeat", "for": {"i": [1, 7], "line": {"in": ["A", "B", "C"]}}, "features": [
+      {"op": "column", "name": "C-{line}{i}", "container": "$ground", "at_mm": {"grid": "{line}/{i}"}, "height_mm": 6000, "profile": "HEB300", "material": "S355"}
+    ]},
+    {"op": "repeat", "for": {"i": [1, 7]}, "features": [
+      {"op": "beam", "name": "R-{i}", "container": "$ground", "start_mm": {"grid": "A/{i}"}, "end_mm": {"grid": "B/{i}"}, "top_mm": {"param": "steel_top"}, "profile": "IPE500", "material": "S355"},
+      {"op": "beam", "name": "T-{i}", "container": "$ground", "start_mm": {"grid": "B/{i}"}, "end_mm": {"grid": "C/{i}"}, "top_mm": {"param": "steel_top"}, "profile": "IPE500", "material": "S355"}
+    ]}
+  ],
+  "validation": {"expect_counts": {"IfcGrid": 1, "IfcColumn": 18, "IfcBeam": 12, "IfcColumnType": 1, "IfcBeamType": 1}}
+}

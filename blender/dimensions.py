@@ -441,9 +441,19 @@ def _openings(model, walls, plane, turn):
     return out
 
 
-def _plan_rows(model, walls, columns, plane):
+def grid_places(grid, plane, k):
+    """Where grid lines cross a plan's own x (k 0) or y (k 1), for those square to it, mm."""
+    out = []
+    for n in grid:
+        a, b = ([sum((q[i] - plane[i][3] * 1000) * plane[i][j] for i in range(3)) for j in (0, 1)] for q in (n["a"], n["b"]))
+        if abs(a[k] - b[k]) < 0.5:
+            out.append(a[k])
+    return out
+
+
+def _plan_rows(model, walls, columns, plane, grid=()):
     """({side: [breaks, ...]}, turn, (walls' edges, openings, [(number of its wall, an opening's outline)])): the rows outside each
-    side of a plan, nearest first, in the walls' own frame, and what the rooms and the rows beside slanting walls are found from."""
+    side of a plan, nearest first (not the columns' own spacing where they all stand on lines of the grid), in the walls' own frame, and what the rooms and the rows beside slanting walls are found from."""
     rings = {w: cut_rings(*model.mesh(w), plane) for w in walls}
     rings = {w: r for w, r in rings.items() if r}
     if not rings:
@@ -455,6 +465,8 @@ def _plan_rows(model, walls, columns, plane):
             mid = sorted({round((b[k] + b[k + 2]) / 2, 1) for b in spots})
             mid = [v for i, v in enumerate(mid) if not i or v - mid[i - 1] > 1]
             ends = [min(b[k] for b in spots), max(b[k + 2] for b in spots)]
+            if all(any(abs(v - at) < 1 for at in grid_places(grid, plane, k)) for v in mid):
+                mid = []  # the grid says it
             out[side] = [[(v, 0) for v in row_] for row_ in (mid if 2 < len(mid) <= MOST else [], [mid[0], mid[-1]] if len(mid) > 1 else [], ends) if row_]
         return out, 0.0, None
     turn = main_angle(_edges([r for rs in rings.values() for r in rs]))
@@ -535,7 +547,7 @@ def _on_plan(view, place):
     return texts, lines
 
 
-def add(doc, group_, kind, view, model, drawn, scale):
+def add(doc, group_, kind, view, model, drawn, scale, grid=()):
     """Draw a view's dimensions into group_. view: the engine's group for it; drawn: every paper point it draws. Returns
     the paper box of what was added, or None."""
     import json
@@ -546,7 +558,7 @@ def add(doc, group_, kind, view, model, drawn, scale):
     before = len(group_.childNodes)
     turn, sides, plan = 0.0, {}, None
     if kind == "plan":
-        sides, turn, plan = _plan_rows(model, of("IfcWall"), of("IfcColumn"), plane)
+        sides, turn, plan = _plan_rows(model, of("IfcWall"), of("IfcColumn"), plane, grid)
     local = _turn([((x - ox) * scale, (oy - y) * scale) for x, y in drawn], -turn)
     x0, y0, x1, y1 = _bounds(local)
     if kind != "plan":
