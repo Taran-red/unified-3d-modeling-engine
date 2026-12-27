@@ -21,6 +21,7 @@ import ifcopenshell.util.unit as uu
 import cladding
 import footings
 import framing
+import gates
 import halls
 import joints
 import pits
@@ -202,13 +203,16 @@ def opening(ifc, res, body, f):
     """Rectangular opening in a wall: offset_mm along the wall from its start, sill_mm above its base, through its
     whole thickness. fill: {"ifc_class": "IfcDoor"|"IfcWindow", ...} adds the door/window. Returns the fill (or
     the opening when there is none). In a curved wall offset_mm runs along its line and the opening is a straight box,
-    square to the wall in its middle. through_plinth (hall_cladding's, not a job's): it may start below the wall."""
+    square to the wall in its middle. through_plinth and gear (hall_cladding's, not a job's): it may start below the wall; where the tracks of a
+    door that doesn't swing go (gates.write)."""
     host = res.element(f["host"])
     along, sill = num(res, f["offset_mm"]), num(res, f.get("sill_mm", 0))
     width, height = num(res, f["width_mm"]), num(res, f["height_mm"])
     lo, hi = host_extent(host)
     lo_mm, hi_mm = lo * 1000, hi * 1000
     curve = curve_of(ifc, host)
+    if curve and (f.get("fill") or {}).get("kind"):
+        raise ValueError(f"opening '{f['name']}': a {f['fill']['kind']} door needs a straight wall")
     if curve:  # below, x runs along the wall's line and y across it, 0 on the line and positive to the left
         way = 1 if curve["centre_y"] > 0 else -1
         faces = sorted(way * (curve["radius"] - r) for r in (curve["inner"], curve["outer"]))
@@ -243,6 +247,11 @@ def opening(ifc, res, body, f):
     if container is None:
         raise ValueError(f"host of opening '{f['name']}' is not in a storey, so the {fill['ifc_class']} has nowhere to go")
     contain(ifc, container, el)
+    if fill.get("kind"):
+        gates.write(ifc, res, body, el, host_m, along, sill, width, height, (lo_mm[1], hi_mm[1]), fill, f.get("gear") or {"side": fill.get("opens_to", "left"), "gap": 0})
+        api.feature.add_filling(ifc, opening=op, element=el)
+        GATES.append({"guid": el.GlobalId, "step": f.get("of", f["name"]), "opening": f["name"]})
+        return el
     if fill.get("operation_type"):
         swing_door(ifc, body, el, host_m, along, sill, width, height, lo_mm[1], hi_mm[1], fill)
         api.feature.add_filling(ifc, opening=op, element=el)
@@ -258,10 +267,14 @@ def opening(ifc, res, body, f):
     return el
 
 
-def door_type(ifc, operation_type):
-    """One door type per operation type, reused: ifcopenshell.draw reads the swing from the type, not the door."""
+GATES = []  # every door that doesn't swing made here: {"guid", "step": the job's step, "opening": its opening's name}
+
+
+def door_type(ifc, operation_type, called=None):
+    """One door type per operation type, reused: ifcopenshell.draw reads the swing from the type, not the door. called: its name, for an operation
+    that IFC has no word for."""
     cls = "IfcDoorStyle" if ifc.schema == "IFC2X3" else "IfcDoorType"
-    name = f"Door {operation_type}"
+    name = called or f"Door {operation_type}"
     for t in ifc.by_type(cls):
         if t.Name == name and t.OperationType == operation_type:
             return t
@@ -816,8 +829,10 @@ def hall_cladding(ifc, res, body, f):
         panels.append(el)
     if "panel_material" in f:
         api.material.assign_material(ifc, products=panels, type="IfcMaterial", material=material_named(ifc, f["panel_material"]))
+    middle = m @ matrix_mm([h["frames"][-1] / 2, h["lines"][-1] / 2, 0])
     for o, hole in zip(f.get("openings", []), c["openings"]):
-        opening(ifc, res, body, {**{k: o[k] for k in ("name", "width_mm", "height_mm", "sill_mm", "fill") if k in o}, "host": {"guid": walls[o["wall"]].GlobalId}, "offset_mm": hole["along"], "through_plinth": True})
+        inside = (np.linalg.inv(world_si(ifc, walls[o["wall"]])) @ middle)[1, 3] > 0
+        opening(ifc, res, body, {"of": called, "gear": {"side": "left" if inside else "right", "gap": framing.section(said["rail"])["depth"]}, **{k: o[k] for k in ("name", "width_mm", "height_mm", "sill_mm", "fill") if k in o}, "host": {"guid": walls[o["wall"]].GlobalId}, "offset_mm": hole["along"], "through_plinth": True})
     SKINS[whole.GlobalId] = {"roof": roof_el.GlobalId, "walls": {k: el.GlobalId for k, el in walls.items()}}
     SKIN_LAYOUTS[whole.GlobalId] = c
     return whole

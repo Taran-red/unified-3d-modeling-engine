@@ -43,8 +43,13 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     For a door that shows its swing on plans, add `"operation_type": "SINGLE_SWING_LEFT"|"SINGLE_SWING_RIGHT"` to the
     fill (hinge on the left or right looking the way the door opens) and `"opens_to": "left"|"right"` (which side of the wall's
     start→end line it opens into, default `left`). That door gets a lining, threshold and panel and a door type (one
-    per operation type); without `operation_type` the door is a plain block as before. Other swing kinds (double,
-    sliding, folding) are not supported. `thickness_mm` can't be combined with `operation_type`.
+    per operation type); without `operation_type` the door is a plain block as before. Swings of double and
+    folding doors are not supported. `thickness_mm` can't be combined with `operation_type`.
+    **Industrial doors**: `"fill": {"ifc_class": "IfcDoor", "kind": "sectional"|"roller"|"sliding"}` (also in the `openings` of `hall_cladding`). The
+    room its tracks, springs or coil need is written with it, and the `gates` check fails when a beam, pipe, wall or another door's tracks are in it.
+    `opens_to` says which side of the wall the tracks are on (in a hall always the inside); a sliding door needs `slides_to` (`start`, `end`, `both`).
+    `lift_mm` lets a sectional door go up before it turns in under the ceiling; its height or more means straight up. The room is a usual size: give
+    the maker's own as `headroom_mm`, `side_room_mm` and `room_depth_mm` once a door is chosen, and tell the user which one you used.
     Doors and windows that overlap in one wall are refused by `check_job` when the job makes both. For a wall that
     already has some (edits), add `{"a": "IfcDoor", "b": "IfcWindow", "max": 0}` to `clash`.
   - `move_wall` ("make the living room 1 m wider"): `walls` (a list with one wall, or several in one line) and `by_mm` `[x, y]`, square to
@@ -241,7 +246,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   sections are the user's or your guess, so say so. Example: `jobs/examples/demo-hall-r1.json`.
 - **The skin of a hall** (`hall_cladding`): purlins, rails, gable posts, roof and wall panels and framed openings for a `steel_hall` of the same job, in one step.
   `{"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {...}, "post": "IPE300", "roof_mm": 100, "wall_mm": 80,
-  "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}}]}`. `wall`: `first_line` (through the hall's `at_mm`),
+  "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}}]}`. `wall`: `first_line` (through the hall's `at_mm`),
   `last_line`, `start` or `end` (gables). `offset_mm` runs from the first frame, in a gable from the first line of columns. Keep doors between two columns and out of braced bays (move the
   braces with `braced_bays` when the user wants a gate there); `check_job` says what is in the way. Rooflights: `roof_window` on `{"query": "IfcRoof, Name=\"Skin roof\""}`. Don't add walls, purlins
   or roofs one by one to a hall. The `hall_claddings` check gives areas and steel weight. Sizes only, like the hall. Example: `jobs/examples/demo-clad-hall-r1.json`.
@@ -296,7 +301,8 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     areas; elevations are named for the compass side they show (`drawing-north-east-elevation.svg` when the model
     is turned). The model's TrueNorth is read: set it on a new model with `new_project.true_north_deg` (degrees
     anticlockwise from +Y to north, e.g. 30). With TrueNorth, plans get a north arrow; without it, +Y is north and
-    there is no arrow. Plans show the swing of doors made with `operation_type`.
+    there is no arrow. Plans show the swing of doors made with `operation_type`,
+    and dashed where a door with `kind` opens to.
     Every sheet is dimensioned (`"dimensions": false` turns it off): plans get the openings and set-backs on each
     side, the walls, and overall sizes; elevations and sections get storey levels, heights and the overall width.
     Every room gets its clear sizes both ways, wall face to wall face, both arms of an L included (rooms are found from the

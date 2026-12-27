@@ -10,7 +10,7 @@ from xml.dom import minidom
 
 import numpy as np
 
-from common import planned
+from common import planned, solids_only
 
 MARK = "BLENDER-MCP-SECTION"
 SIDES = {"Elevation East": ((0, 1, 0), (1, 0, 0)), "Elevation North": ((1, 0, 0), (0, -1, 0)),  # right on the paper, towards the viewer; the
@@ -42,7 +42,7 @@ class Engine:
         import ifcopenshell.ifcopenshell_wrapper as wrapper
 
         def settings(kind):
-            s = ifcopenshell.geom.settings(ELEMENT_HIERARCHY=True)
+            s = solids_only(ifcopenshell.geom.settings(ELEMENT_HIERARCHY=True), self.file)
             s.set("dimensionality", kind)
             s.set("iterator-output", wrapper.NATIVE)
             s.set("apply-default-materials", True)

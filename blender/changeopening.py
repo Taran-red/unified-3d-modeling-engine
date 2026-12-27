@@ -12,6 +12,7 @@ import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 
 import framed
+import gates
 from elements import curve_of, door_shape, extruded, model_units, num
 from moves import meshes
 from takeout import _wall
@@ -229,6 +230,9 @@ class Change:
         back = m[:, along] @ self.f.u < 0  # its own axis runs the other way: then its far end is the one that moved with the low side
         if (hi - lo + more).min() < 1:
             raise ValueError(f"{_name(x)} would have no size left")
+        gate = gates.read(x) if x.is_a("IfcDoor") and square and (along, high_) == (0, 2) and np.abs(lo[[0, 2]]).max() < 0.1 else None
+        if gate:
+            return lambda: self._gate(x, gate, lo, hi, hi + more, (high[0] - low[0]) * self.f.u / 1000 if back else None)
         faces = np.abs(v[:, None] - np.array([lo, hi])[None]).min(1).max()
         c = np.einsum("ij,ij->i", v[tri[:, 0]], np.cross(v[tri[:, 1]], v[tri[:, 2]])).sum() / 6
         alone = len(x.Representation.Representations) == 1
@@ -251,6 +255,23 @@ class Change:
             self._put(x, rep, list(made.Items), made.RepresentationType)
             self.ifc.remove(made)
         return hang
+
+    def _gate(self, x, made, lo, was, now, shift):
+        """A door that doesn't swing (gates.py): its leaf, and the room it needs at its new size. shift: metres, where its corner is at the high side."""
+        boxes = []
+        for solid in made[1]:
+            q = np.array(ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), solid).verts).reshape(-1, 3) * 1000
+            boxes.append((q.min(0), q.max(0)))
+        out = boxes[0][0][1]
+        room = gates.resized(made[0], boxes, (was[0], was[2]), (now[0], now[2]))
+        if shift is not None:
+            m4 = np.array(up.get_local_placement(x.ObjectPlacement), float)
+            m4[:3, 3] = m4[:3, 3] * uu.calculate_unit_scale(self.ifc) + shift
+            api.geometry.edit_object_placement(self.ifc, product=x, matrix=m4, is_si=True)
+        clear = next(r for r in x.Representation.Representations if r.RepresentationIdentifier == "Clearance")
+        context, body = clear.ContextOfItems, next(r for r in x.Representation.Representations if r.RepresentationIdentifier == "Body")
+        self._put(x, body, [extruded(self.ifc, [[0, lo[1]], [now[0], lo[1]], [now[0], was[1]], [0, was[1]]], now[2])], "SweptSolid")
+        x.Representation.Representations = [*x.Representation.Representations, self.ifc.createIfcShapeRepresentation(context, "Clearance", "SweptSolid", gates.as_solids(self.ifc, room, out))]
 
     def _stretched(self, x, v, tri, along, high_, more, back, square, low, high):
         """A shape from another program: its frame and handles keep their size (framed.py)."""

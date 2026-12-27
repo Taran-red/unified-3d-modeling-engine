@@ -19,7 +19,7 @@ CAP = 0.716  # of Arial's size: the height of a capital, which is what CAD calls
 CURVE = 16  # pieces to a quadratic curve
 LAYERS = {  # the class of a group, or of an element in it -> its layer
     "IfcWall": "Walls", "IfcWallStandardCase": "Walls", "IfcCurtainWall": "Walls", "IfcSlab": "Slabs", "IfcSlabStandardCase": "Slabs", "IfcRoof": "Roofs",
-    "IfcDoor": "Doors", "IfcWindow": "Windows", "IfcColumn": "Columns", "IfcBeam": "Beams", "IfcMember": "Beams", "IfcPlate": "Plates",
+    "IfcDoor": "Doors", "blender-mcp-gates": "Doors", "IfcWindow": "Windows", "IfcColumn": "Columns", "IfcBeam": "Beams", "IfcMember": "Beams", "IfcPlate": "Plates",
     "IfcStair": "Stairs", "IfcStairFlight": "Stairs", "blender-mcp-stair": "Stairs", "IfcRamp": "Stairs", "IfcRampFlight": "Stairs", "blender-mcp-ramps": "Stairs", "IfcRailing": "Railings", "IfcSpace": "Rooms",
     "IfcPipeSegment": "Pipes", "IfcPipeFitting": "Pipes", "IfcFlowSegment": "Pipes", "IfcFlowFitting": "Pipes", "IfcValve": "Valves",
     "IfcFlowController": "Valves", "IfcDiscreteAccessory": "Supports", "blender-mcp-equipment": "Equipment", "projection": "Outlines",

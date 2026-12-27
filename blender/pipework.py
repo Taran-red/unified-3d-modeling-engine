@@ -25,6 +25,7 @@ import ifcopenshell.util.unit as uu
 import piperoute
 import pipesupport
 import piping
+from common import solids_only
 from elements import OPENING_PAD_MM, contain, declare_radians, model_units, num, set_kind, world_si
 
 RUNS = {}  # GlobalId of a run's system -> its numbers and the GlobalIds of its pieces, in order
@@ -502,7 +503,7 @@ def _ways_round(ifc, runs, free):
     at}}. When two runs meet, the later one gives way. free: space to keep free, as closed boxes."""
     tree, shapes = ifcopenshell.geom.tree(backend="opencascade.trianglebvh"), {}
     els = [e for e in ifc.by_type("IfcElement") if e.Representation and not e.is_a("IfcFeatureElement")]
-    it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), ifc, multiprocessing.cpu_count(), include=els)
+    it = ifcopenshell.geom.iterator(solids_only(ifcopenshell.geom.settings(), ifc), ifc, multiprocessing.cpu_count(), include=els)
     if not it.initialize():
         return {}
     while True:

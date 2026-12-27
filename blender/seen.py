@@ -9,7 +9,7 @@ import multiprocessing
 import numpy as np
 
 import equipment
-from common import planned
+from common import planned, solids_only
 
 BEHIND = 1.0  # mm of the model: what is no further behind a face than this lies on it
 SLACK = 1e-4  # mm of paper: a line right behind the seam between two faces is behind both
@@ -28,7 +28,7 @@ class Beyond:
     def __init__(self, ifc):
         import ifcopenshell.geom
         self.parts, self.views = [], {}
-        settings = ifcopenshell.geom.settings()
+        settings = solids_only(ifcopenshell.geom.settings(), ifc)
         settings.set("use-world-coords", True)
         settings.set("mesher-angular-deflection", 0.1)
         it = ifcopenshell.geom.iterator(settings, ifc, multiprocessing.cpu_count(), exclude=["IfcOpeningElement", "IfcSpace", *planned(ifc)])

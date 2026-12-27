@@ -100,9 +100,9 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   sizes are on every plan, elevation and section. The checker finds each column on its crossing, or says how far off it is.
 - The steel of a **hall in one step**: two spans of 24 m, 48 m long, 8 m to the eaves, as 188 parts with haunches, base plates, eaves beams and braces, from span, bays,
   eaves height, pitch and four sections. The checker measures it again (23.61 m clear width, 7.33 m clear height, 71.4 t). It has no strength calculation.
-- A **closed warehouse with its foundations**, 36 x 24 m, in three steps: the frame; its skin (120 purlins, 154 rails, gable posts, roof and wall panels, two gates, doors
-  and windows with their framing, two rooflights); and 20 pads with 20 ground beams. Its foundation plan marks every footing (F1, F2, GB1) and lists sizes, tops and concrete (54.4 m³). The checker
-  measures it all again: 913 m² of roof, 848 m² of walls, every column on its pad, and nothing running into anything else.
+- A **closed warehouse with its foundations**, 36 x 24 m, in three steps: the frame; its skin (120 purlins, 154 rails, gable posts, roof and wall panels, a sectional and a
+  roller gate, doors and windows with their framing, two rooflights); and 20 pads with 20 ground beams. Its foundation plan marks every footing (F1, F2, GB1) and lists sizes, tops and concrete (54.4 m³). The checker
+  measures it all again: 913 m² of roof, 848 m² of walls, every column on its pad, nothing running into anything else, and the room above and behind both gates free for their tracks.
 - A **tank hall**, 18 x 12 m: a bund round two tanks, a pump pit, a drain trench and saw cuts in the floor. The checker works out what the bund holds with the tanks standing in it
   (15.4 m³ where the job asked for 10), finds every pit as deep and every joint as wide as asked, and compares the names on the plan with the concrete.
 - A **plant room**: a tank and two pumps from STEP files joined by five pipe runs in DN100 and DN50, with bends, tees and
@@ -197,7 +197,8 @@ far: a typed steel column.
   has flat panels and box or I sections: no Z or C purlins, gutters or flashings.
 - Floors: joints run along X and Y only, with none round columns, and pits have square corners, a level base and no covers, sumps or ladders. Plans name pits and bunds but don't give the distance to
   them or to the joints, and the foundation plan leaves them out.
-- Door swings for double, sliding or folding doors (only single-swing doors are drawn).
+- Door swings for double or folding doors (single-swing, sectional, roller and sliding doors are drawn).
+- The tracks, springs and motors of industrial doors as parts: the room they need is in the model and is kept free, with usual sizes until you give the maker's.
 - Detailed buildings from other programs: nine public files, eight of them made with Revit, were tried. The simpler ones pass every check; on the crowded ones
   a few dimensions cross each other or trees and furniture get stray lines, and the job then fails its drawings check and says where. ArchiCAD and Tekla files are untested.
 - Very large models: the largest tested is a generated ten-storey office block of 4,360 elements. One change to it takes about 2 minutes,

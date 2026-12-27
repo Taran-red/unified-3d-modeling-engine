@@ -184,7 +184,7 @@ files in [samples/](../samples)).
 ```json
 {"op": "hall_cladding", "name": "Skin", "hall": "$hall", "post": "IPE300", "roof_mm": 100, "wall_mm": 80,
  "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {"shape": "box", "width_mm": 80, "depth_mm": 160, "wall_mm": 4},
- "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}}]}
+ "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}}]}
 ```
 - One step closes a `steel_hall` of the same job, named by its alias: purlins on the rafters, rails outside the columns, posts in both gables, roof panels (an `IfcRoof` with a slab
   per slope) and four `IfcWall`s of flat panels.
@@ -198,6 +198,29 @@ files in [samples/](../samples)).
   lie on them and close the hall, every opening is framed, clear and in its place, and nothing runs into anything else. It gives the areas of roof and walls and the weight of the steel.
 - **Sizes only: no strength is calculated.**
 - See `jobs/examples/demo-clad-hall-r1.json`.
+
+### Industrial doors
+```json
+{"op": "opening", "name": "Gate", "host": "$wall", "offset_mm": 4000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor", "kind": "sectional", "lift_mm": 800, "opens_to": "left"}}
+{"op": "opening", "name": "Fire door", "host": "$wall", "offset_mm": 12000, "width_mm": 3000, "height_mm": 3000, "fill": {"ifc_class": "IfcDoor", "kind": "sliding", "slides_to": "end"}}
+```
+- `kind` is `sectional`, `roller` or `sliding`, in any straight wall with `opening`, or in the skin of a hall with `hall_cladding`.
+- Such a door needs room for its tracks, springs or coil. That room is written into the model as the door's `Clearance` shape, and the `gates` check fails when a beam, a pipe, a wall
+  or another door's tracks are in it. In a model from another program, the same gives a warning.
+
+| | Above the opening (`headroom_mm`) | On each side (`side_room_mm`) | Into the room (`room_depth_mm`) |
+|---|---|---|---|
+| Sectional | 410 above the lift; straight up: its height + 230 | 100 | its height less the lift, + 500; straight up: 500 |
+| Roller | 500 | 125 | 500 |
+| Sliding | 300 | 100 past the open leaf | 250 |
+
+- These are usual sizes to start with, not a maker's. Sources for sectional doors: [Garaga](https://www.garaga.com/professionals/architects/industrial/technical/headroom) and
+  [Rolflex](https://www.rolflex.com/en/overheaddoors-knowledge/how-much-space-do-you-need-to-install-a-sectional-door/); for roller doors:
+  [Garage Doors Online](https://garagedoorsonline.co.uk/gliderolrollerdoormeasuringguide). The sliding sizes are this project's own. Give the chosen maker's sizes in the job.
+- `lift_mm` (sectional) is how far the leaf goes straight up before it turns in under the ceiling. The door's height or more means straight up all the way.
+- `opens_to` is the side of the wall the tracks are on, looking from its start to its end. In a hall they are inside. `slides_to` (sliding) is `start`, `end` or `both` (two leaves).
+- Plans show dashed where the door opens to, and a note says so. The schedule calls it a sectional, roller or sliding door.
+- `change_opening` moves or resizes such a door, and the room it needs follows.
 
 ### Foundations
 ```json

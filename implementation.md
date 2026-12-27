@@ -31,12 +31,12 @@ halls of 100 m and more with thousands of parts.
 
 ### Factories, warehouses and plants
 
-What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; sectional, roller and sliding doors with the room for their tracks kept free; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
 size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
+| 1 | **Loading docks** | Sectional, roller and sliding doors are there, with the room they need kept free; a dock is still put together by hand | One step at a door: the leveller's pit open to the yard, leveller, bumpers, dock wall, canopy; the floor's height above the yard checked | M |
 | 2 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
 | 3 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
 | 4 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
@@ -152,7 +152,9 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 - Dimensions beside slanting and curved walls: openings in walls that are neither straight nor round (one bent wall in a file from another
   tool, an ellipse), where a curve's centre lies, radii of curves without openings when there is no space (not reported), inner walls that meet a
   curve, curved edges of slabs. The arc sign stands before the number, as CAD forums report for ISO 129-1; the standard itself wasn't read.
-- Drawings: US Letter and other sheets, the user's own title block, swings for double, sliding and folding doors, lengths along pipes on plans (the isometrics have them), names for pipes in files from
+- Industrial doors: tracks, springs and motors as parts, folding and high-speed doors, a small door in a gate, doors in curved walls, the open door on sections, sources for the sliding sizes, and a
+  smaller size suggested when a beam is in the way (today the check only names it).
+- Drawings: US Letter and other sheets, the user's own title block, swings for double and folding doors, lengths along pipes on plans (the isometrics have them), names for pipes in files from
   other tools (drawn already), and a way to finish a plan when a name has no room (today the job fails and asks for a larger scale).
 - Heights of pipes: above the floor of the pipe's storey only (no level from a datum, no choice of the pipe's bottom, "BOP"); none for risers' ends, 45 degree
   climbs or stretches under 8 mm of paper; one without room is left out with a warning. No drafting standard was found for them, only what CAD programs offer.

@@ -351,6 +351,27 @@ def _unbuildable_pit(f, parameters):
     return None
 
 
+def _gate_fields(fill, height, parameters):
+    """What is wrong with the fill of a door that doesn't swing."""
+    kind, out = fill.get("kind"), []
+    sizes = {k: _number(fill[k], parameters) for k in ("lift_mm", "headroom_mm", "side_room_mm", "room_depth_mm") if k in fill}
+    if not kind:
+        return [f"fill.{k} needs fill.kind" for k in [*sizes, *(["slides_to"] if "slides_to" in fill else [])]]
+    if fill.get("ifc_class") != "IfcDoor":
+        out.append(f"fill.kind is for doors; this fill is {fill.get('ifc_class')}")
+    if "operation_type" in fill:
+        out.append("give either fill.kind or fill.operation_type (a swing)")
+    if "lift_mm" in fill and kind != "sectional":
+        out.append("fill.lift_mm is for sectional doors")
+    if ("slides_to" in fill) != (kind == "sliding"):
+        out.append("a sliding door needs fill.slides_to: start, end or both" if kind == "sliding" else "fill.slides_to is for sliding doors")
+    out += [f"fill.{k} has to be {'0 or more' if k == 'lift_mm' else 'more than 0'}" for k, v in sizes.items() if v is not None and (v < 0 or v == 0 and k != "lift_mm")]
+    lift, above = sizes.get("lift_mm") or 0, sizes.get("headroom_mm")
+    if kind == "sectional" and above and height and above <= min(lift, height):
+        out.append(f"fill.headroom_mm {above:g} leaves no room above the lift of {min(lift, height):g} mm; it counts from the top of the opening")
+    return out
+
+
 def _unbuildable_joints(f, parameters):
     """Of floor_joints, as far as it can be said without the slab. A ValueError of joints.py is said by the caller."""
     if ("largest_bay_mm" in f) == bool({"x_mm", "y_mm"} & f.keys()):
@@ -675,10 +696,13 @@ def _rules(job) -> list[str]:
             fill = f["fill"]
             if "operation_type" in fill and fill.get("ifc_class") != "IfcDoor":
                 problems.append(f"{where}: fill.operation_type is for doors; this fill is {fill.get('ifc_class')}")
-            if "opens_to" in fill and "operation_type" not in fill:
-                problems.append(f"{where}: fill.opens_to needs fill.operation_type (the door's swing)")
+            if "opens_to" in fill and not {"operation_type", "kind"} & fill.keys():
+                problems.append(f"{where}: fill.opens_to needs fill.operation_type (the door's swing) or fill.kind")
+            problems += [f"{where}: {p}" for p in _gate_fields(fill, _number(f["height_mm"], job["parameters"]), job["parameters"])]
             if "thickness_mm" in fill and "operation_type" in fill:
                 problems.append(f"{where}: a swing door's lining is as deep as its wall; leave out fill.thickness_mm")
+        for o in f.get("openings", []) if f["op"] == "hall_cladding" else ():
+            problems += [f"{where}: {o['name']}: {p}" for p in _gate_fields(o.get("fill", {}), _number(o["height_mm"], job["parameters"]), job["parameters"])]
         if f["op"] in ("dormer", "roof_window"):
             problems += [f"{where}: {p}" for p in _dormer_fields(f, job["parameters"])]
         if f["op"] == "roof":

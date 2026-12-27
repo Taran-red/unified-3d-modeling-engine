@@ -34,7 +34,8 @@ COLUMNS = {  # (key, heading, width in mm of paper)
     "window": (("mark", "Mark", 14), ("words", "Type", 52), ("width", "Width", 16), ("height", "Height", 16), ("sills", "Sill above floor", 22),
                ("where", "Where", 40), ("quantity", "Quantity", 16))}
 WIDE = 176.0  # both tables
-WORDS = {"SINGLE_SWING_LEFT": "Single swing, hinged left", "SINGLE_SWING_RIGHT": "Single swing, hinged right"}
+WORDS = {"SINGLE_SWING_LEFT": "Single swing, hinged left", "SINGLE_SWING_RIGHT": "Single swing, hinged right", "ROLLINGUP": "Roller door",
+         "SLIDING_TO_LEFT": "Sliding door, to the left", "SLIDING_TO_RIGHT": "Sliding door, to the right", "DOUBLE_DOOR_SLIDING": "Sliding door, two leaves"}
 
 
 # ---- what there is

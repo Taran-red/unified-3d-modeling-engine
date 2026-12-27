@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, planned, progress, quantities_si, render_preview, render_sheet,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
@@ -278,6 +278,7 @@ def c_openings():
     """Doors, windows and holes changed with change_opening, against the model as it was opened (changeopeningcheck.py): place, size, hole right
     through the wall, nothing in it, stored sizes and quantities, the list of changes, and that nothing else changed."""
     import changeopeningcheck as cc
+    import gatecheck as gc
     import movecheck as mc
     base = ifcopenshell.open(str(folder / "inputs" / f"{job['features'][0]['dependency']}.ifc"))
     in_base, asked = Resolver(base, job["parameters"], {}), [f for f in job["features"] if f["op"] == "change_opening"]
@@ -302,6 +303,8 @@ def c_openings():
         (warnings if {a, b} & free else problems).append(line)
     for g in sorted(changed):
         says, called = new["says"][g]["size"], new["shapes"][g]["name"]
+        if g not in free and ifc.by_guid(g).is_a("IfcDoor"):
+            problems += [f"{called}: {p}" for p in gc.changed(base.by_guid(g), ifc.by_guid(g))]
         for name, sizes in quantities_si(ifc, ifc.by_guid(g)).items():
             if name in ("Qto_WindowBaseQuantities", "Qto_DoorBaseQuantities"):
                 problems += [f"{called}: its stored {k} is {sizes[k][0] * 1000:.0f}, but it is {s:.0f} mm" for k, s in zip(("Width", "Height"), says)
@@ -506,7 +509,7 @@ def c_clash():
             tree = scene()["tree"]  # the whole model, meshed once
         else:  # a selector that reaches openings, spaces...: a tree of just these
             tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-            it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), ifc, multiprocessing.cpu_count(), include=list({*a, *b}))
+            it = ifcopenshell.geom.iterator(solids_only(ifcopenshell.geom.settings(), ifc), ifc, multiprocessing.cpu_count(), include=list({*a, *b}))
             if it.initialize():
                 while True:
                     tree.add_element(it.get())
@@ -1256,7 +1259,7 @@ def scene():
                and not e.is_a("IfcFeatureElement")]
         tree, meshes = ifcopenshell.geom.tree(backend="opencascade.trianglebvh"), {}
         if els:
-            it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), ifc, multiprocessing.cpu_count(), include=els)
+            it = ifcopenshell.geom.iterator(solids_only(ifcopenshell.geom.settings(), ifc), ifc, multiprocessing.cpu_count(), include=els)
             if it.initialize():
                 while True:
                     sh = it.get()
@@ -1575,6 +1578,113 @@ def c_bunds():
         problems += [f"{f['name']}: {p}" for p in found] + _not_of(f, parts) + dug_into(parts)
         rows.append({"bund": f["name"], **m, "stands_in_it": m["stands_in_it"][:12], **({"has_to_hold_m3": want["holds"]} if want["holds"] else {})})
     return not problems, {"bunds": rows[:40], "problems": problems[:12], "found": len(problems)}
+
+
+def gates():
+    """Every door of this job that doesn't swing: (step, its opening's name, what the job asks, the door, a frame at its opening's start - x along the
+    wall, y from the face its tracks are on into the room, z up -, its wall)."""
+    import framecheck as fc
+    made = {(g["step"], g["opening"]): ifc.by_guid(g["guid"]) for g in native.get("gates", [])}
+    halls, out = {f["as"]: f for f in of_kind("steel_hall") if "as" in f}, []
+    asks = lambda o: {"kind": o["fill"]["kind"], "width": value(o, "width_mm"), "height": value(o, "height_mm"),  # noqa: E731
+                      **({"slides_to": o["fill"]["slides_to"]} if "slides_to" in o["fill"] else {}),
+                      **{k: value(o["fill"], n) for k, n in (("lift", "lift_mm"), ("headroom", "headroom_mm"), ("side", "side_room_mm"), ("depth", "room_depth_mm")) if n in o["fill"]}}
+    for f in of_kind("opening"):
+        if "kind" in (f.get("fill") or {}):
+            wall = res.element(f["host"])
+            t, right = placement_mm(wall).copy(), f["fill"].get("opens_to") == "right"
+            y = ((scene()["mesh"][wall.id()][0] - t[:3, 3]) @ t[:3, :3])[:, 1]
+            t[:3, 3] = t[:3, 3] + t[:3, 0] * value(f, "offset_mm") + t[:3, 1] * (y.min() if right else y.max()) + t[:3, 2] * value(f, "sill_mm")
+            t[:3, 1] *= -1 if right else 1
+            out.append((f["name"], f["name"], asks(f), made.get((f["name"], f["name"])), t, wall))
+    for f, el in built("hall_cladding"):
+        local = frame(halls[f["hall"][1:]], "at_mm", "direction_deg")
+        turn, back = local(np.eye(3)) - local(np.zeros((1, 3))), local(np.zeros((1, 3)))[0]
+        rail = plain_profile(f["rail"])
+        deep = rail["depth"] if isinstance(rail, dict) else fc.PUBLISHED[rail][0]
+        for o in f.get("openings", []):
+            if "kind" not in (o.get("fill") or {}):
+                continue
+            wall = ifc.by_guid(native["skins"][el.GlobalId]["walls"][o["wall"]])
+            v, along = local(scene()["mesh"][wall.id()][0]), 0 if o["wall"] in ("first_line", "last_line") else 1
+            into, first = 1 - along, o["wall"] in ("first_line", "start")
+            t, at = np.eye(4), np.zeros(3)
+            at[along], at[into], at[2] = value(o, "offset_mm"), (v[:, into].max() + deep) if first else (v[:, into].min() - deep), value(o, "sill_mm")
+            t[:3, 0], t[:3, 1], t[:3, 3] = turn @ np.eye(3)[along], turn @ np.eye(3)[into] * (1 if first else -1), turn @ (at - back)
+            out.append((f["name"], o["name"], asks(o), made.get((f["name"], o["name"])), t, wall))
+    return out
+
+
+def c_gates():
+    """Sectional, roller and sliding doors: the kind the job asks for, the leaf in its opening, the room its tracks need as its Clearance shape, and
+    nothing in that room: no steel, pipe, wall or other door's tracks. Doors of an opened model whose room is taken get a warning."""
+    import gatecheck as gc
+    words = {"sectional": "Sectional door", "roller": "ROLLINGUP"}
+    rows, problems, warnings, rooms = [], [], [], []
+    inside = lambda t, v: (v - t[:3, 3]) @ t[:3, :3]  # noqa: E731
+    taken = lambda t, boxes, but: sorted(ifc.by_id(i).Name or ifc.by_id(i).is_a() for i, (v, tri) in scene()["mesh"].items() if i not in but and gc.blocked(boxes, inside(t, v), tri))  # noqa: E731
+    said = lambda names: ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "") + (" stands" if len(names) == 1 else " stand")  # noqa: E731
+    for step, name, asks, door, t, wall in gates():
+        if door is None or door.id() not in scene()["mesh"]:
+            problems.append(f"{name}: there is no door")
+            continue
+        of = ue.get_type(door)
+        leaf = inside(t, scene()["mesh"][door.id()][0])
+        want = np.array([[0, asks["width"]], [0, asks["height"]]])
+        if np.abs(np.array([[leaf[:, k].min(), leaf[:, k].max()] for k in (0, 2)]) - want).max() > 1 or leaf[:, 1].max() > 1:
+            problems.append(f"{name}: its leaf doesn't fill its opening")
+        slides = {"start": "LEFT", "end": "RIGHT"} if np.cross(t[:3, 0], t[:3, 1])[2] > 0 else {"start": "RIGHT", "end": "LEFT"}
+        op = words.get(asks["kind"]) or ("DOUBLE_DOOR_SLIDING" if asks["slides_to"] == "both" else "SLIDING_TO_" + slides[asks["slides_to"]])
+        if of is None or op not in (of.OperationType, of.Name):
+            problems.append(f"{name}: its type doesn't say that it is a {asks['kind']} door" + (f" that slides to the {asks['slides_to']}" if "slides_to" in asks else ""))
+        boxes = gc.room(ifc, door, t)
+        problems += [f"{name}: {p}" for p in gc.differs(boxes, asks)]
+        need = [(b[::2], b[1::2]) for b in gc.wanted(asks)]
+        names = taken(t, need, {door.id(), wall.id()})
+        if names:
+            problems.append(f"{name}: {said(names)} in the room its {'leaf and track' if asks['kind'] == 'sliding' else 'tracks'} need: {_room(asks)}")
+        for other, of_other, t2, _ in rooms:
+            if any(gc.blocked(need, inside(t, box @ t2[:3, :3].T + t2[:3, 3]), gc.SIDES) for box in (gc.corners(*b) for b in of_other)):
+                problems.append(f"{name}: needs the same room as {other}")
+        rooms.append((name, need, t, door.id()))
+        rows.append({"door": name, "kind": asks["kind"], "width_mm": asks["width"], "height_mm": asks["height"], "room": _room(asks)})
+    mine = {r[3] for r in rooms}
+    for door in (d for d in ifc.by_type("IfcDoor") if d.id() not in mine and d.id() in scene()["mesh"]):
+        t = placement_mm(door)
+        boxes = gc.room(ifc, door, t)
+        host = [r.RelatingOpeningElement.VoidsElements[0].RelatingBuildingElement.id() for r in door.FillsVoids if r.RelatingOpeningElement.VoidsElements]
+        names = taken(t, boxes, {door.id(), *host}) if boxes else []
+        if names:
+            warnings.append(f"{door.Name}: {said(names)} in the room it needs free")
+    return not problems, {"doors": rows, "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {}),
+                          "note": "the room is a usual size unless the job gives the maker's own"}
+
+
+def _room(asks):
+    import gatecheck as gc
+    b = np.array(gc.wanted(asks), float)
+    return f"{b[:, 5].max() - asks['height']:.0f} mm above, {-b[:, 0].min():.0f} and {b[:, 1].max() - asks['width']:.0f} mm beside and {b[:, 3].max():.0f} mm deep"
+
+
+def c_gate_symbols():
+    """On every plan that cuts such a door: a dashed outline where it opens to, and nowhere else; and a note that says so."""
+    import gatecheck as gc
+    import jointcheck as jc
+    problems, rows = [], []
+    for view in [v for v in sheets["views"] if v["kind"] == "plan"]:
+        found, cut = gc.symbols(view["group"]), json.loads(view["group"].getAttribute("ifc:plane"))[2][3] * 1000
+        due = 0
+        for _, name, asks, door, t, _ in gates():
+            if door is None or storey_of(door).GlobalId != view["group"].getAttribute("ifc:guid") or not t[2, 3] < cut < t[2, 3] + asks["height"]:
+                continue
+            due += 1
+            corners = [[t[:3, :3] @ [x, y, 0] + t[:3, 3] for x, y in ((r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3]))] for r in gc.open_at(asks)]
+            if gc.symbol_off(found.get(door.GlobalId, []), corners, view["place"]):
+                problems.append(f"{view['name']}: {name} isn't dashed where it opens to")
+        if due and "Dashed at doors: where they open to" not in jc.notes(view["group"].parentNode):
+            problems.append(f"{view['name']}: no note says what is dashed at doors")
+        rows.append({"view": view["name"], "doors": due})
+    return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems)}
 
 
 def c_floor_joints():
@@ -2895,6 +3005,8 @@ try:
         check("step_export", c_step_export)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
+    if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
+        check("gates", c_gates)
     for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
@@ -2916,6 +3028,8 @@ try:
             check("ramp_plans", c_ramp_plans)
         if sheets.get("plans") and dug_or_bunded():
             check("pit_names", c_pit_names)
+        if sheets.get("plans") and native.get("gates"):
+            check("gate_symbols", c_gate_symbols)
         if sheets.get("plans") and native.get("built", {}).get("floor_joints"):
             check("joint_lines", c_joint_lines)
         if sheets.get("plans") and (ifc.by_type("IfcWindow") or ifc.by_type("IfcDoor")):

@@ -773,11 +773,43 @@
                   ]
                 },
                 "opens_to": {
-                  "description": "The side of the wall the door swings into, looking from the wall's start to its end (default left). Needs operation_type.",
+                  "description": "The side of the wall the door swings into, or that the tracks of a door with kind are on, looking from the wall's start to its end (default left). Needs operation_type or kind.",
                   "enum": [
                     "left",
                     "right"
                   ]
+                },
+                "kind": {
+                  "enum": [
+                    "sectional",
+                    "roller",
+                    "sliding"
+                  ],
+                  "description": "A door that doesn't swing: a plain leaf in its opening, its type (plans show dashed where it opens to, the schedule names it) and the room its tracks, springs or coil need, which the checks keep free. Doors only, not with operation_type."
+                },
+                "slides_to": {
+                  "enum": [
+                    "start",
+                    "end",
+                    "both"
+                  ],
+                  "description": "Sliding doors: the end of the wall the leaf slides towards; both: two leaves."
+                },
+                "lift_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Sectional doors: how far the leaf goes straight up before it turns in under the ceiling (default 0). The door's height or more: straight up all the way."
+                },
+                "headroom_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Room above the opening, lift included. Take it from the maker. Defaults: sectional 410 above the lift, or its height + 230 when it goes straight up; roller 500; sliding 300."
+                },
+                "side_room_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Room on each side of the opening (default: sectional 100, roller 125, sliding 100)."
+                },
+                "room_depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "How deep into the room (default: sectional its height less the lift + 500, or 500 straight up; roller 500; sliding 250)."
                 }
               }
             },
@@ -1495,6 +1527,38 @@
                       "thickness_mm": {
                         "$ref": "#/$defs/num",
                         "description": "Default 60."
+                      },
+                      "kind": {
+                        "enum": [
+                          "sectional",
+                          "roller",
+                          "sliding"
+                        ],
+                        "description": "A door that doesn't swing: a plain leaf in its opening, its type (plans show dashed where it opens to, the schedule names it) and the room its tracks, springs or coil need, which the checks keep free. Doors only, not with operation_type."
+                      },
+                      "slides_to": {
+                        "enum": [
+                          "start",
+                          "end",
+                          "both"
+                        ],
+                        "description": "Sliding doors: the end of the wall the leaf slides towards; both: two leaves."
+                      },
+                      "lift_mm": {
+                        "$ref": "#/$defs/num",
+                        "description": "Sectional doors: how far the leaf goes straight up before it turns in under the ceiling (default 0). The door's height or more: straight up all the way."
+                      },
+                      "headroom_mm": {
+                        "$ref": "#/$defs/num",
+                        "description": "Room above the opening, lift included. Take it from the maker. Defaults: sectional 410 above the lift, or its height + 230 when it goes straight up; roller 500; sliding 300."
+                      },
+                      "side_room_mm": {
+                        "$ref": "#/$defs/num",
+                        "description": "Room on each side of the opening (default: sectional 100, roller 125, sliding 100)."
+                      },
+                      "room_depth_mm": {
+                        "$ref": "#/$defs/num",
+                        "description": "How deep into the room (default: sectional its height less the lift + 500, or 500 straight up; roller 500; sliding 250)."
                       }
                     }
                   }

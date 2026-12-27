@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stepparts  # noqa: E402
-from common import Measured, Resolver, cli, matrix_mm, placement, progress, quantify, quantities_si, remove_products, write_json  # noqa: E402
+from common import Measured, Resolver, cli, matrix_mm, placement, progress, quantify, quantities_si, remove_products, solids_only, write_json  # noqa: E402
 
 START = time.time()
 folder, job = cli()
@@ -399,7 +399,7 @@ def export_step(spec):
     elements = [e for e in elements if e.GlobalId not in taken]
     if not elements:
         return said
-    s = geom.settings()
+    s = solids_only(geom.settings(), ifc)
     s.set("convert-back-units", True)
     # Faceted geometry (IfcFacetedBrep, IFC2X3 parts) otherwise leaves as one STEP product per triangle
     # (8 skid parts became 13,724 products, 68 MB); reorienting sews each element's faces into one solid.
@@ -429,6 +429,8 @@ def element_op(build):
             native.setdefault("built", {}).setdefault(f_["op"], []).append(el.GlobalId)
         elif f_["op"] == "wall" and "through_mm" in f_:
             native.setdefault("built", {}).setdefault("curved_wall", []).append(el.GlobalId)
+        if elements.GATES:
+            native["gates"] = elements.GATES
         fill = f_.get("fill") or {}
         if fill.get("operation_type"):  # the verifier checks each of these swings in the model and on the plans
             native.setdefault("door_swings", []).append({"guid": el.GlobalId, "name": el.Name,

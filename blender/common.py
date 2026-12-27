@@ -64,6 +64,15 @@ def placement(resolver, feature):
 PLANNED = ("IfcVirtualElement", "IfcSpatialZone", "IfcExternalSpatialElement")
 
 
+def solids_only(settings, ifc):
+    """settings that leave out Clearance shapes: space a door or a machine needs free, which IfcOpenShell otherwise reads as one more solid of it.
+    A model without them keeps the usual settings."""
+    contexts = ifc.by_type("IfcGeometricRepresentationContext")
+    if any(c.ContextIdentifier == "Clearance" for c in contexts):
+        settings.set("context-ids", [c.id() for c in contexts if c.ContextIdentifier != "Clearance" and c.ContextType != "Plan"])
+    return settings
+
+
 def planned(ifc):
     """The classes, as far as this IFC version has them, of volumes and boundaries that are only planned with: no drawing shows them."""
     import ifcopenshell
@@ -98,7 +107,7 @@ def meetings(model, changed, old):
     import ifcopenshell.geom
     els = [e for e in model.by_type("IfcElement") if e.GlobalId in old and old[e.GlobalId]["kind"] != "opening"]
     tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), model, multiprocessing.cpu_count(), include=els)
+    it = ifcopenshell.geom.iterator(solids_only(ifcopenshell.geom.settings(), model), model, multiprocessing.cpu_count(), include=els)
     if it.initialize():
         while True:
             tree.add_element(it.get())
