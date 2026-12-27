@@ -161,6 +161,18 @@ def test_a_skin_other_than_asked_for_is_found(change):
     assert cc.measure(parts, {**asked, **change})["problems"]
 
 
+def test_every_piece_of_rail_counts():
+    parts, asked = plain()
+    rails = [p["name"] for p in parts["steel"] if flat(p) and " rail " in p["name"]]
+    missed = []
+    for name in rails:
+        for spoiled in ("gone", "lower"):
+            some = {**parts, "steel": [{**p, "verts": p["verts"] - [0, 0, 700]} if p["name"] == name and spoiled == "lower" else p for p in parts["steel"] if p["name"] != name or spoiled == "lower"]}
+            if not cc.measure(some, asked)["problems"]:
+                missed.append((name, spoiled))
+    assert not missed, f"{len(missed)} of {2 * len(rails)}: {missed[:12]}"
+
+
 def test_a_column_or_a_brace_in_a_doorway_is_found():
     parts, asked = plain()
     column = next(p for p in parts["hall"] if p["class"] == "IfcColumn" and abs(p["verts"][:, 0].mean() - 6000) < 300 and p["verts"][:, 1].mean() < 5000)

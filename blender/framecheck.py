@@ -78,6 +78,16 @@ def member(verts, faces, profile, length, lean=0.0):
     return {"size_mm": [round(float(v), 1) for v in (hi - lo)[:2]], "length_mm": round(whole, 1), "section_cm2": round(got / 100, 1), "problems": problems}
 
 
+def only_touch(a, b, axes, most=1.0):
+    """Do two sets of corners share no more than `most` mm in some direction? Then nothing of the one is deeper in the other, whatever the clash engine
+    says: of turned parts that meet face to face it reports 10 mm. axes: matrices whose columns are the directions to try, the parts' own."""
+    for x in np.concatenate([np.asarray(m, float).T for m in axes]):
+        p, q = a @ x, b @ x
+        if min(p.max(), q.max()) - max(p.min(), q.min()) <= most:
+            return True
+    return False
+
+
 def _distance(p, a, b, c):
     """Distance from a point to each triangle."""
     n = np.cross(b - a, c - a)

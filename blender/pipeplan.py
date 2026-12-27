@@ -140,7 +140,8 @@ def overhead(verts, faces, lo, hi):
 
 def _whole(shapes):
     seam = 0.05  # mm: closes the hairlines between triangles
-    whole = shapely.union_all(shapely.buffer(shapes, seam, join_style="mitre")).buffer(-seam, join_style="mitre").simplify(0.5)  # and the spikes that leaves
+    # corners a rounding error apart, in parts that are turned, make GEOS lose an outline when it shrinks it: they become one on a fine grid
+    whole = shapely.union_all(shapely.buffer(shapes, seam, join_style="mitre"), grid_size=0.001).buffer(-seam, join_style="mitre").simplify(0.5)  # and the spikes that leaves
     parts = [shapely.Polygon(p.exterior, [r for r in p.interiors if _open(r)]) for p in shapely.get_parts(whole) if not p.is_empty and _open(p.exterior)]
     return shapely.union_all(parts)
 

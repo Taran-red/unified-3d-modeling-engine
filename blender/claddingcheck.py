@@ -31,8 +31,9 @@ def measure(parts, asked):
             problems.append(f"{p['name']} stands off from the columns: it lies on no wall")
         else:
             on[w].append(p)
+    rows = m.heights(on)
     for w in SAID:
-        problems += m.rails(w, on[w], posts, parts["hall"])
+        problems += m.rails(w, on[w], posts, parts["hall"], rows)
     roof_m2, said = m.roof(parts["roof"])
     problems += said
     walls_m2 = 0.0
@@ -146,7 +147,38 @@ class _Skin:
     def under_roof(self, y):
         return float(self.steel(np.array(y))) + self.purlin[1] / self.cos
 
-    def rails(self, w, parts, posts, hall):
+    def heights(self, on):
+        """The heights of the rows of rails: those that two walls or more have, as the rows run round the building."""
+        found = {}
+        for w, parts in on.items():
+            mine = [o for o in self.a["openings"] if o["wall"] == w]
+            for p in parts:
+                at = self.on_wall(w, p["verts"])
+                lo, hi = at.min(0), at.max(0)
+                if hi[2] - lo[2] < self.rail[0] + TOL and not any(abs(lo[0] - o["offset"]) < TOL and (abs(lo[2] - o["sill"] - o["height"]) < TOL or abs(hi[2] - o["sill"]) < TOL) for o in mine):
+                    found.setdefault(round((lo[2] + hi[2]) / 2), set()).add(w)
+        return sorted(z for z, walls in found.items() if len(walls) > 1)
+
+    def broken(self, w, rows, level, held, mine, ends):
+        """Where a row of rails doesn't run on, though it has room under the roof and isn't cut by a door or window."""
+        problems, wide = [], self.rail[0]
+        stops = sorted({*ends, *((a + b) / 2 for _, a, b in held), *(e for o in mine for e in (o["offset"] - wide, o["offset"] + o["width"] + wide))})
+        for z in rows:
+            for a, b in zip(stops, stops[1:]):
+                if any(a > o["offset"] - wide - TOL and b < o["offset"] + o["width"] + wide + TOL and z - wide / 2 < o["sill"] + o["height"] + wide
+                       and (o["sill"] - self.a["base"] < 300 or z + wide / 2 > o["sill"] - wide) for o in mine):
+                    continue
+                u = np.linspace(a, b, 401)
+                room = u[(self.steel(u) if w in ("start", "end") else np.full(len(u), self.top(w, 0))) >= z + wide / 2]
+                if len(room) < 2 or room[-1] - room[0] < 110:  # shorter pieces are left out
+                    continue
+                for x in (room[0] + 10, (room[0] + room[-1]) / 2, room[-1] - 10):
+                    if not any(p <= x <= q and abs((lo + hi) / 2 - z) < 2 for _, p, q, lo, hi in level):
+                        problems.append(f"{SAID[w]}: the row of rails at {z:.0f} mm is broken between {room[0]:.0f} and {room[-1]:.0f} mm along it")
+                        break
+        return problems
+
+    def rails(self, w, parts, posts, hall, rows):
         problems, wide, said = [], self.rail[0], SAID[w]
         side = "first_line" if w in ("first_line", "last_line") else "gable"
         frame = {"start": 0.0, "end": self.frames[-1]}.get(w)
@@ -186,6 +218,7 @@ class _Skin:
             worst = max(worst, (max(gaps), u))
         if worst[0] > self.a["rail_spacing"] + TOL:
             problems.append(f"{said}: no rail for {worst[0]:.0f} mm at {worst[1]:.0f} mm along it, asked was one every {self.a['rail_spacing']:g}")
+        problems += self.broken(w, rows, level, held, mine, ends)
         for o in mine:
             problems += self.frame(w, o, level, upright, [*parts, *near, *(p for p in hall if p["kind"] == "BRACE")])
         return problems

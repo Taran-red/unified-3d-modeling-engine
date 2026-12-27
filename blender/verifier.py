@@ -1466,8 +1466,7 @@ def c_hall_claddings():
             if field in f:
                 m["problems"] += [f"{e.Name} isn't of {f[field]}" for e in parts if f[field] not in [x.Name for x in ue.get_materials(e) if x]]
         every = [*steel, *roof, *walls.values(), *fills]
-        into = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(every, [*every, *under], tolerance=0.001, check_all=True)}
-        m["problems"] += [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(into) if a != b]
+        m["problems"] += run_into(every, [*every, *under])
         problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
         rows.append({"cladding": f["name"], **m})
     return not problems, {"claddings": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength was not calculated"}
@@ -1482,12 +1481,18 @@ def pad_size(p):
     return {"size": [float(res.value(c)) for c in p["size_mm"]], **{k: value(p, k + "_mm") for k in ("depth", "height") if k + "_mm" in p}} if p else None
 
 
+def run_into(parts, others):
+    """Which of the parts are in one of the others by more than 1 mm, said in words."""
+    import framecheck as fc
+    pairs = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(parts, others, tolerance=0.001, check_all=True)}
+    deep = lambda a, b: not fc.only_touch(*(scene()["mesh"][i][0] for i in (a, b)), [placement_mm(ifc.by_id(i))[:3, :3] for i in (a, b)])  # noqa: E731
+    return [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(pairs) if a != b and deep(a, b)]
+
+
 def dug_into(parts):
     """What the job's footings run into, among everything the job made: a slab they should lie under, a pit, a pipe, another footing."""
     own = own_ids()
-    others = [e for e in scene()["elements"] if own is None or e.id() in own]
-    pairs = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(parts, others, tolerance=0.001, check_all=True)}
-    return [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(pairs) if a != b]
+    return run_into(parts, [e for e in scene()["elements"] if own is None or e.id() in own])
 
 
 def c_footings():
@@ -1550,8 +1555,7 @@ def c_steel_halls():
         m = hc.measure([{"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], asked)
         if "material" in f:
             m["problems"] += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
-        into = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(parts, parts, tolerance=0.001, check_all=True)}
-        m["problems"] += [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(into) if a != b]
+        m["problems"] += run_into(parts, parts)
         problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
         rows.append({"hall": f["name"], **m})
     return not problems, {"halls": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength and stability were not calculated"}

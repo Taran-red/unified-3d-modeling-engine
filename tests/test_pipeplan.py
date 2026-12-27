@@ -204,3 +204,19 @@ def test_the_check_reads_what_the_generator_writes():
     dot, = doc.getElementsByTagName("circle")
     assert (dot.getAttribute("cx"), dot.getAttribute("cy")) == ("35.000", "20.000")
     assert np.allclose(found[0]["points_at"], (35, 20)) and 4 < half < 8
+
+
+def test_no_outline_is_lost_or_worn_away_however_a_wedge_is_turned():
+    """A haunch under a rafter: seen from above its sides fall on each other, and rounding made the whole outline vanish at some angles."""
+    ring = np.array([[0, 0], [1800, 0], [1800, 317], [0, 517]], float)
+    solid = np.array([[x, y, z] for y in (0, 180) for x, z in ring])
+    faces = np.array([[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], *(t for i in range(4) for t in ([i, i + 4, (i + 1) % 4], [(i + 1) % 4, i + 4, (i + 1) % 4 + 4]))])
+    wrong = {}
+    for turn in range(0, 360):
+        for x, y in ((12410, 16050), (4910.3, 150.7)):
+            a = np.radians(turn)
+            v = (solid + [x, y, 5000]) @ np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]]) / 1000 * 1000
+            area = pp.overhead(v, faces, 1200, 1e6).area
+            if abs(area - 1800 * 180) > 100:  # 0.05 mm along its long side; the outline is smoothed to 0.5 mm
+                wrong[turn, x] = round(area)
+    assert not wrong, wrong
