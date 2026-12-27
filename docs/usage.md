@@ -222,6 +222,21 @@ files in [samples/](../samples)).
 - Plans show dashed where the door opens to, and a note says so. The schedule calls it a sectional, roller or sliding door.
 - `change_opening` moves or resizes such a door, and the room it needs follows.
 
+### Loading docks
+```json
+{"op": "loading_dock", "name": "Dock 1", "door": {"query": "IfcDoor, Name=\"Gate 1\""}, "floor": "$floor", "dock_wall": "$dockwall", "yard_mm": 1200, "canopy": {"out_mm": 3000, "clear_mm": 4700}}
+```
+- It goes in the middle of the door, on the outside: a pit in the floor's edge that is open to the yard, a leveller in it, two bumpers and, if asked for, a canopy. The floor has to
+  reach the outside of the door's wall, and the door's bottom has to be level with it.
+- `yard_mm` is how far the yard lies below the floor. A common height is [1200 to 1300 mm](https://en.wikipedia.org/wiki/Loading_dock); it has to suit the lorries that come.
+- Defaults: a pit 2000 wide, 2500 long and 600 deep with 200 mm walls and base, and bumpers 250 x 500 mm that stand out 100. The leveller's size is common in makers' lists
+  ([one example](https://isodoor.com.tr/en/dock-levellers/)); the bumpers and the 15 mm gap round the leveller are this project's own. Give the chosen maker's sizes in the job.
+- The report says how far the leveller reaches up and down: an eighth of its length, for the 12.5 % that EN 1398 allows in use (312 mm for 2500).
+- `dock_wall` is the wall under the floor's edge; it gets a hole for the pit. Put the yard slab in the site (`"container": {"query": "IfcSite"}`), since it lies below the storey.
+- A canopy's `clear_mm` counts from the yard. One that would hang lower than the top of its door is refused.
+- The `loading_docks` check measures each dock from its own solids and says what runs into it. Plans name each dock with its height above the yard.
+- Example: `jobs/examples/demo-loading-docks-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}

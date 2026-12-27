@@ -31,22 +31,21 @@ halls of 100 m and more with thousands of parts.
 
 ### Factories, warehouses and plants
 
-What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; sectional, roller and sliding doors with the room for their tracks kept free; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; sectional, roller and sliding doors with the room for their tracks kept free; loading docks at a door, with pit, leveller, bumpers and canopy; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
 size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Loading docks** | Sectional, roller and sliding doors are there, with the room they need kept free; a dock is still put together by hand | One step at a door: the leveller's pit open to the yard, leveller, bumpers, dock wall, canopy; the floor's height above the yard checked | M |
-| 2 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
-| 3 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
-| 4 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
-| 5 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
-| 6 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
-| 7 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
-| 8 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
-| 9 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
-| 10 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
-| 11 | **Floors in full** | Pits, bunds and joints are named on plans, not placed by a dimension | Distances to pits, bunds and joints on the plan; joints round columns and at a slant; pits on the foundation plan; covers, sumps and falls | M |
+| 1 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
+| 2 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
+| 3 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
+| 4 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
+| 5 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
+| 6 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
+| 7 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
+| 8 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
+| 9 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
+| 10 | **Floors in full** | Pits, bunds and joints are named on plans, not placed by a dimension | Distances to pits, bunds and joints on the plan; joints round columns and at a slant; pits on the foundation plan; covers, sumps and falls | M |
 
 ### Other open items
 
@@ -152,6 +151,8 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 - Dimensions beside slanting and curved walls: openings in walls that are neither straight nor round (one bent wall in a file from another
   tool, an ellipse), where a curve's centre lies, radii of curves without openings when there is no space (not reported), inner walls that meet a
   curve, curved edges of slabs. The arc sign stands before the number, as CAD forums report for ISO 129-1; the standard itself wasn't read.
+- Loading docks: the leveller's lip, legs and moving range as geometry; dock shelters and seals, wheel guides, lights; sloping yards and saw-tooth docks; canopies dashed on plans, with
+  their posts or ties; a door on a curved wall. How a lorry reaches the dock isn't checked.
 - Industrial doors: tracks, springs and motors as parts, folding and high-speed doors, a small door in a gate, doors in curved walls, the open door on sections, sources for the sliding sizes, and a
   smaller size suggested when a beam is in the way (today the check only names it).
 - Drawings: US Letter and other sheets, the user's own title block, swings for double and folding doors, lengths along pipes on plans (the isometrics have them), names for pipes in files from
@@ -203,6 +204,8 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-27 | Loading docks (`loading_dock`): pit open to the yard, leveller, bumpers, canopy | The check was right that a canopy hung too low and said it was off "into the building": a list of three directions was read from its second entry. A planted fault has to be read for what it says, not only for whether it fails |
+| 2026-12-27 | Sectional, roller and sliding doors, with the room for their tracks kept free and dashed on plans | The room is stored as a second shape of the door, and the geometry engine hands every such shape out as if it were solid. Without telling it otherwise, each door would have been measured as deep as its tracks reach |
 | 2026-12-27 | Pits, trenches, bunds and floor joints (`pit`, `bund`, `floor_joints`), named on plans | A pit drawn with a black lid showed that every window and stairwell had been a solid black block on plans and sections since the round on real buildings that day: the new drawing engine was given the holes as if they were solids. No check compared black with concrete, and the pictures had been looked at for other things. Now one does. Look at a whole sheet after changing the engine, not only at what the change was for |
 | 2026-12-27 | Foundations (`footing`, `hall_foundations`) with a foundation plan, marks and `footings.csv` | Every number on the first sheet was right and the check still failed it: it counted dark spots, and a bold mark on a small picture is nearly all dark. Measured on two halls, a mark on white and one on black are far apart in shade and close together in dark spots. A limit taken over from thin print needs measuring again for bold |
 | 2026-12-27 | The skin of a hall (`hall_cladding`): purlins, rails, posts, panels, openings | A rail 900 mm too low passed, because the check looked only at how far apart rails were, not whether each was held. A fault planted on purpose found it. Parts that only touch, on a hall turned 30 degrees, were reported as running into each other |

@@ -229,6 +229,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_footing(f, parameters)
         elif f["op"] in ("pit", "bund"):
             return _unbuildable_pit(f, parameters)
+        elif f["op"] == "loading_dock":
+            return _unbuildable_dock(f, parameters)
         elif f["op"] == "floor_joints":
             return _unbuildable_joints(f, parameters)
         elif f["op"] == "hall_foundations":
@@ -348,6 +350,18 @@ def _unbuildable_pit(f, parameters):
     given += [n("depth_mm"), n("wall_mm", 200), n("base_mm", 200)]
     if None not in [v for g in given for v in (g if isinstance(g, list) else [g])]:
         (pits.pit if "size_mm" in f else pits.trench)(*given)
+    return None
+
+
+def _unbuildable_dock(f, parameters):
+    """A ValueError of docks.py is said by the caller."""
+    n = lambda k, default=None, of=f: _number(of.get(k, default), parameters)  # noqa: E731
+    size = {"width": n("width_mm", 2000), "length": n("length_mm", 2500), "deep": n("pit_depth_mm", 600), "wall": n("wall_mm", 200), "base": n("base_mm", 200), "yard": n("yard_mm")}
+    pads, roof = f.get("bumpers"), f.get("canopy")
+    bumper = {"size": [_number(v, parameters) for v in pads["size_mm"]], "out": n("out_mm", of=pads)} if isinstance(pads, dict) else None
+    canopy = {"out": n("out_mm", of=roof), "clear": n("clear_mm", of=roof), "thick": n("thickness_mm", 150, roof), "wide": n("width_mm", 1000, roof), "from": 0} if roof else None
+    if None not in [*size.values(), *(bumper["size"] if bumper else []), *(bumper or {}).values(), *(canopy or {}).values()]:
+        _shapes("docks").dock(**size, bumper=bumper, canopy=canopy)
     return None
 
 
@@ -738,7 +752,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

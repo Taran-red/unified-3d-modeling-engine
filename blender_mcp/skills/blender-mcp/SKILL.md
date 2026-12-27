@@ -260,6 +260,10 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   "height_mm": 600, "holds_m3": 10}`: place the tanks in the same job, the check takes them off the volume. Ask what volume the rules want (often a share of the largest tank); don't decide it yourself.
   `{"op": "floor_joints", "name": "Joints", "floor": "$floor", "largest_bay_mm": 6000}`, or `x_mm` and `y_mm`, for instance on the column lines: one step per floor. The bay size is the
   engineer's to say; if you guess it, say so. Example: `jobs/examples/demo-tank-hall-r1.json`.
+- **Loading docks**: `{"op": "loading_dock", "name": "Dock 1", "door": {"query": "IfcDoor, Name=\"Gate 1\""}, "floor": "$floor", "dock_wall": "$dockwall", "yard_mm": 1200,
+  "canopy": {"out_mm": 3000, "clear_mm": 4700}}` makes the pit, leveller, bumpers and canopy at a door; don't add `pit` or `slab_opening` for it. The floor must reach the outside of
+  the door's wall (in a hall about 600 mm past the grid line), `clear_mm` counts from the yard, and the yard slab goes in `{"query": "IfcSite"}`. Ask for the dock height and the
+  leveller's size; if you guess them, say so. Example: `jobs/examples/demo-loading-docks-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

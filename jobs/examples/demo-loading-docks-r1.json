@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-loading-docks-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "A closed warehouse of 24 x 30 m with its floor 1200 mm above the yard and three loading docks on its front: a sectional gate with a leveller in a pit that is open to the yard, bumpers and a canopy each, and a dock wall under the floor's edge. The sections and foundations are placeholders: a structural engineer has to choose them.",
+  "parameters": {"span": 24000, "bay": 6000, "yard": 1200},
+  "dependencies": {},
+  "outputs": {"model": "demo-loading-docks.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Warehouse", "storeys": [{"name": "Ground", "elevation_mm": 0, "as": "ground"}]},
+    {"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 6, "spacing_mm": {"param": "bay"}}, "y": {"count": 2, "spacing_mm": {"param": "span"}}},
+    {"op": "slab", "name": "Floor", "container": "$ground", "outline_mm": [{"grid": "A/1", "offset_mm": [-600, -600]}, {"grid": "A/6", "offset_mm": [600, -600]}, {"grid": "B/6", "offset_mm": [600, 600]}, {"grid": "B/1", "offset_mm": [-600, 600]}], "depth_mm": 200, "top_mm": 0, "as": "floor"},
+    {"op": "slab", "name": "Yard", "container": {"query": "IfcSite"}, "outline_mm": [{"grid": "A/1", "offset_mm": [-600, -15600]}, {"grid": "A/6", "offset_mm": [600, -15600]}, {"grid": "A/6", "offset_mm": [600, -600]}, {"grid": "A/1", "offset_mm": [-600, -600]}], "depth_mm": 250, "top_mm": -1200},
+    {"op": "wall", "name": "Dock wall", "container": "$ground", "start_mm": {"grid": "A/1", "offset_mm": [-600, -600]}, "end_mm": {"grid": "A/6", "offset_mm": [600, -600]}, "thickness_mm": 200, "height_mm": 1500, "base_mm": -1700, "align": "left", "as": "dockwall"},
+    {"op": "steel_hall", "name": "Hall", "container": "$ground", "at_mm": {"grid": "A/1"}, "span_mm": {"param": "span"}, "bay_mm": {"param": "bay"}, "bays": 5, "eaves_mm": 7000, "pitch_deg": 6,
+     "column": "HEA400", "rafter": "IPE450", "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355", "as": "hall"},
+    {"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {"shape": "box", "width_mm": 80, "depth_mm": 160, "wall_mm": 4}, "post": "IPE300",
+     "roof_mm": 100, "wall_mm": 80, "material": "S355", "panel_material": "Sandwich panel", "openings": [
+      {"name": "Gate 1", "wall": "first_line", "offset_mm": 7500, "width_mm": 3000, "height_mm": 3200, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}},
+      {"name": "Gate 2", "wall": "first_line", "offset_mm": 13500, "width_mm": 3000, "height_mm": 3200, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}},
+      {"name": "Gate 3", "wall": "first_line", "offset_mm": 19500, "width_mm": 3000, "height_mm": 3200, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}},
+      {"name": "Door 1", "wall": "last_line", "offset_mm": 8000, "width_mm": 1000, "height_mm": 2100, "fill": {"ifc_class": "IfcDoor"}}], "as": "skin"},
+    {"op": "loading_dock", "name": "Dock 1", "door": {"query": "IfcDoor, Name=\"Gate 1\""}, "floor": "$floor", "dock_wall": "$dockwall", "yard_mm": {"param": "yard"}, "canopy": {"out_mm": 3000, "clear_mm": 4700}, "material": "C30/37"},
+    {"op": "loading_dock", "name": "Dock 2", "door": {"query": "IfcDoor, Name=\"Gate 2\""}, "floor": "$floor", "dock_wall": "$dockwall", "yard_mm": {"param": "yard"}, "canopy": {"out_mm": 3000, "clear_mm": 4700}, "material": "C30/37"},
+    {"op": "loading_dock", "name": "Dock 3", "door": {"query": "IfcDoor, Name=\"Gate 3\""}, "floor": "$floor", "dock_wall": "$dockwall", "yard_mm": {"param": "yard"}, "canopy": {"out_mm": 3000, "clear_mm": 4700}, "material": "C30/37"},
+    {"op": "hall_foundations", "name": "Foundations", "hall": "$hall", "cladding": "$skin", "pad": {"size_mm": [1800, 2400], "depth_mm": 600}, "pedestal": {"size_mm": [700, 600], "height_mm": 1800}, "post_pad": {"size_mm": [1200, 1500], "depth_mm": 500},
+     "top_mm": -200, "material": "C30/37"}
+  ],
+  "validation": {"expect_counts": {"IfcWall": 14, "IfcRoof": 1, "IfcDoor": 4, "IfcTransportElement": 3}}
+}

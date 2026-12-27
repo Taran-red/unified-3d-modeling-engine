@@ -1580,6 +1580,35 @@ def c_bunds():
     return not problems, {"bunds": rows[:40], "problems": problems[:12], "found": len(problems)}
 
 
+def c_docks():
+    """Each loading dock in the middle of its door at the floor's edge: its pit open to the yard, leveller, bumpers and canopy of the sizes the job wants, and nothing in them."""
+    import dockcheck as dc
+    rows, problems = [], []
+    n = lambda f, k, default: float(res.value(f.get(k, default)))  # noqa: E731
+    for f, whole in built("loading_dock"):
+        door, floor, parts = res.element(f["door"]), res.element(f["floor"]), ue.get_parts(whole)
+        wall = door.FillsVoids[0].RelatingOpeningElement.VoidsElements[0].RelatingBuildingElement
+        pads, roof = f.get("bumpers", True), f.get("canopy")
+        want = {"width": value(f, "width_mm", 2000), "length": value(f, "length_mm", 2500), "deep": value(f, "pit_depth_mm", 600), "wall": value(f, "wall_mm", 200), "base": value(f, "base_mm", 200),
+                "yard": value(f, "yard_mm"), "bumper": None, "canopy": None}
+        if pads:
+            want["bumper"] = {"size": [float(res.value(v)) for v in pads["size_mm"]], "out": n(pads, "out_mm", 0)} if isinstance(pads, dict) else {"size": [250, 500], "out": 100}
+        if roof:
+            want["canopy"] = {"out": n(roof, "out_mm", 0), "clear": n(roof, "clear_mm", 0), "thick": n(roof, "thickness_mm", 150)}
+        slab, leaf = as_item(floor), as_item(door)
+        where = dc.where(leaf, slab, placement_mm(wall)[:3, :3], want["width"] / 2 + want["wall"])
+        found = dc.dock([{**as_item(p), "sort": dc.sort(p)} for p in parts if p.id() in scene()["mesh"]], slab, as_item(wall), where, want)
+        if abs(leaf["verts"][:, 2].min() - slab["verts"][:, 2].max()) > 5:
+            found.append("its door isn't level with the floor")
+        if roof and want["canopy"]["clear"] - want["yard"] < np.ptp(leaf["verts"][:, 2]) - 1:
+            found.append("its canopy hangs lower than the top of its door")
+        if f"Floor {want['yard']:g} mm above the yard" not in (whole.Description or ""):
+            found.append("its description doesn't say how far the floor lies above the yard")
+        problems += [f"{f['name']}: {p}" for p in found] + _not_of(f, [p for p in parts if dc.sort(p) in ("IfcWall", "IfcSlab")]) + dug_into(parts)
+        rows.append({"dock": f["name"], "door": door.Name, "above_yard_mm": want["yard"], "leveller_reaches_mm": round(0.125 * want["length"]), "parts": len(parts)})
+    return not problems, {"docks": rows[:40], "problems": problems[:12], "found": len(problems)}
+
+
 def gates():
     """Every door of this job that doesn't swing: (step, its opening's name, what the job asks, the door, a frame at its opening's start - x along the
     wall, y from the face its tracks are on into the room, z up -, its wall)."""
@@ -1869,7 +1898,7 @@ def c_ramp_plans():
 
 
 def dug_or_bunded():
-    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund") and storey_of(e) and any(p.is_a("IfcWall") for p in ue.get_parts(e))]
+    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock") and storey_of(e) and any(p.is_a("IfcWall") for p in ue.get_parts(e))]
 
 
 def c_pit_names():
@@ -1883,7 +1912,7 @@ def c_pit_names():
     for plan in sheets["plans"]:
         mine = [e for e in dug_or_bunded() if storey_of(e).GlobalId == plan["storey"]]
         want = pc.plan_names([{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": placement_mm(e)[:2, 0],
-                               "parts": [as_item(p) for p in ue.get_parts(e)]} for e in mine], plan["place"])
+                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
         for g, w in want.items():
             if sheets["scale"] > 200:
                 w["wanted"] = False
@@ -3007,7 +3036,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

@@ -148,6 +148,8 @@ def plan_names(wholes, place):
             down = hits(w["parts"], [*(np.array([(x0 + x1) / 2 + 7, (y0 + y1) / 2 + 3]) @ turn), top + 1], [0, 0, -1])
             size, word = (down[0] - 1 if len(down) else 0), "deep"
         holds = re.search(r"([\d.]+) m3", w["says"] or "")
+        if w["kind"] == "Loading dock":  # c_docks() checks that its description says what the job does
+            size, word = float((re.findall(r"Floor (\d+) mm above the yard", w["says"] or "") or [0])[0]), "above yard"
         out[w["guid"]] = {"text": f"{' '.join((w['name'] or w['kind']).split())[:40]}, {round(size)} {word}" + (f", holds {holds[1]} m³" if holds else ""),
                           "seen": np.array([[ring[0], ring[1], ring[2]], [ring[0], ring[2], ring[3]]], float), "wanted": True}
     return out

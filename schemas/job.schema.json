@@ -1822,6 +1822,126 @@
           "additionalProperties": false
         },
         {
+          "description": "A loading dock at a door that opens on a floor above the yard: a pit in the floor's edge, open to the yard, with a dock leveller in it, bumpers beside it and a canopy above. It goes in the middle of the door, on the outside of its wall. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "loading_dock"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "door": {
+              "$ref": "#/$defs/ref",
+              "description": "The door it is for, in a straight wall, its bottom level with the floor. For a door in a hall's skin: {\"query\": \"IfcDoor, Name=\\\"Gate 1\\\"\"}."
+            },
+            "floor": {
+              "$ref": "#/$defs/ref",
+              "description": "The floor slab. It has to reach the outside of the wall: its edge is where lorries stand."
+            },
+            "yard_mm": {
+              "$ref": "#/$defs/num",
+              "description": "How far the yard lies below the floor. Often 1200 to 1300, for the lorries that come."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the leveller's pit, clear. Default 2000."
+            },
+            "length_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the leveller's pit, clear, into the building. Default 2500. At the 12.5 % a leveller may slope it reaches an eighth of this up or down."
+            },
+            "pit_depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Clear, below the floor. Default 600."
+            },
+            "wall_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the pit's walls. Default 200."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the pit's base. Default 200. Pit and base may go no deeper than the yard."
+            },
+            "dock_wall": {
+              "$ref": "#/$defs/ref",
+              "description": "The wall under the floor's edge, if there is one: it gets a hole for the pit."
+            },
+            "bumpers": {
+              "description": "Default true: 250 wide, 500 high, standing out 100. false for none.",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "size_mm": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/num"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "Width and height of each."
+                    },
+                    "out_mm": {
+                      "$ref": "#/$defs/num",
+                      "description": "How far they stand out."
+                    }
+                  },
+                  "required": [
+                    "size_mm",
+                    "out_mm"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "canopy": {
+              "type": "object",
+              "properties": {
+                "out_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "How far it stands out from the wall."
+                },
+                "clear_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Its underside above the yard."
+                },
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Default: the door's width and 1000."
+                },
+                "thickness_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Default 150."
+                }
+              },
+              "required": [
+                "out_mm",
+                "clear_mm"
+              ],
+              "additionalProperties": false
+            },
+            "material": {
+              "type": "string",
+              "description": "Of the pit."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "door",
+            "floor",
+            "yard_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
           "type": "object",
           "description": "Saw cuts in the top of a concrete floor slab, so that it cracks in straight lines as it shrinks: evenly with no bay longer than largest_bay_mm, or at x_mm and y_mm. How far apart they have to be depends on the concrete and is the engineer's to say.",
           "properties": {

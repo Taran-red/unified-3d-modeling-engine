@@ -19,6 +19,7 @@ import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 
 import cladding
+import docks
 import footings
 import framing
 import gates
@@ -377,6 +378,86 @@ def slab_opening(ifc, res, body, f):
         ifc, body, outline, hi[2] - lo[2] + 2 * OPENING_PAD_MM))
     api.feature.add_feature(ifc, feature=op, element=host)
     return op
+
+
+def loading_dock(ifc, res, body, f):
+    """A dock at a door that opens on a floor above the yard (docks.py): a pit in the floor's edge, open to the yard, with a leveller in it, bumpers and a
+    canopy. It goes in the middle of the door; the floor lies on the inside. dock_wall: the wall under the floor's edge, which gets a hole for the pit."""
+    import shapely
+    called, door, floor = f"loading dock '{f['name']}'", res.element(f["door"]), res.element(f["floor"])
+    holes = [r.RelatingOpeningElement for r in getattr(door, "FillsVoids", None) or ()]
+    host = next((v.RelatingBuildingElement for h in holes for v in h.VoidsElements), None)
+    if host is None or not door.is_a("IfcDoor") or not host.is_a("IfcWall") or curve_of(ifc, host):
+        raise ValueError(f"{called}: door has to be a door in a straight wall")
+    if not floor.is_a("IfcSlab"):
+        raise ValueError(f"{called}: floor has to be a slab, not {floor.is_a()}")
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    world = lambda el: (lambda g: (np.array(g.verts).reshape(-1, 3) * 1000, np.array(g.faces).reshape(-1, 3)))(ifcopenshell.geom.create_shape(s, el).geometry)  # noqa: E731
+    m = world_si(ifc, host)
+    to_wall = lambda v: (v - m[:3, 3] * 1000) @ m[:3, :3]  # noqa: E731
+    leaf, (verts, faces), (lo, hi) = to_wall(world(door)[0]), world(floor), (1000 * v for v in host_extent(host))
+    top, plate = verts[:, 2].max(), shapely.unary_union([t for t in (shapely.Polygon(verts[i][:, :2]) for i in faces) if t.area > 1]).buffer(0.5).buffer(-0.5)
+    if abs(leaf[:, 2].min() + m[2, 3] * 1000 - top) > 5:
+        raise ValueError(f"{called}: its door starts {leaf[:, 2].min() + m[2, 3] * 1000 - top:.0f} mm above the floor; a dock needs it level with the floor")
+    flat = lambda x, y: (m[:2, :3] @ [x, y, 0] + m[:2, 3] * 1000)  # noqa: E731
+    x, middle = (leaf[:, 0].min() + leaf[:, 0].max()) / 2, plate.centroid
+    left = to_wall(np.array([middle.x, middle.y, 0]))[1] > (lo[1] + hi[1]) / 2
+    into, face = (1, lo[1]) if left else (-1, hi[1])  # the wall's outer face, and which way is in, across the wall
+    ray = shapely.LineString([flat(x, face + into * (hi[1] - lo[1] + 500)), flat(x, face - into * 20000)]).intersection(plate)
+    ends = [to_wall(np.array([*c, 0]))[1] for g in shapely.get_parts(ray) if g.geom_type == "LineString" for c in g.coords]
+    edge = (min(ends) if left else max(ends)) if ends else None
+    if edge is None or (edge - face) * into > 1:
+        raise ValueError(f"{called}: the floor doesn't reach the outside of the wall at its door, so a lorry can't stand at it")
+    n = lambda k, default: num(res, f.get(k, default))  # noqa: E731
+    pad = f.get("bumpers", True) and {"size": [250, 500], "out": 100}
+    if isinstance(f.get("bumpers"), dict):
+        pad = {"size": [num(res, v) for v in f["bumpers"]["size_mm"]], "out": num(res, f["bumpers"]["out_mm"])}
+    roof = f.get("canopy") and {"out": num(res, f["canopy"]["out_mm"]), "clear": num(res, f["canopy"]["clear_mm"]), "thick": num(res, f["canopy"].get("thickness_mm", 150)),
+                                "wide": num(res, f["canopy"].get("width_mm", np.ptp(leaf[:, 0]) + 1000)), "from": (face - edge) * into}
+    size = {"width": n("width_mm", 2000), "length": n("length_mm", 2500), "deep": n("pit_depth_mm", 600), "wall": n("wall_mm", 200), "base": n("base_mm", 200), "yard": num(res, f["yard_mm"])}
+    try:
+        d = docks.dock(**size, bumper=pad or None, canopy=roof or None)
+    except ValueError as exc:
+        raise ValueError(f"{called}: {exc}") from None
+    if roof and roof["clear"] - size["yard"] < np.ptp(leaf[:, 2]) - 1:
+        raise ValueError(f"{called}: its canopy hangs {roof['clear'] - size['yard']:.0f} mm above the floor, lower than the top of its door ({np.ptp(leaf[:, 2]):.0f} mm); "
+                         f"clear_mm counts from the yard, so it has to be {np.ptp(leaf[:, 2]) + size['yard']:.0f} or more")
+    here = m[:3, :3] @ (np.eye(3) if left else np.diag([-1.0, -1, 1]))
+    place = np.eye(4)
+    place[:3, :3], place[:3, 3] = here, np.array([*flat(x, edge), top]) / 1000
+    box = lambda p: extruded(ifc, [(p["low"][0], p["low"][1]), (p["high"][0], p["low"][1]), (p["high"][0], p["high"][1]), (p["low"][0], p["high"][1])],  # noqa: E731
+                             p["high"][2] - p["low"][2], origin=(0, 0, p["low"][2]))
+    shape = lambda *ps: ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", [box(p) for p in ps])  # noqa: E731
+    x0, y0, x1, y1 = d["hole"]
+    cuts = [(floor, y1, -(top - verts[:, 2].min()) - OPENING_PAD_MM)] + ([(res.element(f["dock_wall"]), y1, -size["deep"] - size["base"])] if "dock_wall" in f else [])
+    for what, deep, bottom in cuts:
+        hole = api.root.create_entity(ifc, ifc_class="IfcOpeningElement", name=f"{f['name']} hole")
+        api.geometry.edit_object_placement(ifc, product=hole, is_si=True, matrix=place)
+        api.geometry.assign_representation(ifc, product=hole, representation=shape({"low": [x0, -OPENING_PAD_MM, bottom], "high": [x1, deep, OPENING_PAD_MM]}))
+        api.feature.add_feature(ifc, feature=hole, element=what)
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=f["name"], predefined_type="NOTDEFINED")
+    whole.ObjectType = "Loading dock"
+    whole.Description = f"Floor {size['yard']:g} mm above the yard; the leveller reaches {int(docks.reach(size['length']))} mm up or down at 12.5 %"
+    contain(ifc, ue.get_container(floor), whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=place)
+    concrete = []
+    for p in d["parts"]:
+        kind = p["name"].split()[0]
+        cls, sort, said = {"leveller": ("IfcTransportElement", "USERDEFINED", "Dock leveller"), "bumper": ("IfcDiscreteAccessory", "USERDEFINED", "Dock bumper"),
+                           "canopy": ("IfcSlab", "USERDEFINED", "Dock canopy")}.get(kind) or (("IfcSlab", "BASESLAB", None) if p["name"] == "pit base" else ("IfcWall", "RETAININGWALL", None))
+        el = api.root.create_entity(ifc, ifc_class=cls, name=f"{f['name']} {p['name']}", predefined_type=None if said or ifc.schema == "IFC2X3" and cls == "IfcWall" else sort)
+        if said:
+            el.ObjectType = said
+            if hasattr(el, "PredefinedType"):
+                el.PredefinedType = sort
+        api.aggregate.assign_object(ifc, relating_object=whole, products=[el])
+        api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=place)
+        api.geometry.assign_representation(ifc, product=el, representation=shape(p, d["frame"]) if kind == "leveller" else shape(p))
+        concrete += [el] if kind == "pit" else []
+    if "material" in f:
+        api.material.assign_material(ifc, products=concrete, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    return whole
 
 
 def floor_joints(ifc, res, body, f):

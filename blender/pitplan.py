@@ -1,4 +1,4 @@
-"""Names of pits, trenches and bunds on the floor plans, with what a plan can't show: how deep or how high they are, and what a bund has to hold.
+"""Names of pits, trenches, bunds and loading docks on the floor plans, with what a plan can't show: how deep or how high they are, and what a bund has to hold.
 pipeplan.py finds a place for each. The verifier measures them again in pitcheck.py, which shares no code with this."""
 import math
 import re
@@ -9,11 +9,11 @@ import shapely
 import equipnames
 import pipeplan
 
-KINDS = ("Pit", "Trench", "Bund")
+KINDS = ("Pit", "Trench", "Bund", "Loading dock")
 
 
 def collect(ifc, model):
-    """Every pit, trench and bund: [{"guid", "storey", "kind", "text", "outline" (its corners on plan), "line" (start, end and half its width, of a trench), "on"}]."""
+    """Every pit, trench, bund and loading dock: [{"guid", "storey", "kind", "text", "outline" (its corners on plan), "line" (start, end and half its width, of a trench), "on"}]."""
     import ifcopenshell.util.element as ue
     import ifcopenshell.util.placement as up
     out = []
@@ -30,6 +30,8 @@ def collect(ifc, model):
         said, high = whole.ObjectType, round(hi[2] - lo[2])
         holds = re.search(r"at least ([\d.]+) m3", whole.Description or "")
         text = f"{equipnames.short(whole.Name or said)}, {high} {'high' if said == 'Bund' else 'deep'}" + (f", holds {holds.group(1)} m³" if holds else "")
+        if said == "Loading dock":
+            text = f"{equipnames.short(whole.Name or said)}, {re.search(r'Floor (\d+)', whole.Description or 'Floor 0').group(1)} above yard"
         middle, half = (lo + hi) / 2, (hi - lo) / 2
         ends = (flat(lo[0], middle[1]), flat(hi[0], middle[1]), half[1]) if half[0] >= half[1] else (flat(middle[0], lo[1]), flat(middle[0], hi[1]), half[0])
         edge = (local[0].min(0) + local[0].max(0)) / 2  # a line to a bund ends on its wall: a tank may stand in the middle
