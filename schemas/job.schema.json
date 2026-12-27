@@ -1364,6 +1364,156 @@
           "additionalProperties": false
         },
         {
+          "description": "The skin of a steel_hall of this job: purlins on its rafters, rails on its columns, gable posts, an IfcRoof and four IfcWalls of flat panels, and openings with doors and windows, framed. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "hall_cladding"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hall": {
+              "type": "string",
+              "pattern": "^\\$[a-z][a-z0-9_]{0,63}$",
+              "description": "The steel_hall, by its alias. Its sizes and place are used."
+            },
+            "purlin": {
+              "$ref": "#/$defs/profile",
+              "description": "Lies on the rafters, one bay long: a box, an I section or a rectangle."
+            },
+            "rail": {
+              "$ref": "#/$defs/profile",
+              "description": "Stands on the outside of the columns and gable posts, and frames the openings: a box, an I section or a rectangle. Its width is its height in the wall."
+            },
+            "post": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section: the posts in both gables, up to the rafter."
+            },
+            "purlin_spacing_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two purlins, along the slope (default 1500)."
+            },
+            "rail_spacing_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two rails (default 1800)."
+            },
+            "post_spacing_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two gable posts or a post and a column (default 6000)."
+            },
+            "roof_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the roof panels."
+            },
+            "wall_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the wall panels."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the wall panels start above the hall's base (default 0), e.g. on top of a plinth."
+            },
+            "overhang_mm": {
+              "$ref": "#/$defs/num",
+              "description": "How far the roof panels stand out over the wall panels, all round (default 0)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of the purlins, rails and posts, e.g. S350GD."
+            },
+            "panel_material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of the roof and wall panels, e.g. PIR sandwich panel."
+            },
+            "openings": {
+              "type": "array",
+              "maxItems": 200,
+              "description": "Doors, gates and windows in the walls. The rails stop at them and they get a frame of rails.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "wall",
+                  "offset_mm",
+                  "width_mm",
+                  "height_mm"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "wall": {
+                    "enum": [
+                      "first_line",
+                      "last_line",
+                      "start",
+                      "end"
+                    ],
+                    "description": "first_line: the long wall through at_mm of the hall; last_line: the one across the span; start, end: the gables at the first and the last frame."
+                  },
+                  "offset_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "From the middle of the first frame (long walls) or of the first line of columns (gables) to the opening's nearer side."
+                  },
+                  "width_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Clear width."
+                  },
+                  "height_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Clear height."
+                  },
+                  "sill_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Its underside above the hall's base (default 0). Under 300 above the panels' lower edge it is one to go through, down through the plinth: no column, post or brace may stand in it."
+                  },
+                  "fill": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "ifc_class"
+                    ],
+                    "properties": {
+                      "ifc_class": {
+                        "enum": [
+                          "IfcDoor",
+                          "IfcWindow"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "thickness_mm": {
+                        "$ref": "#/$defs/num",
+                        "description": "Default 60."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "hall",
+            "purlin",
+            "rail",
+            "post",
+            "roof_mm",
+            "wall_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A stair (IfcStair) of straight flights, with landings where asked. N risers and N-1 treads: the floor it arrives at is the last step, so a straight stair is (N-1) x going long.",
           "properties": {
             "op": {

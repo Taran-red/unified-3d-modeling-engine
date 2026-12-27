@@ -59,6 +59,23 @@ def test_the_members_of_a_curtain_wall_are_left_to_the_wall(tmp_path):
     assert p.aliases["level"].GlobalId not in pk.beams(plans(p, tmp_path)[0][0])
 
 
+@pytest.mark.parametrize("what", ["purlin", "cladding"])
+def test_purlins_and_the_steel_of_a_skin_dont_cover_the_plan(tmp_path, what):
+    p = frame()
+    one = p.aliases["level"]
+    if what == "purlin":
+        one = p.aliases["brace"]
+        one.PredefinedType = "PURLIN"
+        for r in one.IsTypedBy:
+            r.RelatingType.PredefinedType = "PURLIN"
+    else:
+        whole = ifcopenshell.api.root.create_entity(p.ifc, ifc_class="IfcElementAssembly", name="Skin steel")
+        whole.ObjectType = "Hall cladding"
+        ifcopenshell.api.aggregate.assign_object(p.ifc, products=[one], relating_object=whole)
+    drawn = pk.beams(plans(p, tmp_path)[0][0])
+    assert one.GlobalId not in drawn and p.aliases["rafter"].GlobalId in drawn
+
+
 def test_the_plan_says_what_dashed_means(tmp_path):
     note = lambda p: next(t.firstChild.data for t in plans(p, tmp_path)[0][0].getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")  # noqa: E731
     assert note(frame()).endswith("Dashed: beams above the plan's cut.")

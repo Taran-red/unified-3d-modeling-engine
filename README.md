@@ -188,8 +188,8 @@ far: a typed steel column.
 - Watching the model being built live in an open Blender window.
 - Your own title-block template, or paper other than A4 to A0 (US Letter, for example). Spaces too
   small on paper for a readable number get no dimension, and neither do openings in walls that are neither straight nor round. The schedule's columns and marks (D1, W1) are fixed, and the marks aren't written into the model.
-- Strength of anything: steel halls, beams and foundations have the sizes you give them, and nobody has calculated whether they hold. Halls have no gable posts, purlins
-  or cladding yet.
+- Strength of anything: steel halls, beams and foundations have the sizes you give them, and nobody has calculated whether they hold. The skin of a hall
+  has flat panels and box or I sections: no Z or C purlins, gutters or flashings.
 - Door swings for double, sliding or folding doors (only single-swing doors are drawn).
 - Detailed buildings from other programs: nine public files, eight of them made with Revit, were tried. The simpler ones pass every check; on the crowded ones
   a few dimensions cross each other or trees and furniture get stray lines, and the job then fails its drawings check and says where. ArchiCAD and Tekla files are untested.

@@ -238,7 +238,13 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   and base plates, eaves beams, and braces in the first and last bay (`braced_bays` for others, `bays_mm` for uneven ones). `at_mm` is the middle of the first column; the hall runs along +X
   (`direction_deg`) with its span to the left of that. Put `grid_lines` with the same span and bays under it. Clear width is one column depth less than the span, and clear height is
   under the haunch: the `steel_halls` check gives both, with the steel's weight, so compare them with what the user needs inside. **Nothing is calculated for strength**: the
-  sections are the user's or your guess, so say so. No gable posts, purlins or cladding yet. Example: `jobs/examples/demo-hall-r1.json`.
+  sections are the user's or your guess, so say so. Example: `jobs/examples/demo-hall-r1.json`.
+- **The skin of a hall** (`hall_cladding`): purlins, rails, gable posts, roof and wall panels and framed openings for a `steel_hall` of the same job, in one step.
+  `{"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {...}, "post": "IPE300", "roof_mm": 100, "wall_mm": 80,
+  "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}}]}`. `wall`: `first_line` (through the hall's `at_mm`),
+  `last_line`, `start` or `end` (gables). `offset_mm` runs from the first frame, in a gable from the first line of columns. Keep doors between two columns and out of braced bays (move the
+  braces with `braced_bays` when the user wants a gate there); `check_job` says what is in the way. Rooflights: `roof_window` on `{"query": "IfcRoof, Name=\"Skin roof\""}`. Don't add walls, purlins
+  or roofs one by one to a hall. The `hall_claddings` check gives areas and steel weight. Sizes only, like the hall. Example: `jobs/examples/demo-clad-hall-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

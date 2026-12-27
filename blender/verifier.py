@@ -1426,17 +1426,60 @@ def c_grid():
                           **({"warnings": [f"{c} stands {how}" for c, how in off.items()][:12]} if off else {})}
 
 
+def hall_sizes(f):
+    """What a steel_hall step asks for, as hallcheck and claddingcheck take it."""
+    return {"span": value(f, "span_mm"), "spans": int(value(f, "spans", 1)), "eaves": value(f, "eaves_mm"), "pitch": value(f, "pitch_deg", 6), "plate": value(f, "base_plate_mm", 25),
+            "bays": [float(res.value(b)) for b in f["bays_mm"]] if "bays_mm" in f else [value(f, "bay_mm")] * int(value(f, "bays")),
+            **{k: plain_profile(f[k]) for k in ("column", "rafter", "eaves_beam", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {}),
+            **{k: value(f, k + "_mm") for k in ("haunch_length", "haunch_depth", "apex_haunch") if k + "_mm" in f}}
+
+
+def plain_profile(p):
+    return p if isinstance(p, str) else {k.removesuffix("_mm"): x if k == "shape" else float(res.value(x)) for k, x in p.items()}
+
+
+def c_hall_claddings():
+    """The skin of each hall as the job describes it: purlins on the rafters and rails on the columns, close enough together and held at both ends, posts
+    up to the gable rafters, panels that lie on them and close the hall, and every opening framed, open and where the job wants it; no part runs into another."""
+    import claddingcheck as cc
+    halls = {f["as"]: (f, el) for f, el in built("steel_hall") if "as" in f}
+    rows, problems = [], []
+    for f, el in built("hall_cladding"):
+        of, hall = halls[f["hall"][1:]]
+        made, local = native["skins"][el.GlobalId], frame(of, "at_mm", "direction_deg")
+        mesh = lambda e: {"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(scene()["mesh"][e.id()][0]), "faces": scene()["mesh"][e.id()][1]}  # noqa: E731, B023
+        walls = {k: ifc.by_guid(g) for k, g in made["walls"].items()}
+        fills = [r.RelatedBuildingElement for w in walls.values() for v_ in w.HasOpenings for r in v_.RelatedOpeningElement.HasFillings]
+        steel, roof, under = ue.get_parts(el), ue.get_parts(ifc.by_guid(made["roof"])), [e for e in ue.get_decomposition(hall) if e.Representation]
+        asked = {**hall_sizes(of), **{k: plain_profile(f[k]) for k in ("purlin", "rail", "post")}, "roof": value(f, "roof_mm"), "wall": value(f, "wall_mm"),
+                 **{k: value(f, k + "_mm", d) for k, d in (("purlin_spacing", 1500), ("rail_spacing", 1800), ("post_spacing", 6000), ("base", 0), ("overhang", 0))},
+                 "openings": [{"name": o["name"], "wall": o["wall"], "sill": value(o, "sill_mm"), "fill": o.get("fill", {}).get("ifc_class"),
+                               **{k: value(o, k + "_mm") for k in ("offset", "width", "height")}} for o in f.get("openings", [])]}
+        for light, window in built("roof_window"):
+            of_ = window.FillsVoids[0].RelatingOpeningElement.VoidsElements[0].RelatingBuildingElement if window.FillsVoids else None
+            if of_ in roof:
+                lights = asked.setdefault("rooflights", {})
+                lights[of_.Name] = lights.get(of_.Name, 0) + value(light, "width_mm") * value(light, "height_mm")
+        m = cc.measure({"steel": [mesh(e) for e in steel], "roof": [mesh(e) for e in roof], "fills": [mesh(e) for e in fills], "hall": [mesh(e) for e in under],
+                        "walls": {k: mesh(w) for k, w in walls.items()}}, asked)
+        for field, parts in (("material", steel), ("panel_material", [*roof, *walls.values()])):
+            if field in f:
+                m["problems"] += [f"{e.Name} isn't of {f[field]}" for e in parts if f[field] not in [x.Name for x in ue.get_materials(e) if x]]
+        every = [*steel, *roof, *walls.values(), *fills]
+        into = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(every, [*every, *under], tolerance=0.001, check_all=True)}
+        m["problems"] += [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(into) if a != b]
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"cladding": f["name"], **m})
+    return not problems, {"claddings": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength was not calculated"}
+
+
 def c_steel_halls():
     """Each steel hall as the job describes it: every column, rafter, haunch, base plate, eaves beam and brace where the job's sizes put it, nothing
     missing, nothing extra, and no two of them running into each other. Its clear width and height are told; strength isn't looked at."""
     import hallcheck as hc
     rows, problems = [], []
-    plain = lambda p: p if isinstance(p, str) else {k.removesuffix("_mm"): x if k == "shape" else float(res.value(x)) for k, x in p.items()}  # noqa: E731
     for f, el in built("steel_hall"):
-        asked = {"span": value(f, "span_mm"), "spans": int(value(f, "spans", 1)), "eaves": value(f, "eaves_mm"), "pitch": value(f, "pitch_deg", 6), "plate": value(f, "base_plate_mm", 25),
-                 "bays": [float(res.value(b)) for b in f["bays_mm"]] if "bays_mm" in f else [value(f, "bay_mm")] * int(value(f, "bays")),
-                 **{k: plain(f[k]) for k in ("column", "rafter", "eaves_beam", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {}),
-                 **{k: value(f, k + "_mm") for k in ("haunch_length", "haunch_depth", "apex_haunch") if k + "_mm" in f}}
+        asked = hall_sizes(f)
         local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
         shapes = [scene()["mesh"][e.id()] for e in parts]
         m = hc.measure([{"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], asked)
@@ -1867,7 +1910,8 @@ def loose_members():
         while (e := next((r.RelatingObject for r in e.Decomposes), None)) is not None:
             yield e
     return [e for e in scene()["elements"] if (e.is_a("IfcBeam") or e.is_a("IfcMember")) and not
-            any(w.is_a(k) for w in whole(e) for k in ("IfcCurtainWall", "IfcRailing", "IfcStair", "IfcRamp", "IfcDoor", "IfcWindow"))]
+            any(w.is_a(k) for w in whole(e) for k in ("IfcCurtainWall", "IfcRailing", "IfcStair", "IfcRamp", "IfcDoor", "IfcWindow"))
+            and ue.get_predefined_type(e) != "PURLIN" and not any(w.ObjectType == "Hall cladding" for w in whole(e))]  # those would cover a floor plan with lines
 
 
 def c_beam_plans():
@@ -2589,7 +2633,7 @@ try:
         check("step_export", c_step_export)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

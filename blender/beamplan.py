@@ -7,6 +7,7 @@ import pipeplan
 
 CSS = ".blender-mcp-overbeam path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 2.4 0.9; }\n"
 WITH = ("IfcCurtainWall", "IfcRailing", "IfcStair", "IfcRamp", "IfcDoor", "IfcWindow")  # members of these belong to them
+SKIN = "Hall cladding"  # the purlins and rails that elements.hall_cladding makes: hundreds of lines that would cover a floor plan
 
 
 def collect(ifc, model):
@@ -15,8 +16,10 @@ def collect(ifc, model):
     out = {}
     for el in (e for kind in ("IfcBeam", "IfcMember") for e in ifc.by_type(kind)):
         whole = ue.get_aggregate(el)
-        while whole is not None and not any(whole.is_a(k) for k in WITH):
+        while whole is not None and whole.ObjectType != SKIN and not any(whole.is_a(k) for k in WITH):
             whole = ue.get_aggregate(whole)
+        if ue.get_predefined_type(el) == "PURLIN":
+            continue
         if el.Representation and whole is None:
             verts, faces = (np.array(x).reshape(-1, 3) for x in model.mesh(el))
             if len(faces):

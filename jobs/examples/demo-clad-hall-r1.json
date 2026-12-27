@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-clad-hall-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "A closed warehouse of 24 x 36 m, 7 m at the eaves: the steel frame, purlins and rails, roof and wall panels, two gates, two doors, two window strips and two rooflights, on a grid and a floor slab. The sections are placeholders: a structural engineer has to choose them.",
+  "parameters": {"span": 24000, "bay": 6000},
+  "dependencies": {},
+  "outputs": {"model": "demo-clad-hall.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Warehouse", "storeys": [{"name": "Ground", "elevation_mm": 0, "as": "ground"}]},
+    {"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 7, "spacing_mm": {"param": "bay"}}, "y": {"count": 2, "spacing_mm": {"param": "span"}}},
+    {"op": "slab", "name": "Floor", "container": "$ground", "outline_mm": [{"grid": "A/1", "offset_mm": [-500, -500]}, {"grid": "A/7", "offset_mm": [500, -500]}, {"grid": "B/7", "offset_mm": [500, 500]}, {"grid": "B/1", "offset_mm": [-500, 500]}], "depth_mm": 200, "top_mm": 0},
+    {"op": "steel_hall", "name": "Hall", "container": "$ground", "at_mm": {"grid": "A/1"}, "span_mm": {"param": "span"}, "bay_mm": {"param": "bay"}, "bays": 6, "eaves_mm": 7000, "pitch_deg": 6,
+     "column": "HEA400", "rafter": "IPE450", "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355", "as": "hall"},
+    {"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {"shape": "box", "width_mm": 80, "depth_mm": 160, "wall_mm": 4}, "post": "IPE300",
+     "roof_mm": 100, "wall_mm": 80, "material": "S355", "panel_material": "Sandwich panel", "openings": [
+      {"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}},
+      {"name": "Gate 2", "wall": "first_line", "offset_mm": 19000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}},
+      {"name": "Door 1", "wall": "first_line", "offset_mm": 13000, "width_mm": 1000, "height_mm": 2100, "fill": {"ifc_class": "IfcDoor"}},
+      {"name": "Door 2", "wall": "end", "offset_mm": 8000, "width_mm": 1000, "height_mm": 2100, "fill": {"ifc_class": "IfcDoor"}},
+      {"name": "Windows 1", "wall": "last_line", "offset_mm": 6500, "width_mm": 11000, "height_mm": 1200, "sill_mm": 4000, "fill": {"ifc_class": "IfcWindow"}},
+      {"name": "Windows 2", "wall": "last_line", "offset_mm": 18500, "width_mm": 11000, "height_mm": 1200, "sill_mm": 4000, "fill": {"ifc_class": "IfcWindow"}}], "as": "skin"},
+    {"op": "roof_window", "name": "Rooflight 1", "host": {"query": "IfcRoof, Name=\"Skin roof\""}, "at_mm": {"grid": "A/2", "offset_mm": [3000, 6000]}, "width_mm": 1200, "height_mm": 3000},
+    {"op": "roof_window", "name": "Rooflight 2", "host": {"query": "IfcRoof, Name=\"Skin roof\""}, "at_mm": {"grid": "A/5", "offset_mm": [3000, 6000]}, "width_mm": 1200, "height_mm": 3000}
+  ],
+  "validation": {"expect_counts": {"IfcWall": 4, "IfcRoof": 1, "IfcDoor": 4, "IfcWindow": 4}}
+}

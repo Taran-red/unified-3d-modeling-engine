@@ -180,6 +180,25 @@ files in [samples/](../samples)).
 - **Sizes only: no strength or stability is calculated.** An engineer has to choose the sections.
 - See `jobs/examples/demo-hall-r1.json`.
 
+### The skin of a hall
+```json
+{"op": "hall_cladding", "name": "Skin", "hall": "$hall", "post": "IPE300", "roof_mm": 100, "wall_mm": 80,
+ "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {"shape": "box", "width_mm": 80, "depth_mm": 160, "wall_mm": 4},
+ "openings": [{"name": "Gate 1", "wall": "first_line", "offset_mm": 7000, "width_mm": 4000, "height_mm": 4500, "fill": {"ifc_class": "IfcDoor"}}]}
+```
+- One step closes a `steel_hall` of the same job, named by its alias: purlins on the rafters, rails outside the columns, posts in both gables, roof panels (an `IfcRoof` with a slab
+  per slope) and four `IfcWall`s of flat panels.
+- `openings` puts gates, doors and windows in. `wall` is `first_line` (the long wall through the hall's `at_mm`), `last_line` (the one across the span), `start` or `end` (the
+  gables). `offset_mm` counts from the middle of the first frame, or of the first line of columns in a gable. Rails stop at an opening and frame it. A door in front of a column, a gable post or a brace
+  is refused, with the place that is in the way.
+- `purlin_spacing_mm` (1500), `rail_spacing_mm` (1800) and `post_spacing_mm` (6000) are the most there may be between two. `base_mm` lets the wall panels start on a plinth, `overhang_mm` lets the roof stand out.
+- Rooflights: `roof_window` with `"host": {"query": "IfcRoof, Name=\"Skin roof\""}`. They are cut into the panel; purlins under them stay.
+- Purlins, rails and posts are left out of the dashed lines on floor plans, which they would cover.
+- The check measures the finished skin again: every purlin, rail and post lies where it should and is held at both ends, none is further from the next than asked, the panels
+  lie on them and close the hall, every opening is framed, clear and in its place, and nothing runs into anything else. It gives the areas of roof and walls and the weight of the steel.
+- **Sizes only: no strength is calculated.**
+- See `jobs/examples/demo-clad-hall-r1.json`.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

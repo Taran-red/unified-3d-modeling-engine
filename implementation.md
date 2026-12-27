@@ -31,23 +31,22 @@ halls of 100 m and more with thousands of parts.
 
 ### Factories, warehouses and plants
 
-What works for them today: the steel frame of a hall in one step; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
 size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Purlins, side rails and cladding** | A hall without a skin has no elevations and no quantities | Roof and wall sheeting or sandwich panels on purlins and rails, with openings for doors, windows and rooflights, areas in the quantities | L |
-| 2 | **Foundations and floor** | Columns and machines stand on nothing | Pad and strip footings, ground beams, floor slab with joints, machine bases, pits, trenches and bund walls; a foundation plan | M |
-| 3 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
-| 4 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
-| 5 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
-| 6 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
-| 7 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
-| 8 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
-| 9 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
-| 10 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
-| 11 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
-| 12 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
+| 1 | **Foundations and floor** | Columns and machines stand on nothing | Pad and strip footings, ground beams, floor slab with joints, machine bases, pits, trenches and bund walls; a foundation plan | M |
+| 2 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
+| 3 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
+| 4 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
+| 5 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
+| 6 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
+| 7 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
+| 8 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
+| 9 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
+| 10 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
+| 11 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
 
 ### Other open items
 
@@ -71,9 +70,12 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   furniture of curved flat pieces get a few stray or missing lines (at most the 40 largest such parts are looked at for stray ones); lines where two bodies of one object meet are drawn.
   Such a job says which sheet and what, and delivers nothing as verified. A full set of drawings takes up to 13 minutes and several GB of memory.
 - Changing such buildings: `move_wall` can't reshape a ceiling stored as loose faces (IfcFaceBasedSurfaceModel) or a wall stored as a closed mesh (IfcFacetedBrep). It says so and changes nothing.
-- Steel halls (`blender/halls.py`): portal frames with one pitch and I sections; spans of equal width and height; no posts, doors or other steel in the gables (they come with the rails and
-  cladding), no single slope, mansard, curved, tapered or cellular rafters; braces only in the outer walls and the roof, not along inner columns; no bolts, welds, stiffeners or end plates; in
+- Steel halls (`blender/halls.py`): portal frames with one pitch and I sections; spans of equal width and height; no single slope, mansard, curved, tapered or cellular rafters; braces only in the outer walls and the roof, not along inner columns; no bolts, welds, stiffeners or end plates; in
   sections the haunch is filled as one piece with its rafter. Nothing is calculated for strength.
+- The skin of a hall (`blender/cladding.py`): only on a `steel_hall` of the same job, not on one in an opened model. Purlins and rails are boxes, I sections or rectangles: no Z or C sections, one bay
+  long without laps. Panels are flat plates without joints, ribs, gutters, flashings or ridge caps; the long walls end level, which leaves a gap under the roof panel of the wall's thickness times the
+  slope (8 mm at 80 mm and 6 degrees). Gable posts have no base plates. No sag rods or cleats, and openings end below the top rail of their wall. A rooflight
+  doesn't move the purlins under it.
 - Very large models: with all drawings about 5,000 elements fit in the 10 minutes a build may take (placing dimensions and tags on ten plans takes most of it, one plan after
   another); nothing larger has been tried, and the generated blocks are regular grids, not real projects; `run_job` shows only the first picture when a set needs several.
 - Grid lines (`blender/gridplan.py`): one grid per job, square to X and Y, straight lines only (curved axes of other programs aren't drawn, and nor are slanting ones on elevations); a model's own grid can't be used

@@ -103,7 +103,8 @@ def layout(span, bays, eaves, pitch, column, rafter, eaves_beam, brace, spans=1,
                 in_roof = lambda p: [p[0], foot + way * (p[1] * c + rafter["depth"] / 2 * s), head + p[1] * s - rafter["depth"] / 2 * c]  # noqa: E731, B023
                 for a, b in _zigzag(x + rafter["web"] / 2, far - rafter["web"] / 2, NODE, slant - NODE - rafter["depth"] * s, wide, "roof"):
                     parts.append({"kind": "roof_brace", "bay": n, "slope": f"{k + 1} {side}", "from": in_roof(a), "to": in_roof(b)})
-    return {"frames": frames, "lines": lines, "ridge": head + (span / 2 - half) * steep, "under": lowest, "parts": parts}
+    return {"frames": frames, "lines": lines, "ridge": head + (span / 2 - half) * steep, "under": lowest, "parts": parts, "eaves": eaves, "steep": steep, "column": column,
+            "rafter": rafter, "haunch": (long, down), "apex": flat if any(p["kind"] == "apex_haunch" for p in parts) else 0.0, "braced": [int(n) for n in braced]}
 
 
 def _eaves_haunch(long, down, steep, thick, under):

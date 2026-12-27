@@ -18,6 +18,7 @@ import ifcopenshell.util.element as ue
 import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 
+import cladding
 import framing
 import halls
 import railings
@@ -198,7 +199,7 @@ def opening(ifc, res, body, f):
     """Rectangular opening in a wall: offset_mm along the wall from its start, sill_mm above its base, through its
     whole thickness. fill: {"ifc_class": "IfcDoor"|"IfcWindow", ...} adds the door/window. Returns the fill (or
     the opening when there is none). In a curved wall offset_mm runs along its line and the opening is a straight box,
-    square to the wall in its middle."""
+    square to the wall in its middle. through_plinth (hall_cladding's, not a job's): it may start below the wall."""
     host = res.element(f["host"])
     along, sill = num(res, f["offset_mm"]), num(res, f.get("sill_mm", 0))
     width, height = num(res, f["width_mm"]), num(res, f["height_mm"])
@@ -212,7 +213,7 @@ def opening(ifc, res, body, f):
     if along < lo_mm[0] - 0.5 or along + width > hi_mm[0] + 0.5:
         raise ValueError(f"opening '{f['name']}' runs {along:.0f}-{along + width:.0f} mm along the host, "
                          f"which is {lo_mm[0]:.0f}-{hi_mm[0]:.0f} mm long")
-    if sill < lo_mm[2] - 0.5 or sill + height > hi_mm[2] + 0.5:
+    if (sill < lo_mm[2] - 0.5 and not f.get("through_plinth")) or sill + height > hi_mm[2] + 0.5:
         raise ValueError(f"opening '{f['name']}' spans {sill:.0f}-{sill + height:.0f} mm high, "
                          f"the host {lo_mm[2]:.0f}-{hi_mm[2]:.0f} mm")
     host_m, pad = world_si(ifc, host), OPENING_PAD_MM
@@ -503,6 +504,18 @@ def railing_length(el):
     return LENGTHS.get(el.GlobalId)
 
 
+def roof_slab(ifc, body, whole, name, m, outline, z, vertical):
+    """One plane of a roof: its outline on plan with the height of its underside at each corner, and how thick it is measured upright."""
+    pts = np.array([(a, b, c) for (a, b), c in zip(outline, z)], float)
+    ex = (pts[1] - pts[0]) / np.linalg.norm(pts[1] - pts[0])
+    n = np.cross(pts, np.roll(pts, -1, axis=0)).sum(0)  # summed over the outline, which may have inner corners
+    n /= np.linalg.norm(n)
+    ey = np.cross(n, ex)
+    flat = [((q - pts[0]) @ ex, (q - pts[0]) @ ey) for q in pts]
+    up = (ex[2], ey[2], n[2])  # straight up, in the sloping plane's own axes: plumb eaves and clean mitres
+    return part_of(ifc, whole, "IfcSlab", name, m, extrusion(ifc, body, flat, vertical, origin=pts[0], axis=n, ref=ex, direction=up), predefined_type="ROOF")
+
+
 def roof(ifc, res, body, f):
     """A pitched roof over a rectangle: an IfcRoof holding one IfcSlab (ROOF) per plane. corner_mm and size_mm are the
     walls' outer faces, base_mm the wall tops above the storey; gable_wall_mm also builds the end walls up to it. wings
@@ -523,15 +536,7 @@ def roof(ifc, res, body, f):
     contain(ifc, container, el)
     api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m)
     for p in r["planes"]:
-        pts = np.array([(a, b, c) for (a, b), c in zip(p["outline"], p["z"])], float)
-        ex = (pts[1] - pts[0]) / np.linalg.norm(pts[1] - pts[0])
-        n = np.cross(pts, np.roll(pts, -1, axis=0)).sum(0)  # summed over the outline, which may have inner corners
-        n /= np.linalg.norm(n)
-        ey = np.cross(n, ex)
-        flat = [((q - pts[0]) @ ex, (q - pts[0]) @ ey) for q in pts]
-        up = (ex[2], ey[2], n[2])  # straight up, in the sloping plane's own axes: plumb eaves and clean mitres
-        rep = extrusion(ifc, body, flat, r["vertical"], origin=pts[0], axis=n, ref=ex, direction=up)
-        part_of(ifc, el, "IfcSlab", f"{f['name']} {p['side']}", m, rep, predefined_type="ROOF")
+        roof_slab(ifc, body, el, f"{f['name']} {p['side']}", m, p["outline"], p["z"], r["vertical"])
     t = num(res, f["gable_wall_mm"]) if ends else 0
     for w in ends:
         wall_el = api.root.create_entity(ifc, ifc_class="IfcWall", name=f"{f['name']} Gable {w['side']}")
@@ -721,6 +726,67 @@ def steel_hall(ifc, res, body, f):
             bare.append(el)
     if "material" in f and bare:
         api.material.assign_material(ifc, products=bare, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    HALLS[whole.GlobalId] = (h, m)
+    return whole
+
+
+HALLS = {}  # GlobalId of a steel hall made in this job -> its halls.layout() and where it stands
+SKINS = {}  # GlobalId of a hall cladding's steel -> {"roof": GlobalId, "walls": {wall: GlobalId}}
+WALL_NAMES = {"first_line": "first line", "last_line": "last line", "start": "start gable", "end": "end gable"}
+
+
+def hall_cladding(ifc, res, body, f):
+    """The skin of a steel hall of the same job (cladding.layout): an IfcElementAssembly with the purlins, rails, gable posts and door frames, an IfcRoof
+    with a slab per slope and four IfcWalls, with their openings, doors and windows. Returns the assembly; SKINS has the rest."""
+    hall = res.element(f["hall"])
+    if hall.GlobalId not in HALLS:
+        raise ValueError(f"hall cladding '{f['name']}': hall has to be the alias of a steel_hall made earlier in this job")
+    h, m = HALLS[hall.GlobalId]
+    said = {k: f[k] if isinstance(f[k], str) else {x.removesuffix("_mm"): v if x == "shape" else num(res, v) for x, v in f[k].items()} for k in ("purlin", "rail", "post")}
+    more = {k: num(res, f[k + "_mm"]) for k in ("purlin_spacing", "rail_spacing", "post_spacing", "base", "overhang") if k + "_mm" in f}
+    holes = [{"name": o["name"], "wall": o["wall"], "sill": num(res, o.get("sill_mm", 0)), **{k: num(res, o[k + "_mm"]) for k in ("offset", "width", "height")}} for o in f.get("openings", [])]
+    try:
+        c = cladding.layout(h, **{k: framing.section(p) for k, p in said.items()}, roof=num(res, f["roof_mm"]), wall=num(res, f["wall_mm"]), openings=holes, **more)
+    except ValueError as exc:
+        raise ValueError(f"hall cladding '{f['name']}': {exc}") from None
+    container, called = ue.get_container(hall), f["name"]
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=f"{called} steel", predefined_type="NOTDEFINED")
+    whole.ObjectType = "Hall cladding"
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    names = {}
+    for p in c["parts"]:
+        kind = p["kind"]
+        name = {"purlin": lambda: f"purlin {p['slope']}.{p['row']} bay {p['bay']}", "rail": lambda: f"rail {WALL_NAMES[p['wall']]} {p['row']}",  # noqa: B023
+                "post": lambda: f"post {WALL_NAMES[p['wall']]}"}.get(kind, lambda: f"{p['of']} {kind}")()  # noqa: B023
+        names[name] = names.get(name, 0) + 1
+        of = {"name": f"{called} {name}" + (f".{names[name]}" if kind in ("rail", "post", "jamb") else ""), "profile": f[kind if kind in ("purlin", "post") else "rail"],
+              **({"material": f["material"]} if "material" in f else {})}
+        if kind == "post":  # its depth along the hall
+            _member(ifc, res, body, of, "IfcColumn", whole, m @ matrix_mm([*p["at"], 0], 90), p["height"])
+            continue
+        start, end, t = np.array(p["from"], float), np.array(p["to"], float), np.eye(4)
+        length = float(np.linalg.norm(end - start))
+        along = (end - start) / length
+        t[:3, :3], t[:3, 3] = np.stack([np.cross(p["up"], along), p["up"], along], 1), start / 1000
+        _member(ifc, res, body, of, "IfcMember", whole, m @ t, length, {"purlin": "PURLIN", "jamb": "POST"}.get(kind, "MEMBER"))
+    roof_el = api.root.create_entity(ifc, ifc_class="IfcRoof", name=f"{called} roof")
+    set_kind(roof_el, "GABLE_ROOF" if h["steep"] else "FLAT_ROOF")
+    contain(ifc, container, roof_el)
+    api.geometry.edit_object_placement(ifc, product=roof_el, is_si=True, matrix=m)
+    panels = [roof_slab(ifc, body, roof_el, f"{called} roof {p['slope']}", m, p["outline"], p["z"], p["vertical"]) for p in c["roof"]]
+    walls = {}
+    for w in c["walls"]:
+        el = walls[w["wall"]] = api.root.create_entity(ifc, ifc_class="IfcWall", name=f"{called} {WALL_NAMES[w['wall']]}")
+        contain(ifc, container, el)
+        api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m @ matrix_mm([*w["origin"], 0], w["turn"]))
+        api.geometry.assign_representation(ifc, product=el, representation=extrusion(ifc, body, w["outline"], w["thick"], origin=(0, w["thick"], 0), axis=(0, -1, 0)))
+        panels.append(el)
+    if "panel_material" in f:
+        api.material.assign_material(ifc, products=panels, type="IfcMaterial", material=material_named(ifc, f["panel_material"]))
+    for o, hole in zip(f.get("openings", []), c["openings"]):
+        opening(ifc, res, body, {**{k: o[k] for k in ("name", "width_mm", "height_mm", "sill_mm", "fill") if k in o}, "host": {"guid": walls[o["wall"]].GlobalId}, "offset_mm": hole["along"], "through_plinth": True})
+    SKINS[whole.GlobalId] = {"roof": roof_el.GlobalId, "walls": {k: el.GlobalId for k, el in walls.items()}}
     return whole
 
 
