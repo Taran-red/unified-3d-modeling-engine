@@ -22,6 +22,8 @@ import cladding
 import footings
 import framing
 import halls
+import joints
+import pits
 import railings
 import ramps
 import shapes
@@ -335,6 +337,14 @@ def set_kind(el, kind):
     setattr(el, "PredefinedType" if hasattr(el, "PredefinedType") else "ShapeType", kind)
 
 
+def world_extent(el):
+    """(min xyz, max xyz) of an element's shape in the model, mm."""
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    v = np.array(ifcopenshell.geom.create_shape(s, el).geometry.verts).reshape(-1, 3) * 1000
+    return v.min(0), v.max(0)
+
+
 def slab_opening(ifc, res, body, f):
     """A hole straight down through a slab (or anything flat), outline_mm in the model's XY."""
     host = res.element(f["host"])
@@ -343,10 +353,7 @@ def slab_opening(ifc, res, body, f):
         outline = outline[:-1]
     if abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))) < 1:
         raise ValueError(f"slab opening '{f['name']}': outline has no area")
-    s = ifcopenshell.geom.settings()
-    s.set("use-world-coords", True)
-    v = np.array(ifcopenshell.geom.create_shape(s, host).geometry.verts).reshape(-1, 3) * 1000
-    lo, hi = v.min(0), v.max(0)
+    lo, hi = world_extent(host)
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     if min(xs) < lo[0] - 0.5 or max(xs) > hi[0] + 0.5 or min(ys) < lo[1] - 0.5 or max(ys) > hi[1] + 0.5:
         raise ValueError(f"slab opening '{f['name']}' spans x {min(xs):.0f} to {max(xs):.0f}, y {min(ys):.0f} to {max(ys):.0f}, "
@@ -355,6 +362,30 @@ def slab_opening(ifc, res, body, f):
     api.geometry.edit_object_placement(ifc, product=op, is_si=True, matrix=matrix_mm([0, 0, lo[2] - OPENING_PAD_MM]))
     api.geometry.assign_representation(ifc, product=op, representation=extrusion(
         ifc, body, outline, hi[2] - lo[2] + 2 * OPENING_PAD_MM))
+    api.feature.add_feature(ifc, feature=op, element=host)
+    return op
+
+
+def floor_joints(ifc, res, body, f):
+    """Saw cuts in the top of a floor slab, across x and y: at x_mm and y_mm, or evenly with no bay longer than largest_bay_mm."""
+    host = res.element(f["floor"])
+    lo, hi = world_extent(host)
+    many = lambda k: [num(res, c) for c in f[k]] if k in f else None  # noqa: E731
+    one = lambda k: num(res, f[k]) if k in f else None  # noqa: E731
+    try:
+        j = joints.layout(lo, hi, many("x_mm"), many("y_mm"), one("largest_bay_mm"), one("depth_mm"), num(res, f.get("width_mm", 5)))
+    except ValueError as exc:
+        raise ValueError(f"floor joints '{f['name']}': {exc}") from None
+    w, pad, solids = j["width"] / 2, OPENING_PAD_MM, []
+    for k, name in enumerate("xy"):
+        a, b = lo[1 - k] - pad, hi[1 - k] + pad
+        for c in j[name]:
+            ring = [(c - w, a), (c + w, a), (c + w, b), (c - w, b)]
+            solids.append(extruded(ifc, ring if k == 0 else [(y, x) for x, y in reversed(ring)], j["depth"] + pad))
+    op = api.root.create_entity(ifc, ifc_class="IfcOpeningElement", name=f["name"], **({} if ifc.schema == "IFC2X3" else {"predefined_type": "RECESS"}))
+    op.ObjectType, op.Description = "Floor joints", f"saw cuts {j['width']:g} wide, {j['depth']:g} deep"  # the plans say this
+    api.geometry.edit_object_placement(ifc, product=op, is_si=True, matrix=matrix_mm([0, 0, hi[2] - j["depth"]]))
+    api.geometry.assign_representation(ifc, product=op, representation=ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
     api.feature.add_feature(ifc, feature=op, element=host)
     return op
 
@@ -865,6 +896,77 @@ def hall_foundations(ifc, res, body, f):
         api.aggregate.assign_object(ifc, relating_object=whole, products=[el])
         _concrete(ifc, body, [el], m @ matrix_mm([*at, p["top"]], turn), wide, p["depth"], p.get("pedestal"), f.get("material"))
         footings.BUILT.add(el.GlobalId)
+    return whole
+
+
+def _on_floor(ifc, res, f, what):
+    """The storey and the height (mm) of what a pit is cut into or a bund stands on: the top of its floor slab, or top_mm above its container."""
+    if "floor" not in f:
+        container = res.element(f["container"])
+        return container, world_si(ifc, container)[2, 3] * 1000 + num(res, f.get("top_mm", 0)), 0.0
+    floor = res.element(f["floor"])
+    lo, hi = world_extent(floor)
+    container = ue.get_container(floor)
+    if container is None:
+        raise ValueError(f"{what} '{f['name']}': its floor isn't in any storey")
+    return container, float(hi[2]), float(hi[2] - lo[2])
+
+
+def _walls_and_base(ifc, body, f, container, m, parts, kind):
+    """An assembly of walls, and a base when there is one, placed round the middle of a pit or bund. parts: [(name, class, type, part as in pits.py)]."""
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=f["name"], predefined_type="NOTDEFINED")
+    whole.ObjectType = kind
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    els = []
+    for name, cls, sort, p in parts:
+        el = api.root.create_entity(ifc, ifc_class=cls, name=f"{f['name']} {name}", predefined_type=sort if ifc.schema != "IFC2X3" or cls != "IfcWall" else None)
+        api.aggregate.assign_object(ifc, relating_object=whole, products=[el])
+        (x, y), (a, b) = p["at"], (s / 2 for s in p["size"])
+        api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m)
+        api.geometry.assign_representation(ifc, product=el, representation=ifc.createIfcShapeRepresentation(
+            body, body.ContextIdentifier, "SweptSolid", [extruded(ifc, [(x - a, y - b), (x + a, y - b), (x + a, y + b), (x - a, y + b)], p["high"], origin=(0, 0, p["top"] - p["high"]))]))
+        els.append(el)
+    if "material" in f:
+        api.material.assign_material(ifc, products=els, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    return whole
+
+
+def pit(ifc, res, body, f):
+    """A pit (at_mm, size_mm, direction_deg) or a trench (start_mm, end_mm, width_mm) of clear size and depth, with walls and a base of its own. With `floor`
+    it cuts its hole in that slab and its walls end level with it."""
+    container, z, thick = _on_floor(ifc, res, f, "pit")
+    depth, sizes = num(res, f["depth_mm"]), {k: num(res, f.get(k + "_mm", 200)) for k in ("wall", "base")}
+    try:
+        if "at_mm" in f:
+            p = pits.pit([num(res, c) for c in f["size_mm"]], depth, **sizes)
+            at, turn = [num(res, c) for c in f["at_mm"]], num(res, f.get("direction_deg", 0))
+        else:
+            p = pits.trench(*([num(res, c) for c in f[k]] for k in ("start_mm", "end_mm")), num(res, f["width_mm"]), depth, **sizes)
+            at, turn = p["at"], p["direction"]
+        if thick and depth <= thick:
+            raise ValueError(f"at {depth:g} mm it is no deeper than the floor slab is thick ({thick:g} mm)")
+    except ValueError as exc:
+        raise ValueError(f"pit '{f['name']}': {exc}") from None
+    m = matrix_mm([*at, z], turn)
+    if "floor" in f:
+        a, b = p["hole"][0] / 2, p["hole"][1] / 2
+        slab_opening(ifc, res, body, {"name": f"{f['name']} hole", "host": f["floor"], "outline_mm": [[float(v) for v in (m[:2, :2] @ c + at)] for c in np.array([(-a, -b), (a, -b), (a, b), (-a, b)])]})
+    return _walls_and_base(ifc, body, f, container, m, [*((f"wall {i}", "IfcWall", "RETAININGWALL", w) for i, w in enumerate(p["walls"], 1)), ("base", "IfcSlab", "BASESLAB", p["base"])],
+                           "Pit" if "at_mm" in f else "Trench")
+
+
+def bund(ifc, res, body, f):
+    """Low walls round a clear inside, standing on a floor, that hold what leaks out of the tanks in them."""
+    container, z, _ = _on_floor(ifc, res, f, "bund")
+    try:
+        b = pits.bund([num(res, c) for c in f["size_mm"]], num(res, f["height_mm"]), num(res, f.get("wall_mm", 200)))
+    except ValueError as exc:
+        raise ValueError(f"bund '{f['name']}': {exc}") from None
+    m = matrix_mm([*(num(res, c) for c in f["at_mm"]), z], num(res, f.get("direction_deg", 0)))
+    whole = _walls_and_base(ifc, body, f, container, m, [(f"wall {i}", "IfcWall", "SOLIDWALL", w) for i, w in enumerate(b["walls"], 1)], "Bund")
+    if "holds_m3" in f:
+        whole.Description = f"Holds at least {num(res, f['holds_m3']):g} m3"  # pitplan.py puts it on the plan
     return whole
 
 

@@ -106,6 +106,10 @@ def findings(items, contacts, storeys, only=None):
                 add(it, "outside_building", distance_mm=away)
 
     levels = sorted(set(storeys.values()))
+    tops = {}  # an assembly reaches as high as its highest part: the base of a pit is deep, its walls end at the floor
+    for it in items:
+        if it.get("group") is not None:
+            tops[it["group"]] = max(tops.get(it["group"], -np.inf), it["hi"][2])
     for it in items:
         if it["id"] not in only or it["storey"] not in storeys:
             continue
@@ -113,6 +117,6 @@ def findings(items, contacts, storeys, only=None):
         above = [z for z in levels if z > own + TOUCH_MM]
         if above and it["lo"][2] >= above[0] - TOUCH_MM:
             add(it, "above_its_storey", base_mm=float(it["lo"][2]), next_storey_mm=float(above[0]))
-        elif it["hi"][2] < own - BELOW_MM and not it["class"].startswith(BURIED):
+        elif tops.get(it.get("group"), it["hi"][2]) < own - BELOW_MM and not it["class"].startswith(BURIED):
             add(it, "below_its_storey", top_mm=float(it["hi"][2]), storey_mm=float(own))
     return out

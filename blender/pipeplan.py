@@ -17,8 +17,8 @@ LEADER_FROM = 3.0  # paper: farther than this from its pipe, a label gets a line
 MOST = 40  # letters
 CSS = """
 .blender-mcp-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
-.blender-mcp-pipe-labels path, .blender-mcp-valve-labels path, .blender-mcp-height-labels path, .blender-mcp-equipment-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
-.blender-mcp-pipe-labels text, .blender-mcp-valve-labels text, .blender-mcp-height-labels text, .blender-mcp-equipment-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
+.blender-mcp-pipe-labels path, .blender-mcp-valve-labels path, .blender-mcp-height-labels path, .blender-mcp-equipment-labels path, .blender-mcp-pit-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
+.blender-mcp-pipe-labels text, .blender-mcp-valve-labels text, .blender-mcp-height-labels text, .blender-mcp-equipment-labels text, .blender-mcp-pit-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
 """
 NOTE = "Dashed: {} above the plan's cut."
 HEIGHTS_NOTE = "CL: height of a pipe's centre line above the floor it is on."
@@ -372,10 +372,10 @@ def heights(runs, placed, solids, lines, taken):
 
 
 def labels(doc, placed, kind="pipe"):
-    """The labels as drawn. kind: "pipe", "valve", "height" or "equipment"."""
+    """The labels as drawn. kind: "pipe", "valve", "height", "equipment" or "pit"."""
     g = _node(doc, "g", cls=f"blender-mcp-{kind}-labels")
     for t in placed:
-        one = _node(doc, "g", cls=f"blender-mcp-{kind}-label", **{{"valve": "data_valve", "equipment": "data_item"}.get(kind, "data_line"): t.get("guid", "")})
+        one = _node(doc, "g", cls=f"blender-mcp-{kind}-label", **{{"valve": "data_valve", "equipment": "data_item", "pit": "data_item"}.get(kind, "data_line"): t.get("guid", "")})
         if t["leader"]:
             one.appendChild(_node(doc, "path", d=_line(t["leader"])))
             (x, y), r = t["leader"][1], 0.35  # a dot on the pipe it belongs to

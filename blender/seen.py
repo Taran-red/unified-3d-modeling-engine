@@ -14,6 +14,7 @@ from common import planned
 BEHIND = 1.0  # mm of the model: what is no further behind a face than this lies on it
 SLACK = 1e-4  # mm of paper: a line right behind the seam between two faces is behind both
 EDGE_ON = 0.01  # a face turned away from the viewer this much (as the cosine) covers nothing
+TURNED = 1e-5  # a face towards the viewer by less than this (as the cosine) is seen edge on: rounding, not a bend
 PIECE = 4.0  # mm of paper: long lines are dealt with in pieces
 CELL = 0.6  # mm of paper: only lines and faces near the same spot are compared
 SHORT = 0.005  # mm of paper: nobody sees it
@@ -66,7 +67,7 @@ def lines(parts, plane, page, scale):
         depth = (verts - origin) @ towards
         if not len(faces) or depth.min() >= -0.02:
             continue
-        ends, normals, soft = equipment.edges(verts, faces)
+        ends, normals, soft, faint, beside = equipment.edges(verts, faces, faint=True)
         flat = verts[faces]
         across = np.cross(flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0])
         size = np.linalg.norm(across, axis=1)
@@ -76,6 +77,8 @@ def lines(parts, plane, page, scale):
         turns = side[:, 0] * side[:, 1] <= 1e-6
         away = closed & (side < -1e-6).all(1)
         drawn.append(see(ends[(~soft | turns) & ~away]))
+        shown = beside @ towards * out > TURNED
+        drawn.append(see(faint[shown[:, 0] != shown[:, 1]]))
         drawn += [see(j) for j in joints if len(j)]
         facing = across @ towards * out / np.maximum(size, 1e-12)
         covers.append(see(flat[(facing > EDGE_ON) if closed else (abs(facing) > EDGE_ON)]))
@@ -305,8 +308,9 @@ def stretches(small, covers):
     with np.errstate(divide="ignore", invalid="ignore"):  # a face seen edge-on covers nothing
         gx = (ab[:, 2] * ac[:, 1] - ac[:, 2] * ab[:, 1]) / whole
         gy = (ac[:, 2] * ab[:, 0] - ab[:, 2] * ac[:, 0]) / whole
+    beside = 2 * SLACK * np.hypot(gx, gy)  # how much nearer a face seen nearly edge on gets within the slack
     z, slope = a[:, 2] + gx * (p[:, 0] - a[:, 0]) + gy * (p[:, 1] - a[:, 1]), gx * d[:, 0] + gy * d[:, 1]
-    only(z - p[:, 2] - BEHIND, slope - d[:, 2])  # the face is nearer than the line
+    only(z - p[:, 2] - BEHIND - np.where(np.isfinite(beside), beside, 0), slope - d[:, 2])  # the face is nearer than the line
     only(0.5 - z, -slope)  # and beyond the plane
     return lo, hi
 

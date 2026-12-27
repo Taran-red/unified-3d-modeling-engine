@@ -227,6 +227,10 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_cladding(f, parameters, hall)
         elif f["op"] == "footing":
             return _unbuildable_footing(f, parameters)
+        elif f["op"] in ("pit", "bund"):
+            return _unbuildable_pit(f, parameters)
+        elif f["op"] == "floor_joints":
+            return _unbuildable_joints(f, parameters)
         elif f["op"] == "hall_foundations":
             return _unbuildable_foundations(f, parameters, hall, skin)
         elif f["op"] == "ramp" or stair and stair["op"] == "ramp":
@@ -319,6 +323,43 @@ def _unbuildable_footing(f, parameters):
         return "its sizes have to be more than 0"
     if neck and None not in sizes and (sizes[3] > sizes[1] or sizes[4] > sizes[2]):
         return "its pedestal is wider than the pad"
+    return None
+
+
+def _unbuildable_pit(f, parameters):
+    """Of a pit, a trench or a bund. A ValueError of pits.py is said by the caller."""
+    if ("floor" in f) == ("container" in f):
+        return "give either floor (the slab it belongs to) or container (a storey, with no slab there)"
+    if "floor" in f and "top_mm" in f:
+        return "top_mm goes with container; with a floor, that slab's top counts"
+    pit, trench = {"at_mm", "size_mm"}, {"start_mm", "end_mm", "width_mm"}
+    if f["op"] == "pit" and not (pit <= f.keys() and not f.keys() & trench) and not (trench <= f.keys() and not f.keys() & (pit | {"direction_deg"})):
+        return "is either a pit (at_mm and size_mm, with direction_deg if needed) or a trench (start_mm, end_mm and width_mm)"
+    n = lambda k, default=None: _number(f.get(k, default), parameters)  # noqa: E731
+    many = lambda k: [_number(v, parameters) for v in f[k]]  # noqa: E731
+    pits = _shapes("pits")
+    if f["op"] == "bund":
+        given = [many("size_mm"), n("height_mm"), n("wall_mm", 200)]
+        if None in [*given[0], *given[1:]]:
+            return None
+        most, need = pits.bund(*given)["holds_m3"], n("holds_m3", 0)
+        return f"it holds {most:.1f} m3 before anything stands in it, less than holds_m3 ({need:g})" if need is not None and most < need else None
+    given = [many("size_mm")] if "size_mm" in f else [many("start_mm"), many("end_mm"), n("width_mm")]
+    given += [n("depth_mm"), n("wall_mm", 200), n("base_mm", 200)]
+    if None not in [v for g in given for v in (g if isinstance(g, list) else [g])]:
+        (pits.pit if "size_mm" in f else pits.trench)(*given)
+    return None
+
+
+def _unbuildable_joints(f, parameters):
+    """Of floor_joints, as far as it can be said without the slab. A ValueError of joints.py is said by the caller."""
+    if ("largest_bay_mm" in f) == bool({"x_mm", "y_mm"} & f.keys()):
+        return "give either largest_bay_mm or where the joints are (x_mm, y_mm)"
+    cuts = [[_number(v, parameters) for v in f.get(k, [])] for k in ("x_mm", "y_mm")]
+    largest, depth, width = (_number(f.get(k, d), parameters) for k, d in (("largest_bay_mm", 6000), ("depth_mm", 25), ("width_mm", 5)))
+    if None not in [*cuts[0], *cuts[1], largest, depth, width]:
+        lo, hi = ([side(c, default=0) + off for c in cuts] for side, off in ((min, -1e5), (max, 1e5)))
+        _shapes("joints").layout([*lo, -1e6], [*hi, 0], *(cuts if "largest_bay_mm" not in f else (None, None)), largest if "largest_bay_mm" in f else None, depth, width)
     return None
 
 
@@ -673,7 +714,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

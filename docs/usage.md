@@ -215,6 +215,23 @@ files in [samples/](../samples)).
   nothing else is dug into them. The plan and its list are compared with those solids too.
 - **Sizes only**: no load, ground pressure, reinforcement or settlement is calculated.
 
+### Pits, trenches, bunds and floor joints
+```json
+{"op": "pit", "name": "Pump pit", "floor": "$floor", "at_mm": [14000, 6800], "size_mm": [3000, 2000], "depth_mm": 1500, "wall_mm": 250, "base_mm": 300, "material": "C30/37"}
+{"op": "pit", "name": "Drain trench", "floor": "$floor", "start_mm": [1500, 2500], "end_mm": [16500, 2500], "width_mm": 400, "depth_mm": 600}
+{"op": "bund", "name": "Tank bund", "floor": "$floor", "at_mm": [4500, 7200], "size_mm": [7000, 4000], "height_mm": 600, "wall_mm": 150, "holds_m3": 10}
+{"op": "floor_joints", "name": "Floor joints", "floor": "$floor", "largest_bay_mm": 6000}
+```
+- `pit` cuts the floor slab and gives the hole its own walls and base: by its middle (`at_mm`, `size_mm`, `direction_deg`) or, as a trench, along a line (`start_mm`, `end_mm`, `width_mm`). Sizes are
+  clear inside, `depth_mm` is from the top of the floor. Outside a floor slab, name a `container` and `top_mm` instead of `floor`.
+- `bund` stands low walls round a clear inside. With `holds_m3` the job fails when it holds less than that up to its rim; what stands in it, tanks for example, is taken off, measured from its own solid.
+- `floor_joints` saws joints into the top of a floor: evenly with no bay longer than `largest_bay_mm`, or at `x_mm` and `y_mm`, 5 mm wide and a quarter of the slab deep unless told otherwise. One step
+  per floor. Bays more than 1.5 times as long as wide get a warning.
+- Plans name them with depth, height and volume ("Pump pit, 1500 deep"), show the joints as thin lines and say in a note what those are.
+- The checks measure all of it from the finished solids: clear sizes, depth, wall and base thickness, no gap at the floor, the volume held, every joint's place, width and depth and that there is no other.
+- **Sizes only**: no ground, ground water, uplift, reinforcement or crack width is calculated, nor whether the bays suit the concrete.
+- See `jobs/examples/demo-tank-hall-r1.json`.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

@@ -437,3 +437,60 @@ def test_a_roof_that_nothing_stands_on_gets_its_plan(tmp_path):
     _, g = view_group(tmp_path / plans[1]["file"])
     points = np.array([[float(v) for v in p] for path in g.getElementsByTagName("path") for p in re.findall(r"(-?[\d.]+),(-?[\d.]+)", path.getAttribute("d"))])
     assert np.ptp(points, axis=0) * SCALE == pytest.approx([6600, 4600], abs=5)
+
+
+def pierced(tmp_path):
+    """A room with a window and an empty opening in its walls, and a stairwell in a floor above it, drawn: (ifc, {view: its file})."""
+    ifc, storey, _ = build()
+    res = Resolver(ifc, {}, {"g": storey, **{w.Name.lower(): w for w in ifc.by_type("IfcWall")}})
+    body = next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    elements.opening(ifc, res, body, {"name": "Window", "host": "$w0", "offset_mm": 2300, "width_mm": 1400, "height_mm": 1200, "sill_mm": 900, "fill": {"ifc_class": "IfcWindow"}})
+    elements.opening(ifc, res, body, {"name": "Hatch", "host": "$w1", "offset_mm": 1200, "width_mm": 1600, "height_mm": 1500, "sill_mm": 600})
+    floor = elements.slab(ifc, res, body, {"name": "Upper", "container": "$g", "outline_mm": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "depth_mm": 200, "base_offset_mm": 2900})
+    res.aliases["upper"] = floor
+    elements.slab_opening(ifc, res, body, {"name": "Stairwell", "host": "$upper", "outline_mm": [[2000, 1000], [4000, 1000], [4000, 3000], [2000, 3000]]})
+    info = draw(ifc, tmp_path, ("plans", "sections"))
+    return ifc, {v["name"]: tmp_path / v["file"] for v in info["views"] if v["kind"] in ("plan", "section")}
+
+
+def black(ifc, doc, group):
+    u, w, n = plane_axes(group)
+    at = np.array(json.loads(group.getAttribute("ifc:plane")))[:3, 3] * 1000
+    a, b = plan_offsets(group)
+    s = ifcopenshell.geom.settings()
+    s.set("use-world-coords", True)
+    meshes = {}
+    for el in ifc.by_type("IfcElement"):
+        g = ifcopenshell.geom.create_shape(s, el)
+        meshes[el] = np.array(g.geometry.verts).reshape(-1, 3) * 1000, np.array(g.geometry.faces).reshape(-1, 3)
+    def pieces(el):
+        c = dc.cut(*meshes[el], at, n, u, w)
+        return None if c is None else np.array([a, b]) + c["ends"].reshape(-1, 2, 2) / SCALE * [1, -1]
+    cuts = {el: pieces(el) for el in meshes}
+    holes = {el.Name: c for el, c in cuts.items() if el.is_a("IfcOpeningElement") and c is not None}
+    return holes, dc.black_openings(doc.documentElement, group, holes, [c for el, c in cuts.items() if c is not None and not el.is_a("IfcOpeningElement")])
+
+
+def test_what_is_open_is_not_drawn_black(tmp_path):
+    ifc, files = pierced(tmp_path)
+    seen = set()
+    for name, path in files.items():
+        doc, group = view_group(path)
+        holes, wrong = black(ifc, doc, group)
+        seen |= {h.replace("Opening ", "") for h in holes}
+        assert wrong == [], name
+    assert seen == {"Window", "Hatch", "Stairwell"}
+
+
+def test_a_hole_drawn_as_a_solid_is_found(tmp_path):
+    ifc, files = pierced(tmp_path)
+    doc, group = view_group(next(p for n, p in files.items() if n.startswith("Section")))
+    holes, _ = black(ifc, doc, group)
+    name = next(h for h in holes if "Stairwell" in h)
+    lo, hi = holes[name].reshape(-1, 2).min(0), holes[name].reshape(-1, 2).max(0)
+    g, p = doc.createElement("g"), doc.createElement("path")
+    g.setAttribute("class", "IfcOpeningElement"), g.setAttribute("ifc:guid", "x"), g.appendChild(p), group.appendChild(g)
+    p.setAttribute("d", f"M{lo[0]},{lo[1]} L{hi[0]},{lo[1]} L{hi[0]},{hi[1]} L{lo[0]},{hi[1]} Z")
+    assert black(ifc, doc, group)[1] == [name]
+    g.setAttribute("class", "IfcDoor")  # drawn with a line only
+    assert black(ifc, doc, group)[1] == []

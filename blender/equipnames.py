@@ -58,7 +58,6 @@ def _pipework(el):
 def names(doc, g, kind, storey, items, parts, scale, taken):
     """The names on one view as a group, or None. storey: (its floor, world mm) for a plan; parts: [(id, verts, faces)] of everything, world mm;
     taken: outlines of words and dimension lines. The names without room are written down in the view's group for make() to report."""
-    from drawings import pieces_of
     plane, page = json.loads(g.getAttribute("ifc:plane")), json.loads(g.getAttribute("ifc:matrix3"))
     hi = math.inf if kind == "elevation" else 0.0
     spot = lambda q: (page[0][2] + q[0] / scale, page[1][2] - q[1] / scale)  # noqa: E731
@@ -74,6 +73,21 @@ def names(doc, g, kind, storey, items, parts, scale, taken):
         if shows and max(shows[0][2] - shows[0][0], shows[0][3] - shows[0][1]) >= SMALLEST:
             runs.append({"text": e["text"], "guid": e["guid"], "line": e["guid"], "straights": [], "spots": [], "boxes": [shows[0]], "on": shows[1], "within": True,
                          "body": _shape(pipeviews.turned(verts, plane)[faces], spot, hi, shows[0])})
+    placed = pipeplan.place(runs, *drawn_lines(g), taken)
+    left_out = [r["guid"] for r, t in zip(runs, placed) if not t]
+    if left_out:
+        g.setAttribute("data-no-name", json.dumps(left_out))
+    placed = [t for t in placed if t]
+    return pipeplan.labels(doc, placed, "equipment") if placed else None
+
+
+def short(name):
+    return " ".join(name.split())[:pipeplan.MOST]
+
+
+def drawn_lines(g):
+    """What a view shows already: the outlines of what is filled black, and every other line."""
+    from drawings import pieces_of
     solids, others = [], []
     for part in g.getElementsByTagName("g"):
         what = part.getAttribute("class")
@@ -83,12 +97,7 @@ def names(doc, g, kind, storey, items, parts, scale, taken):
             solids.append(edges)
         elif not what.startswith("IfcSpace"):
             others += edges
-    placed = pipeplan.place(runs, solids, others, taken)
-    left_out = [r["guid"] for r, t in zip(runs, placed) if not t]
-    if left_out:
-        g.setAttribute("data-no-name", json.dumps(left_out))
-    placed = [t for t in placed if t]
-    return pipeplan.labels(doc, placed, "equipment") if placed else None
+    return solids, others
 
 
 def _shape(tri, spot, hi, box):

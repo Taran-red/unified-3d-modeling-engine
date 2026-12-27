@@ -1015,6 +1015,17 @@ def c_drawings():
                     problems.append(f"{view['name']}: " + "; ".join(outside[:5]))
                 if span_err > DRAW_TOL:
                     problems.append(f"{view['name']}: drawn extent differs from the model by {span_err * scale:.0f} mm")
+            if a is not None:
+                cut_of = lambda verts, faces: dc.cut(verts, faces, plane[:3, 3] * 1000, plane[:3, 2], u, w)  # noqa: B023,E731
+                on_paper = lambda c: np.array([a, b]) + c["ends"].reshape(-1, 2, 2) / scale * [1, -1]  # noqa: B023,E731
+                holes = {(o.Name or o.GlobalId): c for o in ifc.by_type("IfcOpeningElement") if o.VoidsElements and o.Representation
+                         for m in [shape_mm(o)] if len(m[1]) for c in [cut_of(*m)] if c is not None}
+                if holes:
+                    dark = dc.black_openings(doc.documentElement, group, {n: on_paper(c) for n, c in holes.items()},
+                                              [on_paper(c) for m in scene()["mesh"].values() if len(m[1]) for c in [cut_of(*m)] if c is not None])
+                    row["openings_cut"] = len(holes)
+                    if dark:
+                        problems.append(f"{view['name']}: drawn as if they were solid: " + ", ".join(dark[:8]))
             if view["kind"] == "plan":
                 arrow_problems, arrows = dc.north_arrows(doc.documentElement, u, w, north)
                 problems += [f"{view['name']}: {p_}" for p_ in arrow_problems]
@@ -1216,7 +1227,7 @@ def c_schedule():
                 if g in drawn or m["storey_guid"] == plan["storey"] and m["in_wall"]}
         found = sd.tags(plan["root"])
         wrong, _ = sd.tag_problems(found, here, [d["box"] for d in dc.dims(plan["root"])] + dc.room_labels(plan["group"])
-                                      + [t["box"] for k in ("pipe", "valve", "height", "equipment") for t in pk.labels(plan["root"], k)])
+                                      + [t["box"] for k in ("pipe", "valve", "height", "equipment", "pit") for t in pk.labels(plan["root"], k)])
         count += len(found)
         faint = [t["mark"] for t in found if plan["px"] and sd.ring_ink(sheets["gray"], plan["px"], t) < (0.4 if t["high"] else 0.8)]
         if faint:
@@ -1420,7 +1431,7 @@ def c_grid():
         o = plane[:3, 3] * 1000
         corner = view["place"](o if view["kind"] == "plan" else o @ plane[:3, :3])
         want = gc.on_paper(lines, view["kind"], plane, [[0, 0, corner[0]], [0, 0, corner[1]]], scale)
-        boxes = [d["box"] for d in dc.dims(sheet)] + dc.room_labels(view["group"]) + [t["box"] for k in ("pipe", "valve", "height", "equipment") for t in pk.labels(sheet, k)]
+        boxes = [d["box"] for d in dc.dims(sheet)] + dc.room_labels(view["group"]) + [t["box"] for k in ("pipe", "valve", "height", "equipment", "pit") for t in pk.labels(sheet, k)]
         boxes += [(t["at"], 0.7 * t["r"], 0.7 * t["r"], np.array([1.0, 0.0])) for t in sd.tags(sheet)]
         words = [[c + way * w * i + np.array([-way[1], way[0]]) * h * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for c, w, h, way in boxes]
         wrong = gc.problems(sheet, want, scale, gc.bare(view["group"]), words)
@@ -1497,7 +1508,7 @@ def run_into(parts, others):
 
 
 def dug_into(parts):
-    """What the job's footings run into, among everything the job made: a slab they should lie under, a pit, a pipe, another footing."""
+    """What the job's footings, pits or bunds run into, among everything the job made: a slab they should lie under, a pit, a pipe, another footing."""
     own = own_ids()
     return run_into(parts, [e for e in scene()["elements"] if own is None or e.id() in own])
 
@@ -1519,6 +1530,111 @@ def c_footings():
         rows.append({"footing": f["name"], "kind": ue.get_predefined_type(el), "top_mm": round(want["top"], 1)})
     problems += dug_into([el for _, el in made])
     return not problems, {"footings": rows[:40], "problems": problems[:12], "found": len(problems), "note": "sizes only: neither the ground nor strength was calculated"}
+
+
+def _pit_floor(f):
+    """The floor slab a pit or bund belongs to (as_item, or None) and the level it starts from."""
+    if "floor" not in f:
+        return None, None, placement_mm(res.element(f["container"]))[2, 3] + value(f, "top_mm")
+    el = res.element(f["floor"])
+    return el, as_item(el), float(scene()["mesh"][el.id()][0][:, 2].max())
+
+
+def c_pits():
+    """Each pit and trench clear inside, as deep and as thick as the job wants, closed all round, level with its floor, and nothing else made by the job in it."""
+    import pitcheck as pc
+    rows, problems, all_parts = [], [], []
+    for f, whole in built("pit"):
+        parts = ue.get_parts(whole)
+        _, floor, top = _pit_floor(f)
+        want = {"depth": value(f, "depth_mm"), "wall": value(f, "wall_mm", 200), "base": value(f, "base_mm", 200), "top": top}
+        if "at_mm" in f:
+            want.update(at=[float(res.value(c)) for c in f["at_mm"]], size=pad_size(f)["size"], direction=value(f, "direction_deg"))
+        else:
+            a, b = (np.array([float(res.value(c)) for c in f[k]]) for k in ("start_mm", "end_mm"))
+            want.update(at=(a + b) / 2, size=[float(np.linalg.norm(b - a)), value(f, "width_mm")], direction=float(np.degrees(np.arctan2(*(b - a)[::-1]))))
+        problems += [f"{f['name']}: {p}" for p in pc.pit([as_item(p) for p in parts], floor, want)]
+        problems += _not_of(f, parts)
+        all_parts += parts
+        rows.append({"pit": f["name"], "clear_mm": [round(s, 1) for s in want["size"]], "depth_mm": want["depth"], "volume_m3": round(want["size"][0] * want["size"][1] * want["depth"] / 1e9, 2)})
+    problems += dug_into(all_parts)
+    return not problems, {"pits": rows[:40], "problems": problems[:12], "found": len(problems), "note": "sizes only: neither the ground, ground water nor strength was calculated"}
+
+
+def c_bunds():
+    """Each bund closed all round, as high and thick as the job wants, and what it holds with everything that stands in it."""
+    import pitcheck as pc
+    rows, problems = [], []
+    for f, whole in built("bund"):
+        parts = ue.get_parts(whole)
+        slab, floor, top = _pit_floor(f)
+        mine = {p.id() for p in parts} | ({slab.id()} if slab else set())
+        want = {"at": [float(res.value(c)) for c in f["at_mm"]], "size": pad_size(f)["size"], "direction": value(f, "direction_deg"), "height": value(f, "height_mm"), "wall": value(f, "wall_mm", 200),
+                "top": top, "holds": value(f, "holds_m3") if "holds_m3" in f else None}
+        found, m = pc.bund([as_item(p) for p in parts], floor, [as_item(e) for e in scene()["elements"] if e.id() not in mine], want)
+        problems += [f"{f['name']}: {p}" for p in found] + _not_of(f, parts) + dug_into(parts)
+        rows.append({"bund": f["name"], **m, "stands_in_it": m["stands_in_it"][:12], **({"has_to_hold_m3": want["holds"]} if want["holds"] else {})})
+    return not problems, {"bunds": rows[:40], "problems": problems[:12], "found": len(problems)}
+
+
+def c_floor_joints():
+    """Each saw cut of the job in its slab: where it should be, as wide and as deep, all the way across, and no other."""
+    import jointcheck as jc
+    rows, problems, warnings, by_slab = [], [], [], {}
+    for f, el in built("floor_joints"):
+        slab = as_item(res.element(f["floor"]))
+        lo, hi = slab["verts"].min(0), slab["verts"].max(0)
+        depth, wide = value(f, "depth_mm", max(25, round((hi[2] - lo[2]) / 4))), value(f, "width_mm", 5)
+        if "largest_bay_mm" in f:
+            counts = [int(np.ceil((hi[k] - lo[k]) / value(f, "largest_bay_mm") - 1e-6)) for k in (0, 1)]
+            cuts = [list(np.linspace(lo[k], hi[k], n + 1)[1:-1]) for k, n in enumerate(counts)]
+        else:
+            cuts = [sorted(float(res.value(c)) for c in f.get(k, [])) for k in ("x_mm", "y_mm")]
+        want = {"x": cuts[0], "y": cuts[1], "depth": depth, "width": wide}
+        by_slab.setdefault(res.element(f["floor"]).id(), []).append(f["name"])
+        problems += [f"{f['name']}: {p}" for p in jc.problems(slab, want)]
+        if el.Description != f"saw cuts {wide:g} wide, {depth:g} deep":
+            problems.append(f"{f['name']}: the drawings would say {el.Description!r}")
+        bays = [np.diff([lo[k], *cuts[k], hi[k]]) for k in (0, 1)]
+        worst = max(bays[0].max() / bays[1].min(), bays[1].max() / bays[0].min())
+        if worst > 1.5:
+            warnings.append(f"{f['name']}: a bay is {worst:.1f} times as long as it is wide; more than 1.5 makes cracks beside the joints likely")
+        rows.append({"joints": f["name"], "across_x": len(cuts[0]), "across_y": len(cuts[1]), "largest_bay_mm": [round(float(b.max())) for b in bays], "depth_mm": depth, "width_mm": wide})
+    problems += [f"{' and '.join(names)} cut the same slab: put them in one step" for names in by_slab.values() if len(names) > 1]
+    return not problems, {"floors": rows[:40], "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {}),
+                          "note": "whether the bays are small enough for the concrete was not calculated"}
+
+
+def c_joint_lines():
+    """The saw cuts on the plan of their storey: a line along each wherever its floor shows, and a note that says what these lines are."""
+    import jointcheck as jc
+    import pipeplancheck as pk
+    runs, problems, rows = pipe_runs()[0] if pipe_lines() else {}, [], []
+    for view in [v for v in sheets["views"] if v["kind"] == "plan"]:
+        sheet, missing, count = view["group"].parentNode, 0, 0
+        for f, el in built("floor_joints"):
+            slab = res.element(f["floor"])
+            if storey_of(slab).GlobalId != view["group"].getAttribute("ifc:guid"):
+                continue
+            verts, tri = scene()["mesh"][slab.id()][0], view_sight(view, runs)[1].get(slab.id(), np.zeros((0, 3, 2)))
+            lo, hi = verts.min(0), verts.max(0)
+            n = [int(np.ceil((hi[k] - lo[k]) / value(f, "largest_bay_mm") - 1e-6)) for k in (0, 1)] if "largest_bay_mm" in f else None
+            cuts = [np.linspace(lo[k], hi[k], n[k] + 1)[1:-1] for k in (0, 1)] if n else [[float(res.value(c)) for c in f.get(k, [])] for k in ("x_mm", "y_mm")]
+            ends = [(np.array([c, lo[1], hi[2]]), np.array([c, hi[1], hi[2]])) for c in cuts[0]] + [(np.array([lo[0], c, hi[2]]), np.array([hi[0], c, hi[2]])) for c in cuts[1]]
+            shows = lambda q: np.all([pk._covered(q + d, tri, np.zeros((len(tri), 3)), -1, 1) for d in np.array([(0.3, 0.3), (-0.3, 0.3), (0.3, -0.3), (-0.3, -0.3)])], axis=0)  # noqa: B023,E731
+            missing += len(jc.lines_missing(sheet, ends, view["place"], shows))
+            count += len(ends)
+            said = f"saw cuts {value(f, 'width_mm', 5):g} wide, {value(f, 'depth_mm', max(25, round((hi[2] - lo[2]) / 4))):g} deep"
+            if said not in jc.notes(sheet):
+                problems.append(f"{view['name']}: no note says {said!r}")
+        if missing:
+            problems.append(f"{view['name']}: {missing} of {count} floor joints aren't drawn all the way")
+        rows.append({"view": view["name"], "joints": count})
+    return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems)}
+
+
+def _not_of(f, parts):
+    return [f"{p.Name} isn't of {f['material']}" for p in parts if "material" in f and f["material"] not in [m.Name for m in ue.get_materials(p) if m]]
 
 
 def c_hall_foundations():
@@ -1640,6 +1756,39 @@ def c_ramp_plans():
         rows.append({"view": plan["name"], "arrows": len(found)})
         problems += [f"{plan['name']}: {p_}" for p_ in wrong]
     return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems)}
+
+
+def dug_or_bunded():
+    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund") and storey_of(e) and any(p.is_a("IfcWall") for p in ue.get_parts(e))]
+
+
+def c_pit_names():
+    """Pits, trenches and bunds on the plans: each has its name once on its own storey's plan, with its measured depth or height, in or beside it and readable."""
+    import drawcheck as dc
+    import pipeplancheck as pk
+    import pitcheck as pc
+    import schedulecheck as sd
+    problems, rows, warnings = [], [], []
+    recorded = {v["name"]: v.get("no_pit", []) for v in native["drawings"]["views"]}
+    for plan in sheets["plans"]:
+        mine = [e for e in dug_or_bunded() if storey_of(e).GlobalId == plan["storey"]]
+        want = pc.plan_names([{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": placement_mm(e)[:2, 0],
+                               "parts": [as_item(p) for p in ue.get_parts(e)]} for e in mine], plan["place"])
+        for g, w in want.items():
+            if sheets["scale"] > 200:
+                w["wanted"] = False
+            elif g in recorded.get(plan["name"], []):
+                w["wanted"] = False
+                warnings.append(f"{plan['name']}: no room for {w['text']!r}")
+        found, dims = pk.labels(plan["root"], "pit"), dc.dims(plan["root"])
+        words = [d["box"] for d in dims] + dc.room_labels(plan["group"]) + [t["box"] for k in ("pipe", "valve", "height", "equipment") for t in pk.labels(plan["root"], k)]
+        words += [(t["at"], t["r"], t["r"], np.array([1.0, 0.0])) for t in sd.tags(plan["root"])]
+        wrong = pk.label_problems(found, want, None, None, None, words, [piece for d in dims for piece in zip(d["line"], d["line"][1:])], from_words=True)
+        if plan["px"]:
+            wrong += [f"{t['text']!r} can't be read on the rendered sheet" for t in found if not 0.04 < pk.word_ink(sheets["gray"], plan["px"], t["box"]) < 0.7]
+        rows.append({"view": plan["name"], "names": [t["text"] for t in found]})
+        problems += [f"{plan['name']}: {p_}" for p_ in wrong]
+    return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
 def sloping(mesh):
@@ -2266,7 +2415,7 @@ def c_equipment_names():
                 wanted = False
                 warnings.append(f"{view['name']}: no room for the name of {m['name']}")
             want[g] = {"text": m["name"][:40], "seen": tri, "wanted": wanted}
-        words = [d["box"] for d in dims] + dc.room_labels(view["group"]) + [t["box"] for k in ("pipe", "valve", "height") for t in pk.labels(sheet, k)]
+        words = [d["box"] for d in dims] + dc.room_labels(view["group"]) + [t["box"] for k in ("pipe", "valve", "height", "pit") for t in pk.labels(sheet, k)]
         words += [(t["at"], t["r"], t["r"], np.array([1.0, 0.0])) for t in sd.tags(sheet)]
         wrong = pk.label_problems(found, want, None, None, None, words, [piece for d in dims for piece in zip(d["line"], d["line"][1:])], from_words=True)
         if view["px"]:
@@ -2746,7 +2895,7 @@ try:
         check("step_export", c_step_export)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)
@@ -2765,6 +2914,10 @@ try:
             check("beam_plans", c_beam_plans)
         if sheets.get("plans") and (ifc.by_type("IfcRampFlight") or ifc.by_type("IfcRamp")):
             check("ramp_plans", c_ramp_plans)
+        if sheets.get("plans") and dug_or_bunded():
+            check("pit_names", c_pit_names)
+        if sheets.get("plans") and native.get("built", {}).get("floor_joints"):
+            check("joint_lines", c_joint_lines)
         if sheets.get("plans") and (ifc.by_type("IfcWindow") or ifc.by_type("IfcDoor")):
             check("high_windows", c_high_windows)
         if sheets.get("plans") and pipe_lines():

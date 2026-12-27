@@ -31,6 +31,7 @@ import paper as papers
 import pipeplan
 import pipeviews
 import pipework
+import pitplan
 import rampplan
 import schedule
 import seen
@@ -137,7 +138,7 @@ def paper_points(node):
             pts = list(zip(nums[0::2], nums[1::2]))
         out += pts
     for t in node.getElementsByTagName("text"):
-        if t.parentNode.getAttribute("class") in ("blender-mcp-pipe-label", "blender-mcp-valve-label", "blender-mcp-height-label", "blender-mcp-equipment-label"):
+        if t.parentNode.getAttribute("class") in ("blender-mcp-pipe-label", "blender-mcp-valve-label", "blender-mcp-height-label", "blender-mcp-equipment-label", "blender-mcp-pit-label"):
             out += corners(t, pipeplan.TEXT, 0.58)
             continue
         try:
@@ -391,7 +392,7 @@ def doors_by_storey(ifc):
     return out
 
 
-def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=()):
+def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=(), pits=()):
     """Every view as the engine draws it at a scale, cleaned up, in sheet order: (the SVG's attributes, its defs and
     styles, [(group, (kind, name, storey), names of redrawn elements)])."""
     root = cutter.svg(scale)
@@ -433,6 +434,13 @@ def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pip
             named = equipnames.names(g.ownerDocument, g, "plan", above(model, g, info[2])[2], machines, everything(model), scale, words_on(g, 2.5, 0.6))
             if named:
                 g.appendChild(named)
+        dug = [p for p in pits if p["storey"] == info[2]] if info[0] == "plan" and scale <= schedule.FINEST_WITHOUT_TAGS else []
+        if dug:
+            named, left_out = pitplan.names(g.ownerDocument, g, dug, on_plan(g, scale), words_on(g, 2.5, 0.6))
+            if named:
+                g.appendChild(named)
+            if left_out:
+                g.setAttribute("data-no-pit", json.dumps(left_out))
         if paper_points(g):
             found.append((g, info, redrawn))
     order = {"plan": 0, "elevation": 1, "section": 2}
@@ -788,12 +796,19 @@ def make(ifc, folder, spec, job_id, model_name):
     openings = highwindows.collect(ifc, model) if "plans" in views else {}
     slopes = rampplan.collect(ifc, model) if "plans" in views else []
     grid = gridplan.collect(ifc, model) if views else []
+    pits = pitplan.collect(ifc, model) if "plans" in views else []
+    import ifcopenshell.util.element as ue
+    sawn = {}  # storey: what its floor joints are
+    for op in ifc.by_type("IfcOpeningElement"):
+        on = ue.get_container(op.VoidsElements[0].RelatingBuildingElement, ifc_class="IfcBuildingStorey") if op.ObjectType == "Floor joints" and op.VoidsElements else None
+        if on:
+            sawn.setdefault(on.GlobalId, set()).add(op.Description or "saw cuts")
     machines = equipnames.collect(ifc, model, every=bool(spec.get("equipment"))) if views and spec.get("equipment", bool(equipnames.PLACED)) else []
 
     under = foundationplan.collect(ifc, model, bool(spec.get("foundations"))) if spec.get("foundations", "plans" in views and bool(footings.BUILT)) else None
 
     def draw_at(scale):
-        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes)
+        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes, pits)
         laid = lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
         return drawn, laid + ([foundation_view(*under, grid, scale, north)] if under and under[0] else [])
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
@@ -818,7 +833,7 @@ def make(ifc, folder, spec, job_id, model_name):
         used.add(file)
         doc, box, arrow = lay["doc"], lay["box"], lay["arrow"]
         x0, y0, w, h = around(box, sheet_size)
-        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
+        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines or pits else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
         if lay["grid"]:
             new.appendChild(lay["grid"])
@@ -842,6 +857,9 @@ def make(ifc, folder, spec, job_id, model_name):
             says.append(pipeplan.NOTE.format(" and ".join([", ".join(dashed[:-1]), dashed[-1]] if dashed[1:] else dashed)))
         if any(n_.getAttribute("class") == "blender-mcp-height-label" for n_ in new.getElementsByTagName("g")):
             says.append(pipeplan.HEIGHTS_NOTE)
+        cuts = sorted(sawn.get(storey, ())) if kind == "plan" else []
+        if cuts:
+            says.append(f"Thin lines on floors: {'; '.join(cuts)}.")
         if says:
             new.appendChild(sheet_note(doc, " ".join(says), x0 + border + 2, y0 + h - border - TITLE_H - 1.5))
         if arrow:
@@ -861,6 +879,8 @@ def make(ifc, folder, spec, job_id, model_name):
             view["no_height"] = json.loads(g.getAttribute("data-no-height"))
         if g.getAttribute("data-no-name"):
             view["no_name"] = json.loads(g.getAttribute("data-no-name"))
+        if g.getAttribute("data-no-pit"):
+            view["no_pit"] = json.loads(g.getAttribute("data-no-pit"))
         if arrow:
             view["north_arrow"] = True
         out.append(view)

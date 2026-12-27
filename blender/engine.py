@@ -19,6 +19,7 @@ CUT = 1.2  # m above a floor, where the serializer cuts plans
 CLEAR = 100  # mm from an elevation's plane to the building
 SETTINGS = {"svg-write-poly": True, "svg-xmlns": True, "svg-project": False, "section-height-from-storeys": True, "print-space-names": True,
             "print-space-areas": True, "door-arcs": True, "svg-no-css": False, "draw-storey-heights": "none", "profile-threshold": -1}
+STEPS, JUST = (0, 37, -37, 74, -74, -140, 140), 2.6  # mm: where a section may move to, and how near a face is in its way (half a saw cut)
 SIZE = 4000  # mm of paper, far more than any view needs
 
 
@@ -34,7 +35,7 @@ class Engine:
         self.low, self.high = np.min([v.min(0) for v in points], axis=0), np.max([v.max(0) for v in points], axis=0)
         self.file, self.shapes = ifc, None
         if "sections" in self.views:
-            self.file = marked(ifc, middle(self.low, self.high, walls), self.low - 1000, self.high + 1000)
+            self.file = marked(ifc, off_faces(middle(self.low, self.high, walls), parts), self.low - 1000, self.high + 1000)
 
     def read(self):
         import ifcopenshell.geom
@@ -47,7 +48,7 @@ class Engine:
             s.set("apply-default-materials", True)
             return s
         marks = [a for a in self.file.by_type("IfcAnnotation") if a.ObjectType == MARK]
-        self.iterators = [ifcopenshell.geom.iterator(settings(wrapper.SURFACES_AND_SOLIDS), self.file, multiprocessing.cpu_count(), exclude=["IfcAnnotation", *planned(self.file)])]
+        self.iterators = [ifcopenshell.geom.iterator(settings(wrapper.SURFACES_AND_SOLIDS), self.file, multiprocessing.cpu_count(), exclude=["IfcAnnotation", "IfcFeatureElement", *planned(self.file)])]  # a hole given to it is drawn as a black block
         if marks:
             self.iterators.append(ifcopenshell.geom.iterator(settings(wrapper.CURVES_SURFACES_AND_SOLIDS), self.file, 1, include=marks))
         self.shapes = sorted((shape for it in self.iterators for shape in it), key=lambda shape: shape.id)  # several threads finish in any order
@@ -130,6 +131,22 @@ def middle(low, high, walls):
         if not ((at > lo + inset) & (at < hi - inset)).all():
             at = (lo + hi) / 2
     return at
+
+
+def off_faces(at, parts):
+    """The same cuts, a little aside where one would run along an upright face: in a saw cut the floor would look thinner than it is, and a wall
+    whose face lies in the cut would be solid black or not there."""
+    out = list(at)
+    for k in (0, 1):
+        there = []
+        for p in parts:
+            v, f = np.asarray(p[0], float).reshape(-1, 3), np.asarray(p[1], int).reshape(-1, 3)
+            if len(f):
+                x = v[f][:, :, k]
+                there.append(x[(np.ptp(x, axis=1) < 0.5) & (np.abs(x[:, 0] - at[k]) < STEPS[-1] + JUST)][:, 0])
+        there = np.concatenate(there) if there else np.zeros(0)
+        out[k] = next((c for c in (at[k] + s for s in STEPS) if not (np.abs(there - c) < JUST).any()), at[k])
+    return out
 
 
 def marked(ifc, at, low, high):

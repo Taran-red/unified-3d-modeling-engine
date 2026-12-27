@@ -1,0 +1,247 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-tank-hall-r1",
+ "document_type": "ifc_new",
+ "units": "mm",
+ "description": "A tank hall of 18 x 12 m: a bund round two tanks that has to hold 10 m3 with them in it, a pump pit, a drain trench along the hall, and saw cuts in the floor. Sizes only: no ground, ground water or strength calculation.",
+ "parameters": {
+  "tank_x": 3500
+ },
+ "dependencies": {
+  "tank": {
+   "kind": "step",
+   "path": "../../samples/tank-dn100.step"
+  }
+ },
+ "outputs": {
+  "model": "demo-tank-hall.ifc",
+  "quantities": true,
+  "drawings": {
+   "views": [
+    "plans",
+    "elevations",
+    "sections"
+   ],
+   "title_block": {
+    "client": "Example client",
+    "status": "Preliminary"
+   }
+  }
+ },
+ "features": [
+  {
+   "op": "new_project",
+   "name": "Tank hall",
+   "site": "Site",
+   "building": "Hall",
+   "storeys": [
+    {
+     "name": "Ground",
+     "elevation_mm": 0,
+     "as": "ground"
+    }
+   ]
+  },
+  {
+   "op": "grid_lines",
+   "name": "Grid",
+   "x": {
+    "count": 4,
+    "spacing_mm": 6000
+   },
+   "y": {
+    "at_mm": [
+     0,
+     12000
+    ]
+   }
+  },
+  {
+   "op": "slab",
+   "name": "Floor",
+   "container": "$ground",
+   "outline_mm": [
+    [
+     -200,
+     -200
+    ],
+    [
+     18200,
+     -200
+    ],
+    [
+     18200,
+     12200
+    ],
+    [
+     -200,
+     12200
+    ]
+   ],
+   "depth_mm": 200,
+   "as": "floor"
+  },
+  {
+   "op": "floor_joints",
+   "name": "Floor joints",
+   "floor": "$floor",
+   "x_mm": [
+    4500,
+    9000,
+    13500
+   ],
+   "y_mm": [
+    4000,
+    8000
+   ]
+  },
+  {
+   "op": "wall",
+   "name": "Wall south",
+   "container": "$ground",
+   "start_mm": [
+    18000,
+    0
+   ],
+   "end_mm": [
+    0,
+    0
+   ],
+   "thickness_mm": 200,
+   "height_mm": 5000,
+   "align": "left"
+  },
+  {
+   "op": "wall",
+   "name": "Wall east",
+   "container": "$ground",
+   "start_mm": [
+    18000,
+    12000
+   ],
+   "end_mm": [
+    18000,
+    0
+   ],
+   "thickness_mm": 200,
+   "height_mm": 5000,
+   "align": "left"
+  },
+  {
+   "op": "wall",
+   "name": "Wall north",
+   "container": "$ground",
+   "start_mm": [
+    0,
+    12000
+   ],
+   "end_mm": [
+    18000,
+    12000
+   ],
+   "thickness_mm": 200,
+   "height_mm": 5000,
+   "align": "left"
+  },
+  {
+   "op": "wall",
+   "name": "Wall west",
+   "container": "$ground",
+   "start_mm": [
+    0,
+    0
+   ],
+   "end_mm": [
+    0,
+    12000
+   ],
+   "thickness_mm": 200,
+   "height_mm": 5000,
+   "align": "left"
+  },
+  {
+   "op": "bund",
+   "name": "Tank bund",
+   "floor": "$floor",
+   "at_mm": [
+    4500,
+    7200
+   ],
+   "size_mm": [
+    7000,
+    4000
+   ],
+   "height_mm": 600,
+   "wall_mm": 150,
+   "holds_m3": 10,
+   "material": "C30/37",
+   "as": "bund"
+  },
+  {
+   "op": "insert_step",
+   "dependency": "tank",
+   "ifc_class": "IfcTank",
+   "name": "Tank T-1",
+   "container": "$ground",
+   "location_mm": [
+    2700,
+    7200,
+    0
+   ]
+  },
+  {
+   "op": "insert_step",
+   "dependency": "tank",
+   "ifc_class": "IfcTank",
+   "name": "Tank T-2",
+   "container": "$ground",
+   "location_mm": [
+    6000,
+    7200,
+    0
+   ]
+  },
+  {
+   "op": "pit",
+   "name": "Pump pit",
+   "floor": "$floor",
+   "at_mm": [
+    14000,
+    6800
+   ],
+   "size_mm": [
+    3000,
+    2000
+   ],
+   "depth_mm": 1500,
+   "wall_mm": 250,
+   "base_mm": 300,
+   "material": "C30/37",
+   "as": "pit"
+  },
+  {
+   "op": "pit",
+   "name": "Drain trench",
+   "floor": "$floor",
+   "start_mm": [
+    1500,
+    2500
+   ],
+   "end_mm": [
+    16500,
+    2500
+   ],
+   "width_mm": 400,
+   "depth_mm": 600,
+   "wall_mm": 150,
+   "base_mm": 150,
+   "material": "C30/37"
+  }
+ ],
+ "validation": {
+  "expect_counts": {
+   "IfcTank": 2,
+   "IfcElementAssembly": 3
+  }
+ }
+}

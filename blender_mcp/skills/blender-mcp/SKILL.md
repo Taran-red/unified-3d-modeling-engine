@@ -250,6 +250,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   beams between them. One pad, machine base or strip: `{"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20}`, or
   `start_mm`, `end_mm` and `width_mm` for a strip. With plans, the job's footings get a foundation plan with marks and a list (`footings.csv`); `"foundations": true` in `outputs.drawings` takes
   every footing in the model. Pad sizes come from the user or are your guess: **no load or ground pressure is calculated**, so say so.
+- **Pits, trenches, bunds, floor joints**: `{"op": "pit", "name": "Pump pit", "floor": "$floor", "at_mm": [14000, 6800], "size_mm": [3000, 2000], "depth_mm": 1500}` cuts the slab and makes walls and
+  base (a trench: `start_mm`, `end_mm`, `width_mm`); don't add `slab_opening` for it. `{"op": "bund", "name": "Tank bund", "floor": "$floor", "at_mm": [4500, 7200], "size_mm": [7000, 4000],
+  "height_mm": 600, "holds_m3": 10}`: place the tanks in the same job, the check takes them off the volume. Ask what volume the rules want (often a share of the largest tank); don't decide it yourself.
+  `{"op": "floor_joints", "name": "Joints", "floor": "$floor", "largest_bay_mm": 6000}`, or `x_mm` and `y_mm`, for instance on the column lines: one step per floor. The bay size is the
+  engineer's to say; if you guess it, say so. Example: `jobs/examples/demo-tank-hall-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

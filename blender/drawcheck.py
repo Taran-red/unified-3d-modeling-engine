@@ -1050,3 +1050,55 @@ def stack(layout, read):
         ink[p["file"]] = float((g < 0.6).mean())
         top += h
     return out, boxes, ink
+
+
+def inside(points, pieces):
+    """Which points are in an outline of loose pieces (n, 2, 2), whichever way round they run."""
+    out = np.zeros(len(points), bool)
+    a, b = pieces[:, 0], pieces[:, 1]
+    for i, (x, y) in enumerate(points):
+        over = (a[:, 1] > y) != (b[:, 1] > y)
+        p, q = a[over], b[over]
+        out[i] = (p[:, 0] + (y - p[:, 1]) / (q[:, 1] - p[:, 1]) * (q[:, 0] - p[:, 0]) > x).sum() % 2
+    return out
+
+
+def black_shapes(root, group):
+    """The outlines that a view fills with black, as loose pieces: what its styles say nothing else of. An SVG shape is black unless told otherwise."""
+    styles = "".join(c.data for s in root.getElementsByTagName("style") for c in s.childNodes if c.nodeType in (3, 4))
+    clear = set()
+    for names, rule in re.findall(r"([^{}]+)\{([^}]*)\}", styles):
+        fill = re.search(r"(?<![\w-])fill:\s*([^;]+)", rule)
+        if fill and fill[1].strip() not in ("#000", "#000000", "black") or "fill-opacity" in rule:
+            clear |= {n for name in names.split(",") for n in re.findall(r"^\s*\.([\w-]+)(?:\s+path)?\s*$", name)}
+    out = []
+    for p in group.getElementsByTagName("path"):
+        node, classes, owned = p, set(), False
+        while node is not group:
+            classes |= set(node.getAttribute("class").split())
+            owned |= bool(node.getAttribute("ifc:guid"))
+            node = node.parentNode
+        if owned and not classes & clear:
+            rings = [np.array(path_vertices("M" + ring)) for ring in p.getAttribute("d").split("M")[1:]]
+            rings = [np.stack([r, np.roll(r, -1, 0)], 1) for r in rings if len(r) > 2]
+            if rings:
+                out.append(np.concatenate(rings))
+    return out
+
+
+def black_openings(root, group, holes, material):
+    """Openings that a cut view shows as if they were solid. holes: {name: the outline of the opening's cut} and material: the outlines of everything
+    that is cut, on paper, as loose pieces. Where an opening has nothing in it, nothing may be black."""
+    shapes = [(s, s.reshape(-1, 2).min(0), s.reshape(-1, 2).max(0)) for s in black_shapes(root, group)]
+    solids = [(m, m.reshape(-1, 2).min(0), m.reshape(-1, 2).max(0)) for m in material]
+    out = []
+    for name, hole in holes.items():
+        lo, hi = hole.reshape(-1, 2).min(0), hole.reshape(-1, 2).max(0)
+        points = np.stack(np.meshgrid(*(l + (h - l) * np.linspace(0.04, 0.96, 12) for l, h in zip(lo, hi))), -1).reshape(-1, 2)
+        points = points[inside(points, hole)]
+        near = lambda what: [s for s, l, h in what if (l < hi).all() and (h > lo).all()]  # noqa: B023,E731
+        for m in near(solids):
+            points = points[~inside(points, m)]
+        if any(inside(points, s).any() for s in near(shapes)):
+            out.append(name)
+    return out

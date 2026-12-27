@@ -1615,6 +1615,205 @@
           "additionalProperties": false
         },
         {
+          "description": "A pit (at_mm and size_mm) or a trench (start_mm, end_mm and width_mm) with concrete walls and a base of its own, all sizes clear inside. In a floor slab it cuts its hole and its walls end level with the floor. Sizes only: nothing is calculated for the ground, ground water or strength.",
+          "properties": {
+            "op": {
+              "const": "pit"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "floor": {
+              "$ref": "#/$defs/ref",
+              "description": "The floor slab it belongs to: its top is the level it starts from. Or give container."
+            },
+            "container": {
+              "$ref": "#/$defs/ref",
+              "description": "Without a floor slab, in a yard for example: the storey, with top_mm if the ground there is higher or lower."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "With container only: the level it starts from, above the storey. Default 0."
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of a pit."
+            },
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Of a pit: clear inside, along direction_deg and across it."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Of a pit. Default 0: size_mm runs along X, then Y."
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "One end of a trench's middle line."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm"
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of a trench, clear inside."
+            },
+            "depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "From the floor to the bottom you can stand on."
+            },
+            "wall_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of its walls. Default 200."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of its base. Default 200."
+            },
+            "material": {
+              "type": "string"
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "depth_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Low walls round a clear inside, standing on a floor, that hold what leaks from the tanks in them. The checks work out what it holds with everything that stands in it.",
+          "properties": {
+            "op": {
+              "const": "bund"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "floor": {
+              "$ref": "#/$defs/ref",
+              "description": "The floor slab it belongs to: its top is the level it starts from. Or give container."
+            },
+            "container": {
+              "$ref": "#/$defs/ref",
+              "description": "Without a floor slab, in a yard for example: the storey, with top_mm if the ground there is higher or lower."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "With container only: the level it starts from, above the storey. Default 0."
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "Its middle."
+            },
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Clear inside, along direction_deg and across it."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Default 0: size_mm runs along X, then Y."
+            },
+            "height_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of its walls, above the floor."
+            },
+            "wall_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of its walls. Default 200."
+            },
+            "holds_m3": {
+              "$ref": "#/$defs/num",
+              "description": "What it has to hold up to its rim, with the tanks in it. The job fails if it holds less."
+            },
+            "material": {
+              "type": "string"
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "at_mm",
+            "size_mm",
+            "height_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Saw cuts in the top of a concrete floor slab, so that it cracks in straight lines as it shrinks: evenly with no bay longer than largest_bay_mm, or at x_mm and y_mm. How far apart they have to be depends on the concrete and is the engineer's to say.",
+          "properties": {
+            "op": {
+              "const": "floor_joints"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "floor": {
+              "$ref": "#/$defs/ref",
+              "description": "The floor slab."
+            },
+            "largest_bay_mm": {
+              "$ref": "#/$defs/num",
+              "description": "No bay longer than this, along X or Y; the bays each way are equal. Or give x_mm and y_mm."
+            },
+            "x_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "minItems": 1,
+              "maxItems": 200,
+              "description": "Where joints cross X (they run along Y), in the model's coordinates, such as its grid lines."
+            },
+            "y_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "minItems": 1,
+              "maxItems": 200,
+              "description": "Where joints cross Y (they run along X)."
+            },
+            "depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Default a quarter of the slab, at least 25."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Default 5."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "floor"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "The foundations of a steel_hall of this job: a pad under every column and, with the cladding named, under every gable post, and ground beams between them under the outer walls. Sizes only: nothing is calculated for the ground or for strength.",
           "properties": {
             "op": {

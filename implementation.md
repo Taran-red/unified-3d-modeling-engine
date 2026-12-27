@@ -31,22 +31,22 @@ halls of 100 m and more with thousands of parts.
 
 ### Factories, warehouses and plants
 
-What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
 size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Floor, pits and bunds** | The floor of a factory is more than one slab | Floor slab with joints (saw cuts) in bays, pits and trenches cut into it with their own walls and floors, bund walls round tanks with the volume they hold; on plans and the foundation plan | M |
-| 2 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
-| 3 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
-| 4 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
-| 5 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
-| 6 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
-| 7 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
-| 8 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
-| 9 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
-| 10 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
-| 11 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
+| 1 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
+| 2 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
+| 3 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
+| 4 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
+| 5 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
+| 6 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
+| 7 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
+| 8 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
+| 9 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
+| 10 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
+| 11 | **Floors in full** | Pits, bunds and joints are named on plans, not placed by a dimension | Distances to pits, bunds and joints on the plan; joints round columns and at a slant; pits on the foundation plan; covers, sumps and falls | M |
 
 ### Other open items
 
@@ -201,6 +201,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-27 | Pits, trenches, bunds and floor joints (`pit`, `bund`, `floor_joints`), named on plans | A pit drawn with a black lid showed that every window and stairwell had been a solid black block on plans and sections since the round on real buildings that day: the new drawing engine was given the holes as if they were solids. No check compared black with concrete, and the pictures had been looked at for other things. Now one does. Look at a whole sheet after changing the engine, not only at what the change was for |
 | 2026-12-27 | Foundations (`footing`, `hall_foundations`) with a foundation plan, marks and `footings.csv` | Every number on the first sheet was right and the check still failed it: it counted dark spots, and a bold mark on a small picture is nearly all dark. Measured on two halls, a mark on white and one on black are far apart in shade and close together in dark spots. A limit taken over from thin print needs measuring again for bold |
 | 2026-12-27 | The skin of a hall (`hall_cladding`): purlins, rails, posts, panels, openings | A rail 900 mm too low passed, because the check looked only at how far apart rails were, not whether each was held. A fault planted on purpose found it. Parts that only touch, on a hall turned 30 degrees, were reported as running into each other |
 | 2026-12-27 | Real buildings from other programs: nine public files drawn, and changed where they allow it | Everything until then had been tried on models this project made itself. Other programs name every object's type, store a curtain wall's doors twice, lean their windows, keep walls without a body and trees as crossed pictures; each broke a drawing or, more often, a check. The drawing engine's own hidden lines never finished on the large ones, so what is visible is now worked out here |

@@ -74,6 +74,31 @@ def test_a_round_part_has_an_outline_and_no_strips():
     assert length(down) == pytest.approx(2 * np.pi * 30, rel=0.01)
 
 
+def test_a_round_part_that_bends_in_tiny_steps_has_an_outline_too():
+    """Round a nozzle a tank's mesh bends by less than half a degree at a time, which is no flat face."""
+    for sides in (48, 1440):
+        lines = seen.lines([tube((500, 2000, 0), 400, 1000, sides)], SOUTH, PAGE, 100)
+        assert length(lines, lambda m: abs(m[0] - 1) < 0.02) == pytest.approx(10, abs=0.05) and length(lines, lambda m: abs(m[0] - 9) < 0.02) == pytest.approx(10, abs=0.05)
+        assert length(lines, lambda m: 1.05 < m[0] < 8.95 and -9.9 < m[1] < -0.1) == 0
+
+
+def test_a_strip_seen_almost_edge_on_does_not_hide_the_outline_beside_it():
+    """A tank's side round a nozzle is a fan of triangles: those next to the outline are nearly edge on, so a hair to the side they are much nearer."""
+    a = np.radians(np.linspace(-90, 90, 361))
+    rim = np.stack([500 + 600 * np.cos(a), 2000 + 600 * np.sin(a)], 1)
+    v = np.concatenate([np.c_[rim, np.full(361, 0.0)], np.c_[rim, np.full(361, 340.0)]])
+    fan = [t for i in range(360) if not 150 <= i < 210 for t in ((i, i + 1, 361 + i), (361 + i, i + 1, 362 + i))]
+    fan += [(361 + i, 180, 362 + i) for i in range(150, 210)] + [(150, 180, 511), (180, 210, 571)]  # near the outline every strip ends in one point of it
+    lines = seen.lines([(v, np.array(fan))], SOUTH, PAGE, 100)
+    assert length(lines, lambda m: abs(m[0] - 11) < 0.003) == pytest.approx(3.4, abs=0.02)
+
+
+def test_a_flat_face_seen_edge_on_gets_no_lines_of_its_own():
+    v, f = box((0, 1000, 0), (1000, 2000, 1000))
+    v = v + np.random.default_rng(3).uniform(-1e-7, 1e-7, v.shape)
+    assert length(seen.lines([(v, f)], SOUTH, PAGE, 100)) == pytest.approx(40, abs=0.01)
+
+
 def ramp(x0, x1, y0, y1, low, high):
     """A solid with an upright side at x0 that slopes from `high` there down to `low` at x1."""
     v = np.array([(x, y, z) for y in (y0, y1) for x, z in ((x0, low), (x1, low), (x0, high))], float)
@@ -198,3 +223,19 @@ def test_a_cut_through_a_shell_without_a_bottom_still_hides_what_is_in_it():
     assert low.sum() == 2
     inner = box((1000, 1000, -1500), (2000, 2000, -500))
     assert length(seen.lines([inner, (verts, faces[~low])], DOWN, PAGE, 100), lambda m: 5 < m[0] < 35 and -35 < m[1] < -5) == 0
+
+
+def test_a_section_steps_off_a_joint_and_off_the_face_of_a_wall():
+    import engine
+
+    def box(x0, x1, y0=0, y1=4000):
+        v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (0, 100)], float)
+        return v, np.array([[0, 1, 2], [1, 3, 2], [4, 6, 5], [5, 6, 7], [0, 4, 1], [1, 4, 5], [2, 3, 6], [3, 7, 6]])
+    joint = [box(0, 2997.5), box(3002.5, 6000)]
+    at = engine.off_faces([3000, 1900], joint)
+    assert 20 < abs(at[0] - 3000) <= 140 and at[1] == 1900
+    assert engine.off_faces([3000, 1900], [box(0, 3000), box(3200, 6000)])[0] != 3000
+    assert engine.off_faces([3000, 1900], [box(0, 6000)]) == [3000, 1900]  # nothing there: it stays in the middle
+    assert engine.off_faces([3000, 1900], [box(0, 2990), box(3010, 6000)])[0] == 3000  # a gap wide enough to show is one
+    row = [box(3000 + d, 3100 + d) for d in range(-400, 400, 1)]  # a face everywhere: the middle is as good as any
+    assert engine.off_faces([3000, 1900], row)[0] == 3000

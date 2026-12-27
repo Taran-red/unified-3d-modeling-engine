@@ -68,6 +68,14 @@ def test_floor_slabs_and_roofs_belong_to_the_storey_they_are_in():
     assert kinds([FLOOR, WALL, upper, ceiling, footing], [("floor", "wall"), ("wall", "upper"), ("wall", "ceiling")]) == set()
 
 
+def test_the_base_of_a_pit_belongs_to_the_floor_its_walls_reach():
+    wall = item("pit wall", [3000, 3000, -1700], [5000, 3200, 0], group="pit")
+    base = item("pit base", [3000, 3000, -1700], [5000, 5000, -1500], "IfcSlab", group="pit")
+    deep = item("deep", [3000, 3000, -1700], [5000, 5000, -1500], "IfcSlab", group="other")
+    assert kinds([FLOOR, WALL, wall, base], [("floor", "wall"), ("floor", "pit wall"), ("pit wall", "pit base")]) == set()
+    assert kinds([FLOOR, WALL, deep], [("floor", "wall"), ("floor", "deep")]) == {("deep", "below_its_storey")}
+
+
 def test_outside_the_building():
     desk = item("desk", [9500, 0, 0], [10500, 800, 750], "IfcFurniture")
     found = lc.findings([FLOOR, WALL, desk], [("floor", "wall")], STOREYS)
