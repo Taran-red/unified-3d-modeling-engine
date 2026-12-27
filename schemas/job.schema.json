@@ -1511,6 +1511,167 @@
           "additionalProperties": false
         },
         {
+          "description": "A steel platform or walkway (IfcElementAssembly): columns, beams, joists, deck, a railing with knee rail and toe plate all round, and ladders with their openings, and cages where they are higher than 3 m. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "platform"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The deck's corner at its start, on its right side."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "The way it runs: 0 = +X (default), 90 = +Y. Its width lies to the left of that."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The underside of its base plates above the storey (default 0)."
+            },
+            "length_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the deck, along direction_deg."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the deck, 600 or more and no more than its length; walkways are often 800 to 1000."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The deck's surface above the storey."
+            },
+            "column": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section."
+            },
+            "beam": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section, across from column to column and along both edges. It has to fit between the column's flanges."
+            },
+            "joist": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section between the edge beams, no deeper than the beam."
+            },
+            "deck_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the deck (default 30, a grating)."
+            },
+            "bay_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two frames of columns (default 4000); they are spaced evenly."
+            },
+            "span_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two rows of columns (default 6000): a mezzanine floor wider than that gets inner rows."
+            },
+            "joists_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The most between two joists: what the deck can span (default 1000)."
+            },
+            "base_plate_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the plates under the columns (default 20; 0: none)."
+            },
+            "railing_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height of the railing, 990 to 1500 (default 1100)."
+            },
+            "ladders": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "side": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "start",
+                      "end"
+                    ],
+                    "description": "Which side of the deck, looking along the platform."
+                  },
+                  "at_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Its middle, along that side from the platform's start (left, right) or from its right side (start, end)."
+                  },
+                  "cage": {
+                    "type": "boolean",
+                    "description": "Default: a cage when it climbs more than 3 m. Some rules want a fall arrest system instead: say false and add that."
+                  }
+                },
+                "required": [
+                  "side",
+                  "at_mm"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Ladders from the platform's foot to the deck, 700 mm of the railing left open at each."
+            },
+            "openings": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "side": {
+                    "enum": [
+                      "left",
+                      "right",
+                      "start",
+                      "end"
+                    ],
+                    "description": "Which side of the deck, looking along the platform."
+                  },
+                  "at_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Its middle, measured like a ladder's."
+                  },
+                  "width_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "How much of the railing is left out."
+                  }
+                },
+                "required": [
+                  "side",
+                  "at_mm",
+                  "width_mm"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Where the railing is left out: for a stair, or where another platform joins."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of all its parts, e.g. S235."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm",
+            "length_mm",
+            "width_mm",
+            "top_mm",
+            "column",
+            "beam",
+            "joist"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "Many straight pipes at once, side by side on one level of a pipe_rack: each lies on the beams, with room for its flanges, and becomes a pipe of its own (names, pipes.csv, isometrics). Join equipment to them with pipe steps that branch off a line's `as`.",
           "properties": {
             "op": {

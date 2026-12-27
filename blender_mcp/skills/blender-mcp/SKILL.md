@@ -269,6 +269,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   `{"op": "rack_lines", "rack": "$rack", "level": 1, "lines": [{"name": "P-101", "size": "DN200", "as": "p101"}, {"name": "P-102", "size": "DN100"}]}`. It spaces them by their flanges; don't work out
   coordinates or add `supports` for them. A branch to equipment is a `pipe` with `"from": {"on": "$p101", ...}`: leave upwards (`"facing": "+z"`), cross over the other lines and go down outside
   the rack. If a small pipe spans too far, give the rack more `beams_between`. Sections are the engineer's to choose; if you guess them, say so. Example: `jobs/examples/demo-pipe-rack-r1.json`.
+- **Platforms, walkways, mezzanine floors**: `{"op": "platform", "name": "PF-1", "container": "$deck", "at_mm": [0, 0], "length_mm": 8000, "width_mm": 4000, "base_mm": -3600, "top_mm": 0,
+  "column": "HEB140", "beam": "IPE160", "joist": "IPE120", "ladders": [{"side": "left", "at_mm": 6000}], "openings": [{"side": "start", "at_mm": 800, "width_mm": 1000}]}` makes the steel, deck,
+  railing, toe plates and ladders; don't add `railing`s for the deck. Give it a storey at deck level (`base_mm` is then negative). A stair to it is a `stair` with two `railing`s, and an opening at its
+  top; a walkway that joins needs an opening on both. Keep 0.9 m free outside a ladder. The sections are the engineer's, and which country's rules apply to ladders and cages is the owner's to say;
+  if you guess, say so. Example: `jobs/examples/demo-platform-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

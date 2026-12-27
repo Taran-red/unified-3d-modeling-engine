@@ -43,7 +43,7 @@ def drawn(ifc, folder, scale=100, **spec):
 
 def real(ifc, place):
     wholes = [{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": np.array(up.get_local_placement(e.ObjectPlacement))[:2, 0],
-               "parts": [item(p, plain) for p in ue.get_parts(e)]} for e in ifc.by_type("IfcElementAssembly")]
+               "parts": [item(p, plain) for p in ue.get_parts(e) if e.ObjectType != "Platform" or p.ObjectType == "Deck"]} for e in ifc.by_type("IfcElementAssembly")]
     return pc.plan_names(wholes, place)
 
 

@@ -1830,6 +1830,36 @@ def rack_sizes(f):
             **{k: plain_profile(f[k]) for k in ("column", "beam", "stringer", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {})}
 
 
+def c_platforms():
+    """Each platform or walkway as the job describes it: its steel, its deck, a railing of the right height all round except at its openings, ladders with even
+    rungs, the right width and reach and a cage where they are high, nothing running into anything, and nothing standing where people climb."""
+    import gatecheck as gc
+    import platformcheck as pk
+    rows, problems, warnings = [], [], []
+    for f, el in built("platform"):
+        local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
+        base = value(f, "base_mm")
+        asked = {"length": value(f, "length_mm"), "width": value(f, "width_mm"), "top": value(f, "top_mm") - base, "deck": value(f, "deck_mm", 30), "bay": value(f, "bay_mm", 4000), "span": value(f, "span_mm", 6000),
+                 "joists": value(f, "joists_mm", 1000), "plate": value(f, "base_plate_mm", 20), "railing": value(f, "railing_mm", 1100), **{k: plain_profile(f[k]) for k in ("column", "beam", "joist")},
+                 "ladders": [{**q, "at": value(q, "at_mm")} for q in f.get("ladders", [])], "openings": [{**q, "at": value(q, "at_mm"), "width": value(q, "width_mm")} for q in f.get("openings", [])]}
+        shapes = [scene()["mesh"][e.id()] for e in parts]
+        m = pk.whole([{"name": e.Name, "class": e.is_a(), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], asked)
+        if "material" in f:
+            m["problems"] += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        m["problems"] += run_into(parts, parts)
+        mine = {e.id() for e in parts}
+        for q, (low, high) in zip(asked["ladders"], pk.climbing(asked)):
+            names = sorted(ifc.by_id(i).Name or ifc.by_id(i).is_a() for i, (v_, t_) in scene()["mesh"].items() if i not in mine and gc.blocked([(low, high)], local(v_), t_))
+            if names:
+                m["problems"].append(f"{', '.join(names[:3])} in the way of whoever climbs the ladder at {q['at']:.0f} mm of the {q['side']} side")
+        low = sorted(ifc.by_id(i).Name or ifc.by_id(i).is_a() for i in pk.hanging({i: (local(v_), t_) for i, (v_, t_) in scene()["mesh"].items() if i not in mine}, asked))
+        warnings += [f"{f['name']}: {n} hangs less than 2 m above its deck" for n in low]
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"platform": f["name"], **m})
+    return not problems, {"platforms": rows, "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {}),
+                          "note": "sizes only: strength and stability were not calculated"}
+
+
 def c_pipe_racks():
     """Each pipe rack as the job describes it: every column, base plate, beam, stringer and brace where the job's sizes put it, nothing missing, nothing extra,
     and no two running into each other. What is free under its lowest beam is told; strength isn't looked at."""
@@ -1947,11 +1977,11 @@ def c_ramp_plans():
 
 
 def dug_or_bunded():
-    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock") and storey_of(e) and any(p.is_a("IfcWall") for p in ue.get_parts(e))]
+    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock", "Platform") and storey_of(e) and any(p.is_a("IfcWall") or p.ObjectType == "Deck" for p in ue.get_parts(e))]
 
 
 def c_pit_names():
-    """Pits, trenches and bunds on the plans: each has its name once on its own storey's plan, with its measured depth or height, in or beside it and readable."""
+    """Pits, trenches, bunds, docks and platforms on the plans: each has its name once on its own storey's plan, with its measured depth, height or size, in or beside it and readable."""
     import drawcheck as dc
     import pipeplancheck as pk
     import pitcheck as pc
@@ -1961,7 +1991,7 @@ def c_pit_names():
     for plan in sheets["plans"]:
         mine = [e for e in dug_or_bunded() if storey_of(e).GlobalId == plan["storey"]]
         want = pc.plan_names([{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": placement_mm(e)[:2, 0],
-                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
+                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.ObjectType == "Deck" or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
         for g, w in want.items():
             if sheets["scale"] > 200:
                 w["wanted"] = False
@@ -3093,7 +3123,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

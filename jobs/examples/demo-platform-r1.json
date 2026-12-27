@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-platform-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "An equipment platform of 8 x 4 m, 3.6 m up, with a stair, a caged ladder on the other side as a second way down, and a walkway 1 m wide that leaves from its end. The sections and pads are placeholders: a structural engineer has to choose them.",
+  "parameters": {"up": 3600},
+  "dependencies": {},
+  "outputs": {"model": "demo-platform.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Equipment platform", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}, {"name": "Platform", "elevation_mm": {"param": "up"}, "as": "deck"}]},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-8000, -3000], [22000, -3000], [22000, 8000], [-8000, 8000]], "depth_mm": 200, "top_mm": 0},
+    {"op": "platform", "name": "PF-1", "container": "$deck", "at_mm": [0, 0], "length_mm": 8000, "width_mm": 4000, "base_mm": {"neg": {"param": "up"}}, "top_mm": 0,
+     "column": "HEB140", "beam": "IPE160", "joist": "IPE120", "material": "S235", "ladders": [{"side": "left", "at_mm": 6000}],
+     "openings": [{"side": "start", "at_mm": 800, "width_mm": 1000}, {"side": "end", "at_mm": 3500, "width_mm": 1000}], "as": "pf1"},
+    {"op": "platform", "name": "WW-1", "container": "$deck", "at_mm": [8000, 3000], "length_mm": 12000, "width_mm": 1000, "base_mm": {"neg": {"param": "up"}}, "top_mm": 0,
+     "column": "HEB120", "beam": "IPE120", "joist": "IPE100", "material": "S235", "ladders": [{"side": "right", "at_mm": 11000}],
+     "openings": [{"side": "start", "at_mm": 500, "width_mm": 1000}], "as": "ww1"},
+    {"op": "stair", "name": "Stair 1", "container": "$grade", "start_mm": [-5320, 800], "direction_deg": 0, "align": "center", "width_mm": 900, "height_mm": {"param": "up"}, "risers": 20, "going_mm": 280, "as": "stair"},
+    {"op": "railing", "name": "Stair 1 left railing", "on": "$stair", "side": "left"},
+    {"op": "railing", "name": "Stair 1 right railing", "on": "$stair", "side": "right"}
+  ],
+  "validation": {"expect_counts": {"IfcElementAssembly": 2}}
+}

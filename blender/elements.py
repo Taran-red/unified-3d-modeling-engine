@@ -26,6 +26,7 @@ import gates
 import halls
 import joints
 import pits
+import platforms
 import racks
 import railings
 import ramps
@@ -900,6 +901,71 @@ def pipe_rack(ifc, res, body, f):
         _member(ifc, res, body, of, "IfcMember" if kind == "brace" else "IfcBeam", whole, m @ t, length, "BRACE" if kind == "brace" else "BEAM", lean)
     if "material" in f and plates:
         api.material.assign_material(ifc, products=plates, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    return whole
+
+
+def platform(ifc, res, body, f):
+    """A platform or walkway (platforms.layout): an IfcElementAssembly with its columns, base plates, beams, joists, deck, railings and ladders. at_mm is the
+    deck's corner at its start, on its right; it runs along direction_deg, its width to the left."""
+    said = {k: f[k] if isinstance(f[k], str) else {x.removesuffix("_mm"): v if x == "shape" else num(res, v) for x, v in f[k].items()} for k in ("column", "beam", "joist")}
+    base, deck = num(res, f.get("base_mm", 0)), num(res, f.get("deck_mm", 30))
+    size = [num(res, f[k]) for k in ("length_mm", "width_mm")]
+    top = num(res, f["top_mm"]) - base
+    ladders = [{"side": x["side"], "at": num(res, x["at_mm"]), **({"cage": x["cage"]} if "cage" in x else {})} for x in f.get("ladders", [])]
+    openings = [{"side": x["side"], "at": num(res, x["at_mm"]), "width": num(res, x["width_mm"])} for x in f.get("openings", [])]
+    try:
+        r = platforms.layout(*size, top, **{k: framing.section(p) for k, p in said.items()}, deck=deck, bay=num(res, f.get("bay_mm", 4000)), span=num(res, f.get("span_mm", 6000)), joists=num(res, f.get("joists_mm", 1000)),
+                             plate=num(res, f.get("base_plate_mm", 20)), railing=num(res, f.get("railing_mm", 1100)), ladders=ladders, openings=openings)
+    except ValueError as exc:
+        raise ValueError(f"platform '{f['name']}': {exc}") from None
+    container, called = res.element(f["container"]), f["name"]
+    x, y = (num(res, c) for c in f["at_mm"])
+    m = matrix_mm([x, y, world_si(ifc, container)[2, 3] * 1000 + base], num(res, f.get("direction_deg", 0)))
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=called, predefined_type="NOTDEFINED")
+    whole.ObjectType = "Platform"
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    box = lambda a, b, c, d: [(a, c), (b, c), (b, d), (a, d)]  # noqa: E731
+    plain = []
+    for p in r["parts"]:
+        kind = p["kind"]
+        name = f"{called} " + {"column": "column {frame}.{line}", "base_plate": "base plate {frame}.{line}", "beam": "beam {frame}.{field}", "edge": "{where} beam {bay}.{line}",
+                               "joist": "joist {bay}.{field}.{number}", "deck": "deck"}[kind].format(**p, where="edge" if p.get("line") in (1, len(r["lines"])) else "inner")
+        if kind == "deck":
+            long, wide, thick = p["size"]
+            plain.append(part_of(ifc, whole, "IfcPlate", name, m @ matrix_mm([0, 0, p["base"]]), extrusion(ifc, body, box(0, long, 0, wide), thick)))
+            plain[-1].ObjectType = "Deck"
+        elif kind == "base_plate":
+            wide, deep, thick = p["size"]
+            plain.append(part_of(ifc, whole, "IfcPlate", name, m @ matrix_mm([*p["at"], 0]), extrusion(ifc, body, box(-wide / 2, wide / 2, -deep / 2, deep / 2), thick)))
+        else:
+            of = {"name": name, "profile": f["beam" if kind == "edge" else kind], **({"material": f["material"]} if "material" in f else {})}
+            if kind == "column":
+                _member(ifc, res, body, of, "IfcColumn", whole, m @ matrix_mm([*p["at"], p["base"]]), p["height"])
+                continue
+            t = np.eye(4)
+            t[:3, :3], length, lean = framing.slope(p["start"], p["end"], 0, False)
+            t[:3, 3] = np.array([*p["start"], p["top"]]) / 1000
+            _member(ifc, res, body, of, "IfcBeam", whole, m @ t, length, "JOIST" if kind == "joist" else "BEAM", lean)
+
+    def solids(prisms, side, middle, up):
+        """Upright prisms given along a side of the deck and out from it."""
+        at = platforms.turned(side, *size)
+        return ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", [
+            extruded(ifc, [at(middle + a, out) for a, out in line], high - low, origin=(0, 0, up + low)) for line, low, high in prisms])
+
+    for i, q in enumerate(r["railings"], 1):
+        prisms = [(box(b["from"], b["to"], -b["inset"] - b["thick"] / 2, -b["inset"] + b["thick"] / 2), b["low"], b["high"]) for b in q["bars"]]
+        prisms += [(box(p["at"] - p["wide"] / 2, p["at"] + p["wide"] / 2, -q["inset"] - p["wide"] / 2, -q["inset"] + p["wide"] / 2), p["low"], p["high"]) for p in q["posts"]]
+        plain.append(part_of(ifc, whole, "IfcRailing", f"{called} railing {i}", m, solids(prisms, q["side"], 0, top), predefined_type="GUARDRAIL"))
+        LENGTHS[plain[-1].GlobalId] = (q["to"] - q["from"]) / 1000
+    for i, q in enumerate(r["ladders"], 1):
+        el = part_of(ifc, whole, "IfcStair", f"{called} ladder {i}", m, solids(platforms.ladder_solids(q, top, deck), q["side"], q["at"], 0))
+        set_kind(el, "LADDER" if ifc.schema == "IFC4X3" else "USERDEFINED")
+        el.ObjectType = "Ladder"
+        plain.append(el)
+    if "material" in f:
+        api.material.assign_material(ifc, products=plain, type="IfcMaterial", material=material_named(ifc, f["material"]))
     return whole
 
 

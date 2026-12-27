@@ -255,6 +255,24 @@ files in [samples/](../samples)).
   free height under the lowest beam that what passes below needs.
 - Example: `jobs/examples/demo-pipe-rack-r1.json`.
 
+### Platforms, walkways and mezzanine floors
+```json
+{"op": "platform", "name": "PF-1", "container": "$deck", "at_mm": [0, 0], "length_mm": 8000, "width_mm": 4000, "base_mm": -3600, "top_mm": 0,
+ "column": "HEB140", "beam": "IPE160", "joist": "IPE120", "ladders": [{"side": "left", "at_mm": 6000}],
+ "openings": [{"side": "start", "at_mm": 800, "width_mm": 1000}], "as": "pf1"}
+```
+- One step makes columns with base plates, beams, joists, the deck, a railing all round (1100 mm unless `railing_mm` says otherwise, with a knee rail and a 100 mm toe plate), and ladders. `at_mm` is
+  the deck's corner at its start, on its right side; it runs to +X unless `direction_deg` says otherwise. `top_mm` is the deck's surface and `base_mm` the underside of the base plates, both from the
+  storey. Give the platform a storey of its own at deck level, as in the example, and it gets its own plan, with its name, size and level.
+- **Ladders** go on any side, at `at_mm` along it (`left` and `right` from the start, `start` and `end` from the right side). The railing is left open there, rungs are evenly spaced, the stiles go
+  1100 mm above the deck, and a ladder that climbs more than 3 m gets a cage from 2.3 m up unless `cage` is false. The sizes stay within the US rules for [ladders](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.23)
+  and [guardrails](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.29); where a cage is required, or not enough, differs by country, so ask which rules apply.
+- **Stairs** are an ordinary `stair` with its `railing`s; leave the platform's railing out at its top with `openings`. Do the same where a walkway joins a platform.
+- **A mezzanine floor** is a wide platform: `span_mm` is the most between rows of columns (6000 unless given), `bay_mm` between columns along it, `joists_mm` between joists.
+- The `platforms` check measures all of it from the finished file, and fails when anything stands where people climb a ladder. Something that hangs less than 2 m over the deck is a warning.
+- **Sizes only**: nobody has calculated whether the steel, deck or railing holds, or is braced enough. The sections come from you.
+- Example: `jobs/examples/demo-platform-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
