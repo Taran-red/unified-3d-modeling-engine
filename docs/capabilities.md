@@ -67,6 +67,7 @@ openings, spaces, materials, and 5 schema errors already in the file.
 | `cottage-ramp-r1` | A ramp folded back on itself to the cottage's front door: up 600 mm in two runs, railings 14.20 and 9.05 m long. Six faults planted in it, such as a run that ends 20 mm low and an arrow with the wrong slope, were all named |
 | `cottage-dormers-r1` | A gable dormer, a shed dormer and a roof window in the finished cottage's roof. On a new cottage with the same three, five planted faults were all named (such as a roof half 20 mm too high, a side wall 25 mm in, a hole 60 mm off) and a harmless 0.3 mm change passed. Then a wall was moved 1 m and a storey put under that roof: both follow with dormers, holes and windows |
 | `turned-house-r1` | A house turned 30°: a hip roof with two wings, a curved outer wall with a window, dimensions that follow the walls, every title block field filled. One warning, as intended: the curved wall stands out past the roof |
+| `demo-clad-hall-r1` | A closed steel warehouse of 36 x 24 m with purlins, rails, panels, gates, rooflights, 20 pads and 20 ground beams, in about two minutes. Thirteen faults planted in it and its foundation plan, such as a missing pad, a rail out of its row, a wrong mark and a wrong dimension, were all named |
 | `office-drawings-r1` | 8 drawings at 1:100; every cut element 0 mm off; room areas 32.64 and 26.24 m² as modelled |
 
 ## What the checks caught during development
@@ -121,6 +122,7 @@ openings, spaces, materials, and 5 schema errors already in the file.
 | Two dimension lines 0.25 mm apart in a narrow hall, after an inner wall moved | The drawings check; the door is now dimensioned from the room behind it |
 | A tank and two pumps drawn as black blocks on plans and sections | Looking at the drawings; the `equipment` check now measures it on the rendered sheet |
 | Eccentric reducers without a length on the isometrics (1458 and 52 beside a 1650 mm straight) | Looking at the sheets; the check now asks for it |
+| A rail taken out of its row that went unnoticed, the first time faults were planted in a warehouse's walls | The planted fault itself: the `hall_claddings` check now follows every row from end to end |
 | Pumps called "open end" on the isometrics, and a line that got no sheet | The first plant room: the `isometrics` check and its warning |
 | A pipe through a wall with no hole, and one through two other pipes | The pipes check: a warning for the first, a failure for the second |
 | Outside and room dimensions that don't seem to add up (4,500 against 4,000) | A user reading the plan. Both were right, 250 mm walls apart; plans now say what each runs between |
