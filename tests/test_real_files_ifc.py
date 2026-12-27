@@ -63,3 +63,47 @@ def test_a_wall_that_ends_level_with_the_floor_it_runs_through():
     found = common.meetings(ifc, set(old), old)
     assert pair(wall, floor) in found["cross"], "it runs through the floor"
     assert pair(under, floor) not in found["cross"] | found["into"] and pair(under, floor) in found["near"], "it only touches it"
+
+
+def twin_doors():
+    """A curtain wall's door that was exported twice: once in the curtain wall, once by itself."""
+    ifc, storey, _ = build()
+    for old in ifc.by_type("IfcDoor") + ifc.by_type("IfcWindow"):
+        api.root.remove_product(ifc, product=old)
+    glass = box(ifc, storey, "IfcCurtainWall", "glass", 0, 6000, 0, 4000, 50, 3000)
+    loose, held, other = (box(ifc, storey, "IfcDoor", n, x, 6000, 0, 1000, 50, 2100) for n, x in (("Glass door:1", 500), ("Glass door:1", 500), ("Glass door:2", 2500)))
+    api.aggregate.assign_object(ifc, relating_object=glass, products=[held])
+    return ifc, loose, held, other
+
+
+def test_a_door_that_is_in_the_file_twice_is_listed_once():
+    import dimensions
+    import schedule
+    ifc, loose, held, other = twin_doors()
+    listed = schedule.collect(ifc, dimensions.Model(ifc))
+    assert {i["guid"] for i in listed} == {held.GlobalId, other.GlobalId}, "the one that belongs to the curtain wall stays"
+
+
+def test_the_check_knows_twins_from_doors_side_by_side():
+    import schedulecheck as sc
+    door = np.array([[x, y, z] for x in (0.0, 900.0) for y in (0.0, 50.0) for z in (0.0, 2100.0)])
+    found = {"a": ("door", "D:1", door), "b": ("door", "D:1", door + 0.2), "c": ("door", "D:1", door + [900, 0, 0]), "d": ("door", "D:2", door), "e": ("window", "D:1", door)}
+    assert sc.twins(found, listed=["b", "c", "d", "e"]) == {"a": "b"}
+    assert sc.twins(found, listed=["a", "b", "c", "d", "e"]) == {"b": "a"}, "listed twice: one of them is still too many"
+
+
+def test_an_opening_that_is_no_box_is_dimensioned_where_the_plan_cuts_it():
+    """The outline of a curtain wall that leans out at the top, cut from a wall."""
+    import dimensions
+    ifc, storey, _ = build()
+    wall = box(ifc, storey, "IfcWall", "w", 0, 9000, 0, 6000, 300, 3000)
+    hole = api.root.create_entity(ifc, ifc_class="IfcOpeningElement", name="leaning")
+    body = next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    ring = ifc.createIfcPolyline([ifc.createIfcCartesianPoint(p) for p in ((1000.0, 0.0), (3000.0, 0.0), (4500.0, 3000.0), (1000.0, 3000.0), (1000.0, 0.0))])
+    place = ifc.createIfcAxis2Placement3D(ifc.createIfcCartesianPoint((0.0, 9400.0, 0.0)), ifc.createIfcDirection((0.0, -1.0, 0.0)), ifc.createIfcDirection((1.0, 0.0, 0.0)))
+    solid = ifc.createIfcExtrudedAreaSolid(ifc.createIfcArbitraryClosedProfileDef("AREA", None, ring), place, ifc.createIfcDirection((0.0, 0.0, 1.0)), 500.0)
+    api.geometry.assign_representation(ifc, product=hole, representation=ifc.createIfcShapeRepresentation(body, "Body", "SweptSolid", [solid]))
+    api.feature.add_feature(ifc, feature=hole, element=wall)
+    plane = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 1.2], [0, 0, 0, 1]]
+    opening, = dimensions._openings(dimensions.Model(ifc), [wall], plane, 0.0)
+    assert opening["box"] == pytest.approx((1000, 8900, 3600, 9400), abs=0.1), "3000 + half of 1200"

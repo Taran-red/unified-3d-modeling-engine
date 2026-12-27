@@ -164,6 +164,22 @@ files in [samples/](../samples)).
 - The check finds every line in the model and on each sheet, and names columns that stand near a crossing but not on it.
 - See `jobs/examples/demo-warehouse-r1.json`.
 
+### Steel halls
+```json
+{"op": "steel_hall", "name": "Hall", "container": "$ground", "at_mm": {"grid": "A/1"}, "span_mm": 24000, "spans": 2,
+ "bay_mm": 6000, "bays": 8, "eaves_mm": 8000, "pitch_deg": 6, "column": "HEA400", "rafter": "IPE450",
+ "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355"}
+```
+- One step makes the frame of a warehouse or factory hall: portal frames (columns, rafters, haunches at the eaves and the ridge, base plates), eaves beams, and braces in the
+  outer walls and the roof. `spans` puts several side by side, sharing the columns between them.
+- `at_mm` is the middle of the first column. The hall runs along +X, or along `direction_deg`, and its span lies to the left of that. `span_mm` and `bay_mm` are between the middles of
+  columns and frames; `bays_mm` gives bays of different lengths. `eaves_mm` is the top of the steel at the outer edge of the columns.
+- What is left out follows common proportions: haunches a tenth of the span long, 25 mm base plates, braces in the first and the last bay (`braced_bays`).
+- Every part has a name ("Hall column 3.2" is frame 3, line 2), a type with its section, and its place in an assembly: one per frame, in one for the hall.
+- The check measures the finished steel again: every part's place, size and joints, and the hall's clear width, clear height, ridge and weight.
+- **Sizes only: no strength or stability is calculated.** An engineer has to choose the sections.
+- See `jobs/examples/demo-hall-r1.json`.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

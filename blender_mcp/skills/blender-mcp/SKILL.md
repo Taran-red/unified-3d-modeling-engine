@@ -232,6 +232,13 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   on every plan, elevation and section. The `grid` check measures them, counts the columns on a crossing and warns about columns up to 300 mm off
   one: tell the user. One grid per job, square to X and Y. A model's own grid from another program is drawn too, but its names can't be used for placing.
   Not the same as `grid`, which only repeats features. Example: `jobs/examples/demo-warehouse-r1.json`.
+- **Steel halls** (`steel_hall`): the whole frame of a warehouse or factory hall in one step, instead of single columns and beams.
+  `{"op": "steel_hall", "name": "Hall", "container": "$ground", "at_mm": {"grid": "A/1"}, "span_mm": 24000, "spans": 2, "bay_mm": 6000, "bays": 8, "eaves_mm": 8000, "pitch_deg": 6,
+  "column": "HEA400", "rafter": "IPE450", "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355"}` makes portal frames with haunches
+  and base plates, eaves beams, and braces in the first and last bay (`braced_bays` for others, `bays_mm` for uneven ones). `at_mm` is the middle of the first column; the hall runs along +X
+  (`direction_deg`) with its span to the left of that. Put `grid_lines` with the same span and bays under it. Clear width is one column depth less than the span, and clear height is
+  under the haunch: the `steel_halls` check gives both, with the steel's weight, so compare them with what the user needs inside. **Nothing is calculated for strength**: the
+  sections are the user's or your guess, so say so. No gable posts, purlins or cladding yet. Example: `jobs/examples/demo-hall-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

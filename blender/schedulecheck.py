@@ -105,6 +105,21 @@ def tags(root):
     return out
 
 
+def twins(found, listed):
+    """Doors and windows that are in the file more than once: {GlobalId: the one that stands for it}. found: {GlobalId: (kind, name, corners of its
+    shape in the world, mm)}; the one in the schedule stands for the others of its kind and name that fill the same box."""
+    boxes = {g: np.concatenate([np.min(p, axis=0), np.max(p, axis=0)]) for g, (_, _, p) in found.items()}
+    out, stands, listed = {}, {}, set(listed)
+    for g in sorted(found, key=lambda g: g not in listed):
+        same = stands.setdefault(found[g][:2], [])
+        first = next((o for o in same if np.abs(boxes[o] - boxes[g]).max() < 1), None)
+        if first is None:
+            same.append(g)
+        else:
+            out[g] = first
+    return out
+
+
 def _apart(point, corners):
     """Distance from a point to a convex outline, 0 inside."""
     best, sides = np.inf, []

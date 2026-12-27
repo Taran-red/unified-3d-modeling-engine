@@ -19,6 +19,7 @@ import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 
 import framing
+import halls
 import railings
 import ramps
 import shapes
@@ -607,7 +608,10 @@ def _member(ifc, res, body, f, ifc_class, container, m, length, sort="COLUMN", l
     el = api.root.create_entity(ifc, ifc_class=ifc_class, name=f["name"])
     if ifc.schema != "IFC2X3":  # there only the type says what kind it is
         set_kind(el, sort)
-    contain(ifc, container, el)
+    if container.is_a("IfcElementAssembly"):
+        api.aggregate.assign_object(ifc, relating_object=container, products=[el])
+    else:
+        contain(ifc, container, el)
     api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m)
     kind, profile = member_type(ifc, ifc_class, s, f.get("material"), sort)
     api.type.assign_type(ifc, related_objects=[el], relating_type=kind)
@@ -641,7 +645,7 @@ def member_type(ifc, ifc_class, s, material, sort):
     kind = api.root.create_entity(ifc, ifc_class=ifc_class + "Type", name=s["name"], predefined_type=sort)
     stuff = None
     if material:
-        stuff = next((m for m in ifc.by_type("IfcMaterial") if m.Name == material), None) or api.material.add_material(ifc, name=material)
+        stuff = material_named(ifc, material)
     if ifc.schema != "IFC2X3":
         layers = api.material.add_material_set(ifc, name=s["name"], set_type="IfcMaterialProfileSet")
         api.material.add_profile(ifc, profile_set=layers, profile=profile, **({"material": stuff} if stuff else {}))
@@ -650,6 +654,74 @@ def member_type(ifc, ifc_class, s, material, sort):
         api.material.assign_material(ifc, products=[kind], type="IfcMaterial", material=stuff)
     MEMBER_TYPES.setdefault(key, []).append((kind.GlobalId, profile.id()))
     return kind, profile
+
+
+def material_named(ifc, name):
+    return next((m for m in ifc.by_type("IfcMaterial") if m.Name == name), None) or api.material.add_material(ifc, name=name)
+
+
+def steel_hall(ifc, res, body, f):
+    """The steel of a hall with portal frames (halls.layout): an IfcElementAssembly that holds one per frame (columns, rafters, haunches and base
+    plates) and the eaves beams and braces between them. at_mm is the middle of its first column; it runs along direction_deg, its span to the left."""
+    optional = {k: num(res, f[k + "_mm"]) for k in ("haunch_length", "haunch_depth", "apex_haunch") if k + "_mm" in f}
+    said = {k: f[k] if isinstance(f[k], str) else {x.removesuffix("_mm"): v if x == "shape" else num(res, v) for x, v in f[k].items()}
+            for k in ("column", "rafter", "eaves_beam", "brace")}
+    bays = [num(res, b) for b in f["bays_mm"]] if "bays_mm" in f else [num(res, f["bay_mm"])] * int(num(res, f["bays"]))
+    try:
+        h = halls.layout(num(res, f["span_mm"]), bays, num(res, f["eaves_mm"]), num(res, f.get("pitch_deg", 6)), **{k: framing.section(p) for k, p in said.items()},
+                         spans=num(res, f.get("spans", 1)), plate=num(res, f.get("base_plate_mm", 25)), braced=f.get("braced_bays"), **optional)
+    except ValueError as exc:
+        raise ValueError(f"steel hall '{f['name']}': {exc}") from None
+    container, called = res.element(f["container"]), f["name"]
+    x, y = (num(res, c) for c in f["at_mm"])
+    m = matrix_mm([x, y, world_si(ifc, container)[2, 3] * 1000 + num(res, f.get("base_mm", 0))], num(res, f.get("direction_deg", 0)))
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=called, predefined_type="NOTDEFINED")
+    whole.ObjectType = "Steel hall"
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    frames = []
+    for n, along in enumerate(h["frames"], 1):
+        frame = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=f"{called} frame {n}", predefined_type="RIGID_FRAME")
+        api.aggregate.assign_object(ifc, relating_object=whole, products=[frame])
+        api.geometry.edit_object_placement(ifc, product=frame, is_si=True, matrix=m @ matrix_mm([along, 0, 0]))
+        frames.append(frame)
+    bare, names = [], {}
+    for p in h["parts"]:
+        kind, owner = p["kind"], frames[p["frame"] - 1] if "frame" in p else whole
+        name = f"{called} {kind.replace('_', ' ')} {p.get('frame', p.get('bay'))}." + str(p.get("line") or p["slope"])
+        names[name] = names.get(name, 0) + 1
+        name += f" {names[name]}" if names[name] > 1 else ""
+        of = lambda what: {"name": name, "profile": f[what], **({"material": f["material"]} if "material" in f else {})}  # noqa: E731, B023
+        if kind == "column":
+            _member(ifc, res, body, of("column"), "IfcColumn", owner, m @ matrix_mm([*p["at"], p["base"]]), p["height"])
+        elif kind in ("rafter", "eaves_beam", "wall_brace", "roof_brace"):
+            brace = kind.endswith("brace")
+            start, end = (p["from"], p["to"]) if brace else ([*p["start"], p["top"]], [*p["end"], p["end_top"]])
+            t = np.eye(4)
+            t[:3, :3], length, lean = framing.slope(start[:2], end[:2], end[2] - start[2], kind == "rafter")
+            t[:3, 3] = np.array(start) / 1000
+            if brace:  # _member wants the top of it
+                t[:3, 3] += t[:3, 1] * framing.section(said["brace"])["depth"] / 2000
+            _member(ifc, res, body, of("brace" if brace else kind), "IfcBeam" if kind == "eaves_beam" else "IfcMember", owner, m @ t, length,
+                    {"eaves_beam": "BEAM", "rafter": "RAFTER"}.get(kind, "BRACE"), lean)
+        elif kind == "base_plate":
+            wide, deep, thick = p["size"]
+            bare.append(part_of(ifc, owner, "IfcPlate", name, m @ matrix_mm([*p["at"], 0]), extrusion(
+                ifc, body, [[-wide / 2, -deep / 2], [wide / 2, -deep / 2], [wide / 2, deep / 2], [-wide / 2, deep / 2]], thick)))
+        else:  # a haunch: its web and its flange, upright outlines extruded along the hall
+            solids = []
+            for outline, thick in ((p["web"], p["web_mm"]), (p["flange"], p["flange_mm"])):
+                turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(outline, outline[1:] + outline[:1]))
+                solids.append(extruded(ifc, outline if turn > 0 else outline[::-1], thick, origin=(-thick / 2, 0, 0), axis=(1, 0, 0), ref=(0, 1, 0)))
+            el = part_of(ifc, owner, "IfcMember", name, m @ matrix_mm([h["frames"][p["frame"] - 1], 0, 0]),
+                         ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
+            el.ObjectType = "HAUNCH"
+            if hasattr(el, "PredefinedType"):
+                el.PredefinedType = "USERDEFINED"
+            bare.append(el)
+    if "material" in f and bare:
+        api.material.assign_material(ifc, products=bare, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    return whole
 
 
 def top_area(el, holes=True):

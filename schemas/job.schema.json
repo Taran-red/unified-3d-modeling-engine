@@ -1242,6 +1242,128 @@
           "additionalProperties": false
         },
         {
+          "description": "The steel frame of a hall (IfcElementAssembly): portal frames of columns and rafters with haunches and base plates, eaves beams between them, and braces in walls and roof. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "steel_hall"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of its first column; with grid_lines, a crossing such as {\"grid\": \"A/1\"}."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "The way the hall runs, from frame to frame: 0 = +X (default), 90 = +Y. Its span lies to the left of that."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The underside of its base plates above the storey (default 0)."
+            },
+            "span_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the middles of the columns; the clear width is one column depth less."
+            },
+            "spans": {
+              "$ref": "#/$defs/num",
+              "description": "How many spans stand side by side, sharing the columns between them (default 1)."
+            },
+            "bay_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the middles of two frames; with bays."
+            },
+            "bays": {
+              "$ref": "#/$defs/num",
+              "description": "How many bays: one less than the frames."
+            },
+            "bays_mm": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 200,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "Bays of different lengths, instead of bay_mm and bays."
+            },
+            "eaves_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height of the steel at the outer edge of the outer columns."
+            },
+            "pitch_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Slope of the roof, 0 to 45 (default 6)."
+            },
+            "column": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section; its web stands across the hall."
+            },
+            "rafter": {
+              "$ref": "#/$defs/profile",
+              "description": "An I section; haunches have its flange and web."
+            },
+            "eaves_beam": {
+              "$ref": "#/$defs/profile",
+              "description": "From column to column along the hall, its top at eaves_mm. It has to fit between the column's flanges."
+            },
+            "brace": {
+              "$ref": "#/$defs/profile",
+              "description": "A pipe or a circle."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of all its parts, e.g. S355."
+            },
+            "haunch_length_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the haunch at the eaves, from the column's face (default a tenth of the span; 0: none)."
+            },
+            "haunch_depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "How far it reaches below the rafter at the column (default: 2 % of the span below the rafter's axis)."
+            },
+            "apex_haunch_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Half the length of the haunch at the ridge (default half the eaves haunch; left out where the roof is too flat; 0: none)."
+            },
+            "base_plate_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the plates under the columns (default 25; 0: none)."
+            },
+            "braced_bays": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "description": "Bays with braces in both outer walls and all roof slopes, from 1 (default the first and the last; []: none)."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm",
+            "span_mm",
+            "eaves_mm",
+            "column",
+            "rafter",
+            "eaves_beam",
+            "brace"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A stair (IfcStair) of straight flights, with landings where asked. N risers and N-1 treads: the floor it arrives at is the last step, so a straight stair is (N-1) x going long.",
           "properties": {
             "op": {

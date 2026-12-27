@@ -59,7 +59,7 @@ def problems(drawn, openings, lo, hi, place):
             out.append(f"{w['name']} is above the cut and isn't drawn")
             continue
         out += [f"{w['name']}: {p}" for p in pk.outline_problems(drawn[guid]["frame"], [w["window"]], lo, hi, place, cap=None)]
-        if w["wall"] is None:
+        if w["wall"] is None or not len(w["wall"][1]):  # none, or a curtain wall: only its panels have a body
             continue
         z = w["window"][0][:, 2]
         heights = np.linspace(z.min(), min(z.max(), hi), 9)[1:-1]
@@ -76,10 +76,10 @@ def problems(drawn, openings, lo, hi, place):
         have = np.logical_xor.reduce([inside(grid, np.stack([r[:-1], r[1:]], 1)) for r in rings]) if rings else np.zeros(len(grid), bool)
         for r in others:  # a neighbour's gap is judged with the neighbour
             want &= ~inside(grid, np.stack([r[:-1], r[1:]], 1))
-        edges = np.concatenate([below, *at, *(np.stack([r[:-1], r[1:]], 1) for r in rings)])
-        clear = pk._off(grid, edges[:, 0], edges[:, 1]) > EDGE
         if not want.any():
             continue
+        edges = np.concatenate([below, *at, *(np.stack([r[:-1], r[1:]], 1) for r in rings)])
+        clear = pk._off(grid, edges[:, 0], edges[:, 1]) > EDGE
         if not rings:
             out.append(f"{w['name']}: there is no gap in its wall")
             continue

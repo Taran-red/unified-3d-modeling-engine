@@ -434,7 +434,7 @@ def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pip
         if paper_points(g):
             found.append((g, info, redrawn))
     order = {"plan": 0, "elevation": 1, "section": 2}
-    found.sort(key=lambda f: order[f[1][0]])
+    found.sort(key=lambda f: (order[f[1][0]], above(model, f[0], f[1][2])[2] if f[1][0] == "plan" else 0.0))
     return dict(root.attributes.items()), keep, found
 
 

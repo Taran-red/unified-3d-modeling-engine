@@ -41,15 +41,21 @@ WORDS = {"SINGLE_SWING_LEFT": "Single swing, hinged left", "SINGLE_SWING_RIGHT":
 
 def collect(ifc, model):
     """Every door and window with a shape: {"guid", "kind", "width", "height", "sill" (mm), "words", "storey", "level",
-    "storey_guid", "in_wall", "foot" (its outline on plan, world mm)}. model: dimensions.Model."""
+    "storey_guid", "in_wall", "foot" (its outline on plan, world mm)}. model: dimensions.Model. One that is in the file twice in the same place, as
+    Revit writes the doors of curtain walls, is listed once: the one that belongs to something."""
     import ifcopenshell.util.element as ue
     import ifcopenshell.util.placement as up
-    out = []
+    out, places = [], {}
     for kind, cls in (("door", "IfcDoor"), ("window", "IfcWindow")):
-        for el in ifc.by_type(cls):
+        for el in sorted(ifc.by_type(cls), key=lambda e: (ue.get_aggregate(e) is None, e.id())):
             verts = np.array(model.mesh(el)[0], float) if el.Representation else np.zeros((0, 3))
             if not len(verts):
                 continue
+            here = np.concatenate([verts.min(0), verts.max(0)])
+            alike = places.setdefault((cls, el.Name), [])
+            if any(np.abs(here - other).max() < 1 for other in alike):
+                continue
+            alike.append(here)
             m = np.array(up.get_local_placement(el.ObjectPlacement), float)
             m[:3, 3] *= model.unit
             own = (verts - m[:3, 3]) @ m[:3, :3]

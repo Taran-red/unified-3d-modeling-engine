@@ -296,8 +296,10 @@ def drawn_area(paths):
     total = 0.0
     for i, r in enumerate(rings):
         after = np.roll(r, -1, axis=0)
-        size = abs(float(np.sum(r[:, 0] * after[:, 1] - after[:, 0] * r[:, 1]))) / 2
-        at, depth = (r[0] + r[1]) / 2, 0
+        turn = float(np.sum(r[:, 0] * after[:, 1] - after[:, 0] * r[:, 1])) / 2
+        size, long = abs(turn), int(np.argmax(np.linalg.norm(after - r, axis=1)))
+        run = (after[long] - r[long]) / max(np.linalg.norm(after[long] - r[long]), 1e-12)
+        at, depth = (r[long] + after[long]) / 2 + 0.002 * np.sign(turn) * np.array([-run[1], run[0]]), 0  # just inside: another may share this edge
         for j, o in enumerate(rings):
             if j != i:
                 nxt = np.roll(o, -1, axis=0)
@@ -687,7 +689,7 @@ def room_problems(found, walls, holes, ways, scale, labels):
             continue
         count += 1
         large.add(n)
-        tight = bool(labels) and np.ptp(spots, axis=0).min() * cell / scale < 20
+        tight = np.ptp(spots, axis=0).min() * cell / scale < (20 if labels else 13)  # no place for two numbers, or for them and its name
         for k in (0, 1):
             strips, last = [], []  # [ends, how many rows running]
             for row in np.unique(spots[:, 1 - k]):

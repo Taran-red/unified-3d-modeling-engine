@@ -1197,7 +1197,11 @@ def c_schedule():
                        "in_wall": bool(host and host.is_a("IfcWall"))}
         corners[guid] = [at[:3, :3] @ [x, y, lo[2]] + at[:3, 3] for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]
     listed = sd.read_csv(listed_at)
-    problems = sd.schedule_problems(sd.printed(sheets["schedules"]), listed, model)
+    double = sd.twins({g: (kind, el.Name, shape_mm(el)[0]) for g, (kind, el) in els.items()}, [g for r in listed.values() for g in r["guids"]])
+    wrong_twice = [g for g in double if any(g in r["guids"] for r in listed.values())]
+    warnings = [f"{len(double)} door(s) or window(s) stand in the model twice in the same place, such as {els[next(iter(double))][1].Name}: listed and tagged once"] if double else []
+    model = {g: m for g, m in model.items() if g not in double or g in wrong_twice}
+    problems = sd.schedule_problems(sd.printed(sheets["schedules"]), listed, model) + [f"{els[g][1].Name} is listed twice: {g} and {double[g]} are one" for g in wrong_twice]
     marks, count = {g: m for m, r in listed.items() for g in r["guids"]}, 0
     for plan in sheets["plans"] if sheets["scale"] <= 200 else ():  # no room for tags at a smaller scale
         drawn = {g.getAttribute("ifc:guid") for g in plan["group"].getElementsByTagName("g") if g.getElementsByTagName("path")}
@@ -1212,7 +1216,7 @@ def c_schedule():
             wrong.append(f"the tags {', '.join(faint[:6])} are in the file but not visible on the rendered sheet")
         problems += [f"{plan['name']}: {p_}" for p_ in wrong]
     return not problems, {"doors_and_windows": len(model), "marks": len(listed), "tags": count, "sheets": len(sheets["schedules"]),
-                          "problems": problems[:12]}
+                          "problems": problems[:12], "warnings": warnings}
 
 
 def c_ids():
@@ -1415,11 +1419,34 @@ def c_grid():
         wrong = gc.problems(sheet, want, scale, gc.bare(view["group"]), words)
         if view["px"]:
             wrong += [f"the name {n['name']!r} of a grid line can't be read on the rendered sheet" for n in gc.read(sheet)
-                      if not 0.04 < pk.word_ink(sheets["gray"], view["px"], (np.array(n["circle"][:2]), 0.8 * len(n["name"]), 1.1, np.array([1.0, 0.0]))) < 0.7]
+                      if not 0.04 < pk.word_ink(sheets["gray"], view["px"], (np.array(n["circle"][:2]), 1.2 * len(n["name"]), 1.6, np.array([1.0, 0.0]))) < 0.7]
         rows.append({"view": view["name"], "lines": [n["name"] for n in gc.read(sheet)]})
         problems += [f"{view['name']}: {p_}" for p_ in wrong]
     return not problems, {"lines": len(lines), "columns_on_a_crossing": len(on), "rows": rows, "problems": problems[:12], "found": len(problems),
                           **({"warnings": [f"{c} stands {how}" for c, how in off.items()][:12]} if off else {})}
+
+
+def c_steel_halls():
+    """Each steel hall as the job describes it: every column, rafter, haunch, base plate, eaves beam and brace where the job's sizes put it, nothing
+    missing, nothing extra, and no two of them running into each other. Its clear width and height are told; strength isn't looked at."""
+    import hallcheck as hc
+    rows, problems = [], []
+    plain = lambda p: p if isinstance(p, str) else {k.removesuffix("_mm"): x if k == "shape" else float(res.value(x)) for k, x in p.items()}  # noqa: E731
+    for f, el in built("steel_hall"):
+        asked = {"span": value(f, "span_mm"), "spans": int(value(f, "spans", 1)), "eaves": value(f, "eaves_mm"), "pitch": value(f, "pitch_deg", 6), "plate": value(f, "base_plate_mm", 25),
+                 "bays": [float(res.value(b)) for b in f["bays_mm"]] if "bays_mm" in f else [value(f, "bay_mm")] * int(value(f, "bays")),
+                 **{k: plain(f[k]) for k in ("column", "rafter", "eaves_beam", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {}),
+                 **{k: value(f, k + "_mm") for k in ("haunch_length", "haunch_depth", "apex_haunch") if k + "_mm" in f}}
+        local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
+        shapes = [scene()["mesh"][e.id()] for e in parts]
+        m = hc.measure([{"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], asked)
+        if "material" in f:
+            m["problems"] += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        into = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(parts, parts, tolerance=0.001, check_all=True)}
+        m["problems"] += [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(into) if a != b]
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"hall": f["name"], **m})
+    return not problems, {"halls": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength and stability were not calculated"}
 
 
 def c_ramps():
@@ -2562,7 +2589,7 @@ try:
         check("step_export", c_step_export)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
-    for op, name, fn in (("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

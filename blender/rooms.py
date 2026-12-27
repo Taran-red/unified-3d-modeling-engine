@@ -275,7 +275,8 @@ def dimension(walls, holes, columns=(), texts=(), lines=(), scale=100, left=True
                   xs[max(ci)][0] + xs[max(ci)][1] + CELL, ys[max(cj)][0] + ys[max(cj)][1] + CELL)
         faces = [edges[i] for i in np.flatnonzero(walled.meet(around))]  # only what is near this room can be in its way
         drawn, solid = Segments(every.e[every.meet(around)]), Segments(faces)
-        narrow = len(texts) and min(around[2] - around[0], around[3] - around[1]) - 2 * CELL < 19.9 * scale
+        # beside its name, or in a tiny room, two numbers may have no place: better one that can be read
+        narrow = min(around[2] - around[0], around[3] - around[1]) - 2 * CELL < (19.9 if len(texts) else 12.9) * scale
         for way, k in (("x", 0), ("y", 1)):
             along, across = (xs, ys) if k == 0 else (ys, xs)
             ways = {}
@@ -327,7 +328,7 @@ def dimension(walls, holes, columns=(), texts=(), lines=(), scale=100, left=True
                         cost = base + 2 * abs(share - 0.5) + 6 * bool(drawn and drawn.meet(d["box"]).any()) + _clash(d, mine, words.near(d))
                         if best is None or cost < best[0] - 1e-9:
                             best = (cost, d)
-                if not best or first and best[0] >= 30 or any(_over(best[1]["box"], t) for t in words.near(best[1])):
+                if not best or best[0] >= 30 and any(d["way"] == way and d["b"] - d["a"] > length - 1 for d in mine) or any(_over(best[1]["box"], t) for t in words.near(best[1])):
                     continue  # nobody could read it
                 if not narrow or _clash(best[1], mine, ()) < 30 and not (drawn and drawn.hide(_line(best[1]), k, 1.5 * scale)):
                     mine.append(best[1])

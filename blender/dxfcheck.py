@@ -282,10 +282,18 @@ def problems(root, d, place, scale, gray=None, px=None):
     def lost(spots, name):
         far = np.ones(len(spots), bool)
         far[drawn.query(shapely.points(spots), predicate="dwithin", distance=near)[0]] = False
-        if far.sum() > 3:
-            x, y = np.median(spots[far], axis=0)
-            out.append(f"{name} on the sheet is missing from it, around {x - x0:.0f}, {y - y0:.0f} mm from its top left corner")
-        return far.sum() > 3
+        if far.sum() < 4:
+            return False
+        # a stretch of it, not single dots where a hidden line passes something dark; 3 pixels around a dot are dark too
+        gap = max(0.3, 1.1 / per)
+        parts = shapely.get_parts(shapely.union_all(shapely.buffer(shapely.points(spots[far]), gap)))
+        x_, y_, x2, y2 = shapely.bounds(parts).T
+        reach = np.hypot(x2 - x_ - 2 * gap, y2 - y_ - 2 * gap)
+        if reach.max() < 0.8 + 2 / per:
+            return False
+        x, y = (shapely.bounds(parts[reach.argmax()])[:2] + shapely.bounds(parts[reach.argmax()])[2:]) / 2
+        out.append(f"{name} on the sheet is missing from it, around {x - x0:.0f}, {y - y0:.0f} mm from its top left corner")
+        return True
     # the sheet's own lines, where they show: thin ones are only grey on the picture
     long = np.linalg.norm(lines[:, 1] - lines[:, 0], axis=1)
     count = np.maximum(1, np.ceil(long / 0.25)).astype(int)

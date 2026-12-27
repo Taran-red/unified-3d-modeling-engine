@@ -85,3 +85,16 @@ def test_an_upper_floor_s_window_isn_t_drawn_below(tmp_path):
     el = elements.opening(p.ifc, res, p.body, {"name": "loft", "host": "$top", "offset_mm": 2000, "sill_mm": 1500, "width_mm": 900, "height_mm": 600, "fill": {"ifc_class": "IfcWindow"}})
     ground, upper = plans(p, tmp_path)
     assert el.GlobalId not in hc.read(ground[0]) and set(hc.read(upper[0])) == {el.GlobalId}
+
+
+@pytest.mark.parametrize("wall", [(np.zeros((0, 3)), np.zeros((0, 3), int)),  # a curtain wall: only its panels have a body
+                                  (np.array([[0, 0, 9000.0], [100, 0, 9000], [0, 100, 9500]]), np.array([[0, 1, 2]]))])  # one that stands elsewhere
+def test_a_window_whose_wall_has_nothing_to_cut_is_judged_by_its_outline(tmp_path, wall):
+    p = house()
+    root, cut, place = plans(p, tmp_path)[0]
+    guid = p.aliases["high"].GlobalId
+    one = {guid: {"name": "high", "window": fine(p.aliases["high"]), "wall": wall}}
+    drawn = {guid: {**hc.read(root)[guid], "gap": []}}
+    assert hc.problems(drawn, one, cut, 3000, place) == []
+    drawn[guid]["frame"] = [r + [0, 0.6] for r in drawn[guid]["frame"]]
+    assert "outline" in " ".join(hc.problems(drawn, one, cut, 3000, place))

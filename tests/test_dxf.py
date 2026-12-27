@@ -230,3 +230,15 @@ def test_a_mixed_up_layer_is_found_where_a_wall_s_outline_is_drawn_twice(tmp_pat
                 e.dxf.layer = "Walls"
     assert wrong(tmp_path) == ""
     assert "same layer" in edited(tmp_path, edit)
+
+
+@pytest.mark.parametrize("dark,found", [([(x, 0.25) for x in range(123, 138, 2)], False), ([(125, 1.5)], True)])
+def test_a_stretch_has_to_be_missing_not_a_dot_here_and_there(tmp_path, monkeypatch, dark, found):
+    """Behind the tank runs a hidden line, rightly not in the DXF. Where something ends beside it the picture is dark in one spot."""
+    gray, px = picture(SHEET)
+    gray = gray.copy()
+    for x, long in dark:
+        (a, row), b = px((x, 60)), px((x + long, 60))[0]
+        gray[int(row), int(a):int(b)] = 0
+    monkeypatch.setattr(sys.modules[__name__], "picture", lambda *_: (gray, px))
+    assert ("a line on the sheet is missing from it" in wrong(tmp_path)) == found

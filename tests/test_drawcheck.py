@@ -216,3 +216,9 @@ def test_the_reach_of_what_a_plan_looks_down_on():
     low, high = dc.reach([(ground, faces), (roof, faces), (above, faces)], np.array([0, 0, 6000.0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]))
     assert low.tolist() == [-5000, -2000] and high == pytest.approx([16000, 4000])
     assert dc.reach([(above, faces)], np.array([0, 0, 6000.0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])) is None
+
+
+def test_two_plates_that_touch_are_both_filled():
+    """The web and the flange of a haunch: one starts with the edge that they share, on the other's outline."""
+    web, flange = "M10,10 L30,10 L20,5 L10,10 Z", "M9,10.5 L31,10.5 L30,10 L10,10 L9,10.5 Z"
+    assert dc.drawn_area([web, flange]) == pytest.approx(50 + 10.5) == pytest.approx(dc.drawn_area([flange, web])) == pytest.approx(dc.drawn_area([web + " " + flange]))

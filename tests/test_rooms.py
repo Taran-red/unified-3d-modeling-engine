@@ -340,3 +340,28 @@ def test_a_door_between_glazed_rooms_can_be_checked():
     holes = [door(8800, 2500, 9000, 5500), door(0, 2500, 200, 5500), door(4000, 3950, 4900, 4050)]
     count, wrong = dc.room_problems([], cut_edges(walls), cut_edges([h["edges"] for h in holes]), [(1, 0), (0, -1)], 100, [((40.0, -45.0), 3, 1, (1, 0))])
     assert count == 2 and any("900" in w for w in wrong)
+
+
+CLOSET = [rect(0, 0, 200, 2200), rect(1728, 0, 1928, 2200), rect(200, 0, 1728, 200), rect(200, 1999, 1728, 2199)]  # 1528 x 1799 inside
+
+
+@pytest.mark.parametrize("scale,sizes", [(100, 2), (200, 1)])
+def test_a_room_too_small_for_both_numbers_gets_the_one_that_can_be_read(scale, sizes):
+    """At 1:200 it is 8 x 9 mm on the sheet, and a number needs 7 x 3."""
+    found = rooms.dimension(CLOSET, [], scale=scale)
+    assert len(found) == sizes and all(rooms._clash(a, [b], ()) == 0 for a in found for b in found if a is not b)
+
+
+def test_only_a_tiny_room_may_go_without_a_dimension():
+    cut = cut_edges(CLOSET)
+    assert dc.room_problems([], [e / 2 for e in cut], [], [(1, 0), (0, -1)], 200, []) == (1, [])
+    assert len(dc.room_problems([], cut, [], [(1, 0), (0, -1)], 100, [])[1]) == 2
+
+
+def test_a_room_is_measured_beside_its_name_where_its_longest_stretch_is_only_a_sliver():
+    """From one end to the other only a 250 mm gap beside a shaft runs through, too tight for a dimension. The next one is all there is that way."""
+    walls = [rect(0, 0, 200, 6400), rect(2700, 0, 2900, 6400), rect(200, 0, 2700, 200), rect(200, 6200, 2700, 6400), rect(200, 3700, 2450, 6200)]
+    name = (300, 1500, 2600, 2300)
+    found = rooms.dimension(walls, [], texts=[name], scale=100)
+    assert ("y", 200, 3700) in spans(found)
+    assert not any(rooms._over(d["box"], name) for d in found)

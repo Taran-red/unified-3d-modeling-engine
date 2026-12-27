@@ -436,8 +436,9 @@ def _openings(model, walls, plane, turn):
             dx, dy = _turn([(float(m[0][0]), float(m[1][0]))], -turn)[0]
             # an opening's own x need not run along its wall: go by the shape's box, if it is square to the frame
             square = min(abs(dx), abs(dy)) < 2e-4  # else its box is wider than it is
-            ring = [] if square else [_turn(r, -turn) for r in cut_rings(verts, model.mesh(hole)[1], plane)]
-            out.append({"square": square, "box": _bounds(pts), "host": wall, "edges": _edges(ring)})
+            ring = [_turn(r, -turn) for r in cut_rings(verts, model.mesh(hole)[1], plane)]
+            box = _bounds([p for r in ring for p in r]) if square and ring else _bounds(pts)  # one that leans is as wide as where it is cut
+            out.append({"square": square, "box": box, "host": wall, "edges": [] if square else _edges(ring)})
     return out
 
 

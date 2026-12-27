@@ -417,3 +417,23 @@ def test_a_row_that_says_what_the_first_one_says_is_left_out(tmp_path):
         rows.setdefault(round(float(d["a"][1]), 1), []).append((round(float(min(d["a"][0], d["b"][0])), 1), d["mm"]))
     said = [sorted(r) for y, r in rows.items() if len(r) > 1]
     assert said and all(r not in said[:i] for i, r in enumerate(said))
+
+
+def test_a_roof_that_nothing_stands_on_gets_its_plan(tmp_path):
+    """A flat roof on a storey of its own: at 1.2 m above it there is nothing to cut, and it is what a roof plan has to show."""
+    ifc, ground, _ = build()
+    building = ifc.by_type("IfcBuilding")[0]
+    aliases, body = {}, next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    for name, z in (("Roof", 2900), ("Empty", 6000)):
+        st = aliases[name.lower()] = api.root.create_entity(ifc, ifc_class="IfcBuildingStorey", name=name)
+        api.geometry.edit_object_placement(ifc, product=st, matrix=matrix_mm([0, 0, z]), is_si=True)
+        st.Elevation = float(z)
+        api.aggregate.assign_object(ifc, relating_object=building, products=[st])
+    elements.slab(ifc, Resolver(ifc, {}, aliases), body, {"name": "Roof slab", "container": "$roof", "outline_mm": [[-300, -300], [6300, -300], [6300, 4300], [-300, 4300]],
+                                                          "depth_mm": 200, "top_mm": 0})
+    plans = [v for v in draw(ifc, tmp_path, ("plans",))["views"] if v["kind"] == "plan"]
+    assert [v["name"] for v in plans] == ["Plan Ground", "Plan Roof"], "and none of a storey with nothing on it"
+    assert plans[1]["storey"] == aliases["roof"].GlobalId
+    _, g = view_group(tmp_path / plans[1]["file"])
+    points = np.array([[float(v) for v in p] for path in g.getElementsByTagName("path") for p in re.findall(r"(-?[\d.]+),(-?[\d.]+)", path.getAttribute("d"))])
+    assert np.ptp(points, axis=0) * SCALE == pytest.approx([6600, 4600], abs=5)

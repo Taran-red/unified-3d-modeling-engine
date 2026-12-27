@@ -98,6 +98,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   members above their cut dashed. Windows above the cut are dashed in their walls.
 - The frame of a **warehouse**, 30 x 18 m, on a named grid: columns and beams are placed at "B/4" instead of by coordinates, and the lines, their names and the bay
   sizes are on every plan, elevation and section. The checker finds each column on its crossing, or says how far off it is.
+- The steel of a **hall in one step**: two spans of 24 m, 48 m long, 8 m to the eaves, as 188 parts with haunches, base plates, eaves beams and braces, from span, bays,
+  eaves height, pitch and four sections. The checker measures it again (23.61 m clear width, 7.33 m clear height, 71.4 t). It has no strength calculation.
 - A **plant room**: a tank and two pumps from STEP files joined by five pipe runs in DN100 and DN50, with bends, tees and
   flanges, 800 mm kept free on three sides of each pump, and a pipe list with cut lengths. The checker finds each nozzle
   in the equipment's own geometry again and measures the joint: 0 mm off, bolt holes in line. On the plan, pipes under the
@@ -186,6 +188,8 @@ far: a typed steel column.
 - Watching the model being built live in an open Blender window.
 - Your own title-block template, or paper other than A4 to A0 (US Letter, for example). Spaces too
   small on paper for a readable number get no dimension, and neither do openings in walls that are neither straight nor round. The schedule's columns and marks (D1, W1) are fixed, and the marks aren't written into the model.
+- Strength of anything: steel halls, beams and foundations have the sizes you give them, and nobody has calculated whether they hold. Halls have no gable posts, purlins
+  or cladding yet.
 - Door swings for double, sliding or folding doors (only single-swing doors are drawn).
 - Very large models: the largest tested is a generated ten-storey office block of 4,360 elements. One change to it takes about 2 minutes,
   with a full set of dimensioned drawings about 9 to 10. A build and its checks may each take 10 minutes at most, so with all drawings

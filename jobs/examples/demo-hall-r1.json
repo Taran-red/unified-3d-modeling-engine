@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-hall-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "The steel of a hall with two spans of 24 m and eight bays of 6 m, 8 m at the eaves, on named grid lines and a floor slab. The sections are placeholders: a structural engineer has to choose them.",
+  "parameters": {"span": 24000, "bay": 6000},
+  "dependencies": {},
+  "outputs": {"model": "demo-hall.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Production hall", "storeys": [{"name": "Ground", "elevation_mm": 0, "as": "ground"}]},
+    {"op": "grid_lines", "name": "Main grid", "container": "$ground", "x": {"count": 9, "spacing_mm": {"param": "bay"}}, "y": {"count": 3, "spacing_mm": {"param": "span"}}},
+    {"op": "slab", "name": "Floor", "container": "$ground", "outline_mm": [{"grid": "A/1", "offset_mm": [-500, -500]}, {"grid": "A/9", "offset_mm": [500, -500]}, {"grid": "C/9", "offset_mm": [500, 500]}, {"grid": "C/1", "offset_mm": [-500, 500]}], "depth_mm": 200, "top_mm": 0},
+    {"op": "steel_hall", "name": "Hall", "container": "$ground", "at_mm": {"grid": "A/1"}, "span_mm": {"param": "span"}, "spans": 2, "bay_mm": {"param": "bay"}, "bays": 8, "eaves_mm": 8000, "pitch_deg": 6,
+     "column": "HEA400", "rafter": "IPE450", "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355", "as": "hall"}
+  ],
+  "validation": {"expect_counts": {"IfcColumn": 27, "IfcBeam": 24, "IfcPlate": 27}}
+}

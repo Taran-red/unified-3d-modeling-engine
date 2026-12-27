@@ -219,6 +219,25 @@ def _unbuildable(f, parameters, stair=None, pipes=None):
             tops = [n("top_mm"), n("end_top_mm")] if "end_top_mm" in f else [0, 0]
             if ends and None not in ends[0] + ends[1] + tops:
                 _shapes("framing").slope(*ends, tops[1] - tops[0], f.get("cut", "plumb" if f.get("kind") == "rafter" else "square") == "plumb")
+        elif f["op"] == "steel_hall":
+            made = {}
+            for k in ("column", "rafter", "eaves_beam", "brace"):
+                said = f[k] if isinstance(f[k], str) else {x.removesuffix("_mm"): v if x == "shape" else _number(v, parameters) for x, v in f[k].items()}
+                if not isinstance(said, str) and None in said.values():
+                    return None
+                made[k] = _shapes("framing").section(said)
+            if ("bays_mm" in f) == ("bays" in f) or ("bays" in f) != ("bay_mm" in f):
+                return "give either bay_mm and bays (bays all alike), or bays_mm (the length of each)"
+            bays = [_number(b, parameters) for b in f["bays_mm"]] if "bays_mm" in f else [n("bay_mm"), n("bays")]
+            more = {k: n(k + "_mm") for k in ("haunch_length", "haunch_depth", "apex_haunch") if k + "_mm" in f}
+            size = [n("span_mm"), n("eaves_mm"), n("pitch_deg", 6), n("spans", 1), n("base_plate_mm", 25)]
+            if None in [*bays, *more.values(), *size]:
+                return None
+            if "bays" in f:
+                if bays[1] != int(bays[1]) or not 1 <= bays[1] <= 200:
+                    return f"bays is a whole number from 1 to 200, not {bays[1]:g}"
+                bays = [bays[0]] * int(bays[1])
+            _shapes("halls").layout(size[0], bays, size[1], size[2], **made, spans=size[3], plate=size[4], braced=f.get("braced_bays"), **more)
         elif f["op"] == "ramp" or stair and stair["op"] == "ramp":
             of, ramps = stair or f, _shapes("ramps")
             landings = None if "landings" not in of else [{"turn": p["turn"], **{k: n(k + "_mm", 0, p) for k in ("up", "length", "gap") if k + "_mm" in p}} for p in of["landings"]]
@@ -569,7 +588,7 @@ def _rules(job) -> list[str]:
             problems.append(f"{where}: {f['element']} is a pipe of this job: it follows its ends, so change those (or leave the pipe out) instead")
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes)
             if why:
                 problems.append(f"{where}: {why}")

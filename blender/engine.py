@@ -15,6 +15,7 @@ from common import planned
 MARK = "BLENDER-MCP-SECTION"
 SIDES = {"Elevation East": ((0, 1, 0), (1, 0, 0)), "Elevation North": ((1, 0, 0), (0, -1, 0)),  # right on the paper, towards the viewer; the
          "Elevation South": ((-1, 0, 0), (0, 1, 0)), "Elevation West": ((0, -1, 0), (-1, 0, 0))}  # serializer's names, which view_info() puts right
+CUT = 1.2  # m above a floor, where the serializer cuts plans
 CLEAR = 100  # mm from an elevation's plane to the building
 SETTINGS = {"svg-write-poly": True, "svg-xmlns": True, "svg-project": False, "section-height-from-storeys": True, "print-space-names": True,
             "print-space-areas": True, "door-arcs": True, "svg-no-css": False, "draw-storey-heights": "none", "profile-threshold": -1}
@@ -77,7 +78,33 @@ class Engine:
         writer.finalize()
         svg = out.get_value().encode("ascii", "xmlcharrefreplace")
         svg = re.sub(rb'class="cut (?=Ifc)', b'class="', svg)  # it puts "cut" before the class of whatever has an ObjectType, as all of Revit's elements do
-        return minidom.parseString(re.sub(rb"&amp;#(\d+);", rb"&#\1;", svg)).documentElement
+        root = minidom.parseString(re.sub(rb"&amp;#(\d+);", rb"&#\1;", svg)).documentElement
+        if "plans" in self.views:
+            self.uncut(root, scale)
+        return root
+
+    def uncut(self, root, scale):
+        """Plans of the storeys where nothing is cut, such as a flat roof: the serializer leaves them out, or cuts them at height 0."""
+        import ifcopenshell.util.element as ue
+        import ifcopenshell.util.placement as up
+        import ifcopenshell.util.unit as uu
+        unit, plans = uu.calculate_unit_scale(self.file), {g.getAttribute("ifc:guid"): g for g in root.childNodes if g.nodeType == 1 and g.getAttribute("class") == "IfcBuildingStorey"}
+        page = next((g.getAttribute("ifc:matrix3") for g in plans.values()), None)
+        if page is None:
+            centre = (self.low + self.high) / 2
+            page = json.dumps([[1000 / scale, 0.0, SIZE / 2 - float(centre[0]) / scale], [0.0, 1000 / scale, SIZE / 2 + float(centre[1]) / scale], [0.0, 0.0, 1.0]])
+        for storey in self.file.by_type("IfcBuildingStorey"):
+            level = float(up.get_local_placement(storey.ObjectPlacement)[2][3]) * unit
+            old = plans.get(storey.GlobalId)
+            if old is not None and json.loads(old.getAttribute("ifc:plane"))[2][3] > level + 0.001:
+                continue
+            if not any(e.is_a("IfcElement") and e.Representation for e in ue.get_decomposition(storey)):
+                continue
+            g, plane = root.ownerDocument.createElement("g"), np.eye(4)
+            plane[2, 3] = level + CUT
+            for key, value in (("class", "IfcBuildingStorey"), ("ifc:name", storey.Name or ""), ("ifc:guid", storey.GlobalId), ("ifc:plane", json.dumps(plane.tolist())), ("ifc:matrix3", page)):
+                g.setAttribute(key, value)
+            root.replaceChild(g, old) if old is not None else root.appendChild(g)
 
     def elevation(self, doc, name, scale):
         right, towards = (np.array(v, float) for v in SIDES[name])
