@@ -191,6 +191,8 @@ far: a typed steel column.
 - Strength of anything: steel halls, beams and foundations have the sizes you give them, and nobody has calculated whether they hold. Halls have no gable posts, purlins
   or cladding yet.
 - Door swings for double, sliding or folding doors (only single-swing doors are drawn).
+- Detailed buildings from other programs: nine public files, eight of them made with Revit, were tried. The simpler ones pass every check; on the crowded ones
+  a few dimensions cross each other or trees and furniture get stray lines, and the job then fails its drawings check and says where. ArchiCAD and Tekla files are untested.
 - Very large models: the largest tested is a generated ten-storey office block of 4,360 elements. One change to it takes about 2 minutes,
   with a full set of dimensioned drawings about 9 to 10. A build and its checks may each take 10 minutes at most, so with all drawings
   about 5,000 elements is the end; without drawings larger models should work, but none has been tried. Keep several GB of memory free.

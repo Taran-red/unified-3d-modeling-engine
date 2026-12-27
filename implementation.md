@@ -66,6 +66,11 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 
 ## Later
 
+- Real buildings from other programs (nine public files, eight of them written by Revit; ArchiCAD and Tekla files are untested): drawing sets of the detailed ones still fail their check on small
+  things. Where a passage under 1 m or a crowded corner leaves no clean place, a dimension line crosses a number; an inner door there may go without its width; trees, people, cars and
+  furniture of curved flat pieces get a few stray or missing lines (at most the 40 largest such parts are looked at for stray ones); lines where two bodies of one object meet are drawn.
+  Such a job says which sheet and what, and delivers nothing as verified. A full set of drawings takes up to 13 minutes and several GB of memory.
+- Changing such buildings: `move_wall` can't reshape a ceiling stored as loose faces (IfcFaceBasedSurfaceModel) or a wall stored as a closed mesh (IfcFacetedBrep). It says so and changes nothing.
 - Steel halls (`blender/halls.py`): portal frames with one pitch and I sections; spans of equal width and height; no posts, doors or other steel in the gables (they come with the rails and
   cladding), no single slope, mansard, curved, tapered or cellular rafters; braces only in the outer walls and the roof, not along inner columns; no bolts, welds, stiffeners or end plates; in
   sections the haunch is filled as one piece with its rafter. Nothing is calculated for strength.
@@ -191,6 +196,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-27 | Real buildings from other programs: nine public files drawn, and changed where they allow it | Everything until then had been tried on models this project made itself. Other programs name every object's type, store a curtain wall's doors twice, lean their windows, keep walls without a body and trees as crossed pictures; each broke a drawing or, more often, a check. The drawing engine's own hidden lines never finished on the large ones, so what is visible is now worked out here |
 | 2026-12-27 | Steel hall in one step (`steel_hall`): portal frames, haunches, base plates, eaves beams, braces | The steel was right on the first full run and the job still failed: two checks were wrong about it. One took a haunch that touches its rafter for a hole in it, one measured a grid line's name in a box its digits fill. A new kind of building tests the checks as much as the builder |
 | 2026-12-27 | Grid lines (`grid_lines`): names in the model and on every sheet, points like "B/4" in jobs | The first plan gave every bay twice, once between the grid lines and once between the columns: right, checked, and hard to read. Two correct things that say the same need one of them to step back, and only the picture shows it |
 | 2026-12-26 | Very large models: office blocks of 920 and 4,360 elements timed stage by stage (`samples/make_large_ifc.py`) | Tags and room dimensions compared everything with everything: on 920 elements they took 135 s, now 18 s, with every answer the same as before. Only the largest building showed that 17 large sheets on one picture fade below what can be read, that reading the picture took 6.5 GB, and that a PC short of memory ended a job with a bare error |
