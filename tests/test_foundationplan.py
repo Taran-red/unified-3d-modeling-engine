@@ -170,3 +170,14 @@ def test_a_rounding_error_makes_no_second_mark():
     assert {m["mark"] for m in fp.marked(parts)} == {"GB1"}
     parts.append(fp.measured("other", "Beam", "FOOTING_BEAM", *beam((0, 9000), (4710, 9000))))
     assert len({m["mark"] for m in fp.marked(parts)}) == 2
+
+
+@pytest.mark.parametrize("shades,readable", [((0.62, 0.62, 0.62, 0.62, 0.62, 1.0), True), ((0.0,), False), ((1.0,), False)])
+def test_a_bold_mark_on_a_small_picture_is_read_but_not_one_on_black_or_a_missing_one(shades, readable):
+    """At 2 to 3 pixels per mm a bold mark leaves hardly a white spot in its box: measured on two halls, up to 83% of it is darker than 0.7, at a mean shade of 0.46 or more."""
+    root, _, lay = sheet()
+    k, (x0, y0, x1, y1) = 3, lay["box"]
+    px = lambda q: ((q[0] - x0 + 5) * k, (q[1] - y0 + 5) * k)  # noqa: E731
+    gray = np.resize(np.array(shades), (int((y1 - y0 + 10) * k), int((x1 - x0 + 10) * k)))
+    unread = [p for p in fc.unseen(root, gray, px) if "can't be read" in p]
+    assert (not unread) == readable

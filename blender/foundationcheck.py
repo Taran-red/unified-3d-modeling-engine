@@ -9,6 +9,7 @@ import numpy as np
 import drawcheck as dc
 import equipnamecheck as nc
 import gridcheck as gc
+import isocheck
 import pipeplancheck as pk
 
 OFF = 0.06  # mm of paper a line may be beside its place
@@ -257,4 +258,5 @@ def unseen(root, gray, px):
         if pk.ink(gray, px, spots) < 0.9:
             out.append(f"the outline of {g} can't be seen on the rendered sheet")
     out += [f"the column {g} isn't filled in on the rendered sheet" for g, rings in shown["columns"].items() if pk.ink(gray, px, np.concatenate(rings)) < 0.5]
-    return out + [f"the mark {t['text']!r} can't be read on the rendered sheet" for t in shown["marks"] if not 0.04 < pk.word_ink(gray, px, t["box"]) < 0.75]
+    return out + [f"the mark {t['text']!r} can't be read on the rendered sheet" for t in shown["marks"]
+                  if pk.word_ink(gray, px, t["box"]) <= 0.04 or isocheck.shade(gray, px, t["box"]) < 0.4]

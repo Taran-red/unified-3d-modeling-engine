@@ -100,6 +100,9 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   sizes are on every plan, elevation and section. The checker finds each column on its crossing, or says how far off it is.
 - The steel of a **hall in one step**: two spans of 24 m, 48 m long, 8 m to the eaves, as 188 parts with haunches, base plates, eaves beams and braces, from span, bays,
   eaves height, pitch and four sections. The checker measures it again (23.61 m clear width, 7.33 m clear height, 71.4 t). It has no strength calculation.
+- A **closed warehouse with its foundations**, 36 x 24 m, in three steps: the frame; its skin (120 purlins, 154 rails, gable posts, roof and wall panels, two gates, doors
+  and windows with their framing, two rooflights); and 20 pads with 20 ground beams. Its foundation plan marks every footing (F1, F2, GB1) and lists sizes, tops and concrete (54.4 m³). The checker
+  measures it all again: 913 m² of roof, 848 m² of walls, every column on its pad, and nothing running into anything else.
 - A **plant room**: a tank and two pumps from STEP files joined by five pipe runs in DN100 and DN50, with bends, tees and
   flanges, 800 mm kept free on three sides of each pump, and a pipe list with cut lengths. The checker finds each nozzle
   in the equipment's own geometry again and measures the joint: 0 mm off, bolt holes in line. On the plan, pipes under the
