@@ -22,6 +22,8 @@ import dimensions
 import engine
 import equipment
 import equipnames
+import footings
+import foundationplan
 import gridplan
 import highwindows
 import isometric
@@ -722,6 +724,38 @@ def empty_sheet(doc, attributes, keep, css, x0, y0, w, h):
     return new
 
 
+def around(box, sheet_size):
+    """Where a drawing's sheet lies round it: (left, top, width, height) on paper."""
+    if sheet_size:
+        w, h = sheet_size[1:]
+        y0 = (box[1] + box[3]) / 2 - (h - TITLE_H) / 2  # in the middle of the frame above the title block
+    else:
+        w = max(box[2] - box[0] + 2 * (MARGIN + FRAME), SHEET_W)
+        h = box[3] - box[1] + 2 * (MARGIN + FRAME) + TITLE_H
+        y0 = box[1] - MARGIN - FRAME
+    return (box[0] + box[2] - w) / 2, y0, w, h
+
+
+def sheet_note(doc, said, x, y):
+    note = doc.createElement("text")
+    for k, v in (("class", "blender-mcp-note"), ("x", f"{x:.3f}"), ("y", f"{y:.3f}")):
+        note.setAttribute(k, v)
+    note.appendChild(doc.createTextNode(said))
+    return note
+
+
+def foundation_view(items, standing, grid, scale, north):
+    """The foundation plan as lay_out() gives the other views, with its north arrow."""
+    doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
+    lay = foundationplan.lay_out(doc, items, standing, grid, scale)
+    box, arrow = lay["box"], None
+    d = paper_north(lay["plan"], north) if north is not None else None
+    if d is not None:
+        arrow = (box[2] + MARGIN / 2 + NORTH_ARROW_R + 4, box[1] + NORTH_ARROW_R + 4, d)
+        box = (box[0], box[1], arrow[0] + NORTH_ARROW_R + 4, max(box[3], arrow[1] + NORTH_ARROW_R + 4))
+    return {**lay, "doc": doc, "box": box, "arrow": arrow}
+
+
 def isometrics(ifc, spec, sheet_size, north):
     """One sheet per line of pipe: [(line, its document, what isometric.sheet() gave)], and why others have none: {name: why}. The lines this
     job made, or every one in the model when the job asks for isometrics itself. A3 or larger, unless the job names a paper size."""
@@ -756,11 +790,15 @@ def make(ifc, folder, spec, job_id, model_name):
     grid = gridplan.collect(ifc, model) if views else []
     machines = equipnames.collect(ifc, model, every=bool(spec.get("equipment"))) if views and spec.get("equipment", bool(equipnames.PLACED)) else []
 
+    under = foundationplan.collect(ifc, model, bool(spec.get("foundations"))) if spec.get("foundations", "plans" in views and bool(footings.BUILT)) else None
+
     def draw_at(scale):
         drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes)
-        return drawn, lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
+        laid = lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
+        return drawn, laid + ([foundation_view(*under, grid, scale, north)] if under and under[0] else [])
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
     border = papers.BORDER if sheet_size else FRAME
+    below = laid[len(found):]  # the foundation plan, if there is one
     tables = []
     if listed:
         schedule.write_csv(folder / "schedule.csv", listed[0])
@@ -770,7 +808,7 @@ def make(ifc, folder, spec, job_id, model_name):
     if machine_rows:
         equipnames.write_csv(folder / "equipment.csv", machine_rows)
     lists = equipnames.pages(machine_rows, sheet_size[2] - 2 * (border + papers.PAD) - TITLE_H if sheet_size else math.inf) if machine_rows else []
-    total, out, used = len(found) + len(tables) + len(lists) + len(runs), [], set()
+    total, out, used = len(found) + len(below) + len(tables) + len(lists) + len(runs), [], set()
     for sheet, ((g, (kind, name, storey), redrawn), lay) in enumerate(zip(found, laid), 1):
         file = f"drawing-{slug(name)}.svg"
         n = 2
@@ -779,14 +817,7 @@ def make(ifc, folder, spec, job_id, model_name):
             n += 1
         used.add(file)
         doc, box, arrow = lay["doc"], lay["box"], lay["arrow"]
-        if sheet_size:
-            w, h = sheet_size[1:]
-            y0 = (box[1] + box[3]) / 2 - (h - TITLE_H) / 2  # in the middle of the frame above the title block
-        else:
-            w = max(box[2] - box[0] + 2 * (MARGIN + FRAME), SHEET_W)
-            h = box[3] - box[1] + 2 * (MARGIN + FRAME) + TITLE_H
-            y0 = box[1] - MARGIN - FRAME
-        x0 = (box[0] + box[2] - w) / 2
+        x0, y0, w, h = around(box, sheet_size)
         new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
         if lay["grid"]:
@@ -812,11 +843,7 @@ def make(ifc, folder, spec, job_id, model_name):
         if any(n_.getAttribute("class") == "blender-mcp-height-label" for n_ in new.getElementsByTagName("g")):
             says.append(pipeplan.HEIGHTS_NOTE)
         if says:
-            note = doc.createElement("text")
-            for k, v in (("class", "blender-mcp-note"), ("x", f"{x0 + border + 2:.3f}"), ("y", f"{y0 + h - border - TITLE_H - 1.5:.3f}")):
-                note.setAttribute(k, v)
-            note.appendChild(doc.createTextNode(" ".join(says)))
-            new.appendChild(note)
+            new.appendChild(sheet_note(doc, " ".join(says), x0 + border + 2, y0 + h - border - TITLE_H - 1.5))
         if arrow:
             new.appendChild(north_arrow(doc, arrow[0], arrow[1], arrow[2], north))
         new.appendChild(title_block(doc, x0 + border, y0 + border, x0 + w - border, y0 + h - border, name,
@@ -837,6 +864,23 @@ def make(ifc, folder, spec, job_id, model_name):
         if arrow:
             view["north_arrow"] = True
         out.append(view)
+    for lay in below:
+        x0, y0, w, h = around(lay["box"], sheet_size)
+        doc = lay["doc"]
+        new = empty_sheet(doc, attributes, [], dimensions.CSS + schedule.CSS + gridplan.CSS + foundationplan.CSS, x0, y0, w, h)
+        for g in lay["groups"]:
+            new.appendChild(g)
+        new.appendChild(sheet_note(doc, foundationplan.NOTE, x0 + border + 2, y0 + h - border - TITLE_H - 1.5))
+        if lay["arrow"]:
+            new.appendChild(north_arrow(doc, *lay["arrow"], north))
+        new.appendChild(title_block(doc, x0 + border, y0 + border, x0 + w - border, y0 + h - border, "Foundation plan",
+                                    title_fields(ifc, spec, scale, len(found) + 1, total), f"{model_name}   job {job_id}", scale))
+        file = "drawing-foundation-plan.svg" if "drawing-foundation-plan.svg" not in used else "drawing-foundation-plan-2.svg"
+        used.add(file)
+        (folder / file).write_text(doc.toxml(), encoding="utf-8")
+        foundationplan.write_csv(folder / "footings.csv", foundationplan.rows(under[0]))
+        out.append({"file": file, "kind": "foundation", "name": "Foundation plan", "storey": None, "elements": len(under[0]), "paper_mm": [round(w, 1), round(h, 1)],
+                    **({"north_arrow": True} if lay["arrow"] else {}), **({"no_mark": lay["no_mark"]} if lay["no_mark"] else {})})
     kinds = [k for k in ("door", "window") if listed and any(r["kind"] == k for r in listed[0])]
     for n, page in enumerate(tables, 1):
         name = " and ".join(kinds).capitalize() + " schedule" + (f" {n}" if len(tables) > 1 else "")
@@ -845,7 +889,7 @@ def make(ifc, folder, spec, job_id, model_name):
         doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
         new = empty_sheet(doc, attributes, [], schedule.CSS, 0.0, 0.0, w, h)
         new.appendChild(schedule.table(doc, page, border + pad, border + pad))
-        fields = [f for f in title_fields(ifc, spec, scale, len(found) + n, total) if f[0] != "scale"]
+        fields = [f for f in title_fields(ifc, spec, scale, len(found) + len(below) + n, total) if f[0] != "scale"]
         new.appendChild(title_block(doc, border, border, w - border, h - border, name, fields, f"{model_name}   job {job_id}", None))
         file = f"drawing-{slug(name)}.svg"
         (folder / file).write_text(doc.toxml(), encoding="utf-8")
@@ -862,7 +906,7 @@ def make(ifc, folder, spec, job_id, model_name):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(equipnames.NOTE))
         new.appendChild(note)
-        fields = [f for f in title_fields(ifc, spec, scale, len(found) + len(tables) + n, total) if f[0] != "scale"]
+        fields = [f for f in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + n, total) if f[0] != "scale"]
         new.appendChild(title_block(doc, border, border, w - border, h - border, name, fields, f"{model_name}   job {job_id}", None))
         file = f"drawing-{slug(name)}.svg"
         used.add(file)
@@ -878,7 +922,7 @@ def make(ifc, folder, spec, job_id, model_name):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(drawn["note"]))
         new.appendChild(note)
-        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, len(found) + len(tables) + len(lists) + n, total)]
+        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + len(lists) + n, total)]
         new.appendChild(title_block(doc, papers.BORDER, papers.BORDER, w - papers.BORDER, h - papers.BORDER, name, fields, f"{model_name}   job {job_id}", None))
         file, k = f"drawing-{slug(name)}.svg", 2
         while file in used:

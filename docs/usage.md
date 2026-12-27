@@ -199,6 +199,22 @@ files in [samples/](../samples)).
 - **Sizes only: no strength is calculated.**
 - See `jobs/examples/demo-clad-hall-r1.json`.
 
+### Foundations
+```json
+{"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
+{"op": "footing", "name": "Wall footing", "container": "$ground", "start_mm": [0, 0], "end_mm": [9000, 0], "width_mm": 600, "depth_mm": 300, "top_mm": -800}
+{"op": "hall_foundations", "name": "Foundations", "hall": "$hall", "cladding": "$skin", "pad": {"size_mm": [1800, 2400], "depth_mm": 600},
+ "post_pad": {"size_mm": [1200, 1500], "depth_mm": 500}, "top_mm": -200, "ground_beam": {"width_mm": 300, "depth_mm": 500, "top_mm": -200}}
+```
+- `footing` makes one pad (`at_mm` is its middle, `size_mm`, `direction_deg`, and a `pedestal` with `size_mm` and `height_mm` if wanted) or one strip (`start_mm`, `end_mm`, `width_mm`;
+  `"kind": "ground_beam"` for a ground beam). `top_mm` is the top of the pad or strip, measured from its storey.
+- `hall_foundations` puts a pad under every column of a `steel_hall`, a `post_pad` under every gable post when `cladding` names the hall's skin, and ground beams between them along the outer walls.
+- With plans drawn, the footings a job makes get a **foundation plan**: outlines, pedestals, the columns that stand on them, grid lines, dimensions to their middles, and a mark for each size (F1 a pad,
+  SF1 a strip, GB1 a ground beam) with a list of sizes, tops, quantities and concrete, also in `footings.csv`. In `outputs.drawings`, `"foundations": true` shows every footing in the model, `false` leaves the plan out.
+- The checks measure every footing again from its solid: place, size, top, that each column and post stands on its pad, that ground beams reach from pad to pad, and that
+  nothing else is dug into them. The plan and its list are compared with those solids too.
+- **Sizes only**: no load, ground pressure, reinforcement or settlement is calculated.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [
@@ -347,6 +363,7 @@ Everything is published to `runs/<job_id>/verified/`:
 | `drawing-*.svg`, `drawings.png` (many large sheets go on in `drawings-2.png`, ...), `drawings.pdf`, `drawing-*.dxf` | `outputs.drawings` |
 | `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges |
 | `schedule.csv` | With drawings, when the model has doors or windows |
+| `footings.csv` | With a foundation plan: mark, sizes, top, quantity and concrete of the footings |
 | `clashes.bcf` | Any clash found (open it in a BIM tool) |
 | `worker.log`, `verify.log` | Always |
 

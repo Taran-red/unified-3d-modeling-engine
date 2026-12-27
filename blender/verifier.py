@@ -905,7 +905,7 @@ def c_drawings():
         left, top, wide, _ = boxes[file]
         return lambda q: (left + (q[0] - vx) * wide / vw, top + (q[1] - vy) * wide / vw)
 
-    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], lists=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
+    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], lists=[], foundations=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
     for sheet_no, view in enumerate(views, 1):
         doc = minidom.parse(str(folder / view["file"]))
         if view["kind"] == "schedule":  # a table: c_schedule compares it with the model
@@ -917,6 +917,13 @@ def c_drawings():
             problems += titled(doc.documentElement, view, sheet_no, scaled=False)
             sheets["lists"].append(doc.documentElement)
             rows.append({"view": view["name"], "file": view["file"]})
+            continue
+        if view["kind"] == "foundation":  # c_foundation_plan compares it with the footings' solids
+            problems += titled(doc.documentElement, view, sheet_no)
+            wrong_way, arrows = dc.north_arrows(doc.documentElement, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), north)
+            problems += [f"{view['name']}: {p_}" for p_ in wrong_way]
+            sheets["foundations"].append({"root": doc.documentElement, "px": pixel(doc.documentElement, view["file"]), "no_mark": view.get("no_mark", []), "name": view["name"]})
+            rows.append({"view": view["name"], "file": view["file"], **({"north_arrow": arrows} if arrows else {})})
             continue
         if view["kind"] == "isometric":  # not to scale: c_isometrics compares it with its line
             named = view.get("paper")
@@ -2056,6 +2063,9 @@ def c_dxf():
     if error.is_file():
         problems.append("writing the DXF files failed: " + json.loads(error.read_text(encoding="utf-8"))["error"])
     placed = {v["name"]: v for v in sheets["views"]}
+    if sheets["foundations"]:
+        import foundationcheck as fo
+        placed.update({s["name"]: {"place": fo.placing(s["root"])[0]} for s in sheets["foundations"]})
     for view in native["drawings"]["views"]:
         file = folder / Path(view["file"]).with_suffix(".dxf").name
         if not file.is_file():
@@ -2275,6 +2285,40 @@ def c_equipment_names():
     elif real and sheets["views"]:
         problems.append("there is no equipment.csv")
     return not problems, {"equipment": len(mine), "rows": rows, "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
+
+
+def c_foundation_plan():
+    """The foundation plan and its list say what the footings' solids say: every outline, pedestal, column, mark, size, top, quantity and dimension;
+    and all of it can be seen on the rendered sheet."""
+    import foundationcheck as fo
+    import gridcheck as gc
+    spec = job["outputs"]["drawings"] if isinstance(job["outputs"]["drawings"], dict) else {}
+    asked = spec.get("foundations", None if "plans" in spec.get("views", ["plans"]) else False)
+    made = {el.GlobalId for _, el in built("footing")} | {p.GlobalId for _, whole in built("hall_foundations") for p in ue.get_parts(whole)}
+    here = [e for e in ifc.by_type("IfcFooting") if e.id() in scene()["mesh"] and len(scene()["mesh"][e.id()][0]) and (asked or asked is None and e.GlobalId in made)]
+    if not sheets["foundations"]:
+        return not here, {"footings": len(here), "problems": ["there is no foundation plan"] if here else []}
+    real = {e.GlobalId: {"kind": ue.get_predefined_type(e), "name": e.Name, "verts": scene()["mesh"][e.id()][0], "faces": scene()["mesh"][e.id()][1]} for e in here}
+    spans = [(r["verts"].min(0), r["verts"].max(0), r) for r in real.values()]
+    columns = {}
+    for c in ifc.by_type("IfcColumn"):
+        verts = scene()["mesh"].get(c.id(), ((), ()))[0]
+        if not len(verts):
+            continue
+        middle, low = (verts.min(0) + verts.max(0))[:2] / 2, verts[:, 2].min()
+        under = [r for lo, hi, r in spans if (middle > lo[:2]).all() and (middle < hi[:2]).all() and -1 < low - hi[2] < 300]
+        if any(fo.over(r["verts"], r["faces"], middle) for r in under):
+            columns[c.GlobalId] = [verts[verts[:, 2] < low + 1][:, :2]]
+    sheet, listed = sheets["foundations"][0], folder / "footings.csv"
+    if not listed.is_file():
+        return False, {"footings": len(real), "problems": ["there is no footings.csv"]}
+    rows = fo.read_csv(listed)
+    problems = fo.problems(sheet["root"], rows, real, columns, gc.measure(ifc), sheets["scale"], sheet["no_mark"])
+    if sheet["px"]:
+        problems += fo.unseen(sheet["root"], sheets["gray"], sheet["px"])
+    warnings = [f"no room for the mark of {real[g]['name'] if g in real else g}: draw at a larger scale" for g in sheet["no_mark"]]
+    return not problems, {"footings": len(real), "marks": {r["mark"]: r["quantity"] for r in rows}, "columns": len(columns), "concrete_m3": round(sum(r["concrete"] for r in rows), 2),
+                          "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
 def c_isometrics():
@@ -2711,6 +2755,8 @@ try:
         if sheets:
             check("schedule", c_schedule)
             check("dxf", c_dxf)
+        if sheets and (sheets["foundations"] or ifc.by_type("IfcFooting")):
+            check("foundation_plan", c_foundation_plan)
         if sheets.get("views") and any(e.is_a(k) for e in scene()["elements"] for k in ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy")):
             check("equipment", c_equipment)
         if sheets and (machines() or sheets["lists"]):

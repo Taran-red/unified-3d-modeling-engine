@@ -817,6 +817,7 @@ def footing(ifc, res, body, f):
     el = api.root.create_entity(ifc, ifc_class="IfcFooting", name=f["name"], predefined_type=kind)
     contain(ifc, container, el)
     _concrete(ifc, body, [el], m, size, depth, neck, f.get("material"))
+    footings.BUILT.add(el.GlobalId)
     return el
 
 
@@ -863,6 +864,7 @@ def hall_foundations(ifc, res, body, f):
         el = api.root.create_entity(ifc, ifc_class="IfcFooting", name=f"{f['name']} {name}", predefined_type=kind)
         api.aggregate.assign_object(ifc, relating_object=whole, products=[el])
         _concrete(ifc, body, [el], m @ matrix_mm([*at, p["top"]], turn), wide, p["depth"], p.get("pedestal"), f.get("material"))
+        footings.BUILT.add(el.GlobalId)
     return whole
 
 

@@ -161,11 +161,11 @@ def drawn(doc, lines, box, bare, scale, words):
     return group
 
 
-def words_of(group):
-    """The outlines of the bay sizes written so far."""
+def words_of(group, cls="blender-mcp-grid-dim"):
+    """The outlines of the sizes written so far, of one kind."""
     out = []
     for t in group.getElementsByTagName("text"):
-        if t.parentNode.getAttribute("class") != "blender-mcp-grid-dim":
+        if t.parentNode.getAttribute("class") != cls:
             continue
         x, y, turn = float(t.getAttribute("x")), float(t.getAttribute("y")), t.getAttribute("transform")
         a = math.radians(float(turn[7:].split()[0])) if turn else 0.0

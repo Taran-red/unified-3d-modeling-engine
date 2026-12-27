@@ -245,6 +245,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   `last_line`, `start` or `end` (gables). `offset_mm` runs from the first frame, in a gable from the first line of columns. Keep doors between two columns and out of braced bays (move the
   braces with `braced_bays` when the user wants a gate there); `check_job` says what is in the way. Rooflights: `roof_window` on `{"query": "IfcRoof, Name=\"Skin roof\""}`. Don't add walls, purlins
   or roofs one by one to a hall. The `hall_claddings` check gives areas and steel weight. Sizes only, like the hall. Example: `jobs/examples/demo-clad-hall-r1.json`.
+- **Foundations** (`footing`, `hall_foundations`): `{"op": "hall_foundations", "name": "Foundations", "hall": "$hall", "cladding": "$skin", "pad": {"size_mm": [1800, 2400], "depth_mm": 600},
+  "post_pad": {"size_mm": [1200, 1500], "depth_mm": 500}, "top_mm": -200, "ground_beam": {"width_mm": 300, "depth_mm": 500, "top_mm": -200}}` puts pads under a hall's columns and gable posts, with ground
+  beams between them. One pad, machine base or strip: `{"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20}`, or
+  `start_mm`, `end_mm` and `width_mm` for a strip. With plans, the job's footings get a foundation plan with marks and a list (`footings.csv`); `"foundations": true` in `outputs.drawings` takes
+  every footing in the model. Pad sizes come from the user or are your guess: **no load or ground pressure is calculated**, so say so.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

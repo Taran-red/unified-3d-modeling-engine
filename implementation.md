@@ -31,12 +31,12 @@ halls of 100 m and more with thousands of parts.
 
 ### Factories, warehouses and plants
 
-What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
 size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Foundations and floor** | Columns and machines stand on nothing | Pad and strip footings, ground beams, floor slab with joints, machine bases, pits, trenches and bund walls; a foundation plan | M |
+| 1 | **Floor, pits and bunds** | The floor of a factory is more than one slab | Floor slab with joints (saw cuts) in bays, pits and trenches cut into it with their own walls and floors, bund walls round tanks with the volume they hold; on plans and the foundation plan | M |
 | 2 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
 | 3 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
 | 4 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
@@ -76,6 +76,9 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   long without laps. Panels are flat plates without joints, ribs, gutters, flashings or ridge caps; the long walls end level, which leaves a gap under the roof panel of the wall's thickness times the
   slope (8 mm at 80 mm and 6 degrees). Gable posts have no base plates. No sag rods or cleats, and openings end below the top rail of their wall. A rooflight
   doesn't move the purlins under it.
+- Foundations (`blender/footings.py`, `blender/foundationplan.py`): rectangular pads and straight strips only, no piles, pile caps, stepped, sloping or combined footings and no reinforcement; one pad size for all columns of a
+  hall and one for its posts; ground beams along the outer walls only; no loads, ground pressure or settlement are calculated; the foundation plan is one sheet for all storeys, without sections through the footings.
+- Filled shapes on drawings of other programs' files: solar panels lying on a roof are filled in like walls on the plan of the storey below it, which the check reports.
 - Very large models: with all drawings about 5,000 elements fit in the 10 minutes a build may take (placing dimensions and tags on ten plans takes most of it, one plan after
   another); nothing larger has been tried, and the generated blocks are regular grids, not real projects; `run_job` shows only the first picture when a set needs several.
 - Grid lines (`blender/gridplan.py`): one grid per job, square to X and Y, straight lines only (curved axes of other programs aren't drawn, and nor are slanting ones on elevations); a model's own grid can't be used

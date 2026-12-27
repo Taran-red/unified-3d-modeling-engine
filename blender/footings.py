@@ -3,6 +3,8 @@ Plain numbers in mm, no IFC; elements.py builds what this says. Sizes only: noth
 
 In the hall's own axes, like halls.py: x along it from the first frame, y across it from the first line of columns, z up from the hall's base."""
 
+BUILT = set()  # GlobalIds of the footings this job made: the foundation plan shows them
+
 
 def layout(hall, pad, top=0.0, pedestal=None, skin=None, post_pad=None, beam=None):
     """hall: halls.layout(); skin: cladding.layout() or None; pad, post_pad: {"size": [along the hall, across it], "depth"}; top: where the columns stand on it;
