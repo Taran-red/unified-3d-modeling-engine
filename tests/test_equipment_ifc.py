@@ -80,6 +80,6 @@ def test_tanks_are_clean_outlines_and_walls_stay_filled(tmp_path, version, prefi
 
 def test_lines_between_the_strips_would_be_found(tmp_path, monkeypatch):
     real = equipment.edges
-    monkeypatch.setattr(equipment, "edges", lambda *a: (lambda ends, normals, soft: (ends, normals, soft & False))(*real(*a)))
+    monkeypatch.setattr(equipment, "edges", lambda *a, **k: (lambda ends, normals, soft, *more: (ends, normals, soft & False, *more))(*real(*a, **k)))
     p = tank_room("IFC4", "MILLI")
     assert any("only curves" in w for _, _, lines, parts in looks(p, tmp_path) for w in ec.line_problems("Low tank", parts, lines, 50))
