@@ -195,9 +195,10 @@ def _dormer_fields(f, parameters):
     return out
 
 
-def _unbuildable(f, parameters, stair=None, pipes=None, hall=None):
+def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
     """Why this wall, column, beam, stair, railing, roof or pipe can't be built, or None (also when a number isn't known until the run).
-    stair: the feature a railing goes on (a stair or a ramp). pipes: the earlier pipe features by alias. hall: the steel_hall a cladding goes on."""
+    stair: the feature a railing goes on (a stair or a ramp). pipes: the earlier pipe features by alias. hall: the steel_hall a cladding or
+    foundations belong to, skin: its hall_cladding."""
     shapes = _shapes()
     def n(field, default=None, of=f): return _number(of.get(field, default), parameters)
     def many(field, *keys): return [{**p, **{k: n(k + "_mm", 0, p) for k in keys if k + "_mm" in p}} for p in f.get(field, [])]
@@ -224,6 +225,10 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None):
             return made if isinstance(made, str) else None
         elif f["op"] == "hall_cladding":
             return _unbuildable_cladding(f, parameters, hall)
+        elif f["op"] == "footing":
+            return _unbuildable_footing(f, parameters)
+        elif f["op"] == "hall_foundations":
+            return _unbuildable_foundations(f, parameters, hall, skin)
         elif f["op"] == "ramp" or stair and stair["op"] == "ramp":
             of, ramps = stair or f, _shapes("ramps")
             landings = None if "landings" not in of else [{"turn": p["turn"], **{k: n(k + "_mm", 0, p) for k in ("up", "length", "gap") if k + "_mm" in p}} for p in of["landings"]]
@@ -303,6 +308,53 @@ def _hall(f, parameters):
     return _shapes("halls").layout(size[0], bays, size[1], size[2], **made, spans=size[3], plate=size[4], braced=f.get("braced_bays"), **more)
 
 
+def _unbuildable_footing(f, parameters):
+    pad, strip = {"at_mm", "size_mm"}, {"start_mm", "end_mm", "width_mm"}
+    if not (pad <= f.keys() and not f.keys() & (strip | {"kind"})) and not (strip <= f.keys() and not f.keys() & (pad | {"direction_deg", "pedestal"})):
+        return "is either a pad (at_mm and size_mm, with direction_deg and pedestal if needed) or a strip (start_mm, end_mm and width_mm, with kind if needed)"
+    size = lambda s: [_number(v, parameters) for v in s]  # noqa: E731
+    neck = f.get("pedestal")
+    sizes = [_number(f["depth_mm"], parameters), *(size(f["size_mm"]) if "size_mm" in f else [_number(f["width_mm"], parameters)]), *([*size(neck["size_mm"]), _number(neck["height_mm"], parameters)] if neck else [])]
+    if any(s is not None and s <= 0 for s in sizes) or ("start_mm" in f and f["start_mm"] == f["end_mm"]):
+        return "its sizes have to be more than 0"
+    if neck and None not in sizes and (sizes[3] > sizes[1] or sizes[4] > sizes[2]):
+        return "its pedestal is wider than the pad"
+    return None
+
+
+def _unbuildable_foundations(f, parameters, hall, skin):
+    if hall is None:
+        return "hall has to be the alias of a steel_hall earlier in this job"
+    if "cladding" in f and (skin is None or skin["hall"] != f["hall"]):
+        return "cladding has to be the alias of a hall_cladding of that hall, earlier in this job"
+    size = lambda s: {"size": [_number(v, parameters) for v in s["size_mm"]], **{k: _number(s[k + "_mm"], parameters) for k in ("depth", "height") if k + "_mm" in s}}  # noqa: E731
+    more = {k: size(f[k]) for k in ("pad", "post_pad", "pedestal") if k in f}
+    if "ground_beam" in f:
+        more["beam"] = {k: _number(f["ground_beam"].get(k + "_mm", 0), parameters) for k in ("width", "depth", "top")}
+    top = _number(f.get("top_mm", 0), parameters)
+    if top is None or any(None in (v if isinstance(v, list) else [v]) for part in more.values() for v in part.values()):
+        return None
+    try:
+        made = _hall(hall, parameters)
+        over = _skin(skin, parameters, made) if skin and isinstance(made, dict) else None
+    except ValueError:
+        return None  # said of the hall or its skin
+    if isinstance(made, dict) and (over or not skin):
+        _shapes("footings").layout(made, top=top, skin=over, **more)
+    return None
+
+
+def _skin(f, parameters, made):
+    """cladding.layout() of a hall_cladding step on a hall, or None when a number isn't known until the run."""
+    size = {k: _section(f[k], parameters) for k in ("purlin", "rail", "post")}
+    size.update({k: _number(f[k + "_mm"], parameters) for k in ("roof", "wall", "purlin_spacing", "rail_spacing", "post_spacing", "base", "overhang") if k + "_mm" in f})
+    openings = [{"name": o["name"], "wall": o["wall"], "sill": _number(o.get("sill_mm", 0), parameters), **{k: _number(o[k + "_mm"], parameters) for k in ("offset", "width", "height")}}
+                for o in f.get("openings", [])]
+    if None in size.values() or any(None in o.values() for o in openings):
+        return None
+    return _shapes("cladding").layout(made, **size, openings=openings)
+
+
 def _unbuildable_cladding(f, parameters, hall):
     names = [o["name"] for o in f.get("openings", [])]
     twice = sorted({n for n in names if names.count(n) > 1})
@@ -310,18 +362,12 @@ def _unbuildable_cladding(f, parameters, hall):
         return f"openings: {twice[0]} twice; give each its own name"
     if hall is None:
         return "hall has to be the alias of a steel_hall earlier in this job"
-    size = {k: _section(f[k], parameters) for k in ("purlin", "rail", "post")}
-    size.update({k: _number(f[k + "_mm"], parameters) for k in ("roof", "wall", "purlin_spacing", "rail_spacing", "post_spacing", "base", "overhang") if k + "_mm" in f})
-    openings = [{"name": o["name"], "wall": o["wall"], "sill": _number(o.get("sill_mm", 0), parameters), **{k: _number(o[k + "_mm"], parameters) for k in ("offset", "width", "height")}}
-                for o in f.get("openings", [])]
-    if None in size.values() or any(None in o.values() for o in openings):
-        return None
     try:
         made = _hall(hall, parameters)
     except ValueError:
         return None  # said of the hall itself
     if isinstance(made, dict):
-        _shapes("cladding").layout(made, **size, openings=openings)
+        _skin(f, parameters, made)
     return None
 
 
@@ -487,7 +533,7 @@ def _rules(job) -> list[str]:
         elif deps[name]["kind"] != kind:
             problems.append(f"{where}: dependency '{name}' must be kind '{kind}', not '{deps[name]['kind']}'")
 
-    defined, stairs, steel, pipes, places = set(PREDEFINED), {}, {}, {}, set(PREDEFINED)
+    defined, stairs, steel, skins, pipes, places = set(PREDEFINED), {}, {}, {}, {}, set(PREDEFINED)
     for i, f in enumerate(features):
         where = f"features[{i}] ({f['op']})"
         for name in sorted(_aliases_used(f) - defined):
@@ -623,10 +669,12 @@ def _rules(job) -> list[str]:
             problems.append(f"{where}: {f['element']} is a pipe of this job: it follows its ends, so change those (or leave the pipe out) instead")
         if f["op"] == "steel_hall" and "as" in f:
             steel[f["as"]] = f
+        if f["op"] == "hall_cladding" and "as" in f:
+            skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
-            why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]))
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "hall_cladding", "hall_foundations", "footing", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+            why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")
         if f["op"] == "pipe" and "as" in f:

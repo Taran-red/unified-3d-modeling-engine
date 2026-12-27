@@ -1514,6 +1514,239 @@
           "additionalProperties": false
         },
         {
+          "description": "One footing (IfcFooting): a pad (at_mm and size_mm), with or without a pedestal, or a strip or ground beam (start_mm, end_mm and width_mm). Sizes only: nothing is calculated for the ground or for strength.",
+          "properties": {
+            "op": {
+              "const": "footing"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of a pad."
+            },
+            "size_mm": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Of a pad: along direction_deg, and across it."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Default 0: size_mm runs along X, then Y."
+            },
+            "pedestal": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size_mm",
+                "height_mm"
+              ],
+              "description": "A block between the pad and what stands on it.",
+              "properties": {
+                "size_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Along direction_deg, and across it."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Of the pedestal alone."
+                }
+              }
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "One end of a strip's or beam's middle line."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm"
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of a strip or beam."
+            },
+            "kind": {
+              "enum": [
+                "strip",
+                "ground_beam"
+              ],
+              "description": "Default strip."
+            },
+            "depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "From its top down; without the pedestal."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Its top above the storey (default 0), the pedestal's when it has one. Under a floor slab: minus the slab's thickness."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "E.g. C30/37."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "depth_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "The foundations of a steel_hall of this job: a pad under every column and, with the cladding named, under every gable post, and ground beams between them under the outer walls. Sizes only: nothing is calculated for the ground or for strength.",
+          "properties": {
+            "op": {
+              "const": "hall_foundations"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hall": {
+              "type": "string",
+              "pattern": "^\\$[a-z][a-z0-9_]{0,63}$",
+              "description": "The steel_hall, by its alias."
+            },
+            "cladding": {
+              "type": "string",
+              "pattern": "^\\$[a-z][a-z0-9_]{0,63}$",
+              "description": "Its hall_cladding, by its alias: gives the gable posts pads, and sets the ground beams' outer face flush with the panels'."
+            },
+            "pad": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size_mm",
+                "depth_mm"
+              ],
+              "description": "Under the columns.",
+              "properties": {
+                "size_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Along the hall, and across it."
+                },
+                "depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Without the pedestal."
+                }
+              }
+            },
+            "post_pad": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size_mm",
+                "depth_mm"
+              ],
+              "description": "Under the gable posts (default the same as pad).",
+              "properties": {
+                "size_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Along the hall, and across it."
+                },
+                "depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Without the pedestal."
+                }
+              }
+            },
+            "pedestal": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size_mm",
+                "height_mm"
+              ],
+              "description": "A block on every pad.",
+              "properties": {
+                "size_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Along the hall, and across it."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Of the pedestal alone."
+                }
+              }
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the pads (or their pedestals) end above the hall's base (default 0). Under a floor slab that the columns stand on: minus the slab's thickness."
+            },
+            "ground_beam": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width_mm",
+                "depth_mm"
+              ],
+              "description": "Left out: none.",
+              "properties": {
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Width."
+                },
+                "depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Depth."
+                },
+                "top_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Its top above the hall's base (default 0)."
+                }
+              }
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "E.g. C30/37."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "hall",
+            "pad"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A stair (IfcStair) of straight flights, with landings where asked. N risers and N-1 treads: the floor it arrives at is the last step, so a straight stair is (N-1) x going long.",
           "properties": {
             "op": {

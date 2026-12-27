@@ -3,7 +3,7 @@
   "job_id": "demo-clad-hall-r1",
   "document_type": "ifc_new",
   "units": "mm",
-  "description": "A closed warehouse of 24 x 36 m, 7 m at the eaves: the steel frame, purlins and rails, roof and wall panels, two gates, two doors, two window strips and two rooflights, on a grid and a floor slab. The sections are placeholders: a structural engineer has to choose them.",
+  "description": "A closed warehouse of 24 x 36 m, 7 m at the eaves: the steel frame, purlins and rails, roof and wall panels, two gates, two doors, two window strips and two rooflights, on a grid, a floor slab, and foundations of pads and ground beams. The sections are placeholders: a structural engineer has to choose them.",
   "parameters": {"span": 24000, "bay": 6000},
   "dependencies": {},
   "outputs": {"model": "demo-clad-hall.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}},
@@ -21,6 +21,8 @@
       {"name": "Door 2", "wall": "end", "offset_mm": 8000, "width_mm": 1000, "height_mm": 2100, "fill": {"ifc_class": "IfcDoor"}},
       {"name": "Windows 1", "wall": "last_line", "offset_mm": 6500, "width_mm": 11000, "height_mm": 1200, "sill_mm": 4000, "fill": {"ifc_class": "IfcWindow"}},
       {"name": "Windows 2", "wall": "last_line", "offset_mm": 18500, "width_mm": 11000, "height_mm": 1200, "sill_mm": 4000, "fill": {"ifc_class": "IfcWindow"}}], "as": "skin"},
+    {"op": "hall_foundations", "name": "Foundations", "hall": "$hall", "cladding": "$skin", "pad": {"size_mm": [1800, 2400], "depth_mm": 600}, "post_pad": {"size_mm": [1200, 1500], "depth_mm": 500},
+     "top_mm": -200, "ground_beam": {"width_mm": 300, "depth_mm": 500, "top_mm": -200}, "material": "C30/37"},
     {"op": "roof_window", "name": "Rooflight 1", "host": {"query": "IfcRoof, Name=\"Skin roof\""}, "at_mm": {"grid": "A/2", "offset_mm": [3000, 6000]}, "width_mm": 1200, "height_mm": 3000},
     {"op": "roof_window", "name": "Rooflight 2", "host": {"query": "IfcRoof, Name=\"Skin roof\""}, "at_mm": {"grid": "A/5", "offset_mm": [3000, 6000]}, "width_mm": 1200, "height_mm": 3000}
   ],

@@ -19,6 +19,7 @@ import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 
 import cladding
+import footings
 import framing
 import halls
 import railings
@@ -787,6 +788,81 @@ def hall_cladding(ifc, res, body, f):
     for o, hole in zip(f.get("openings", []), c["openings"]):
         opening(ifc, res, body, {**{k: o[k] for k in ("name", "width_mm", "height_mm", "sill_mm", "fill") if k in o}, "host": {"guid": walls[o["wall"]].GlobalId}, "offset_mm": hole["along"], "through_plinth": True})
     SKINS[whole.GlobalId] = {"roof": roof_el.GlobalId, "walls": {k: el.GlobalId for k, el in walls.items()}}
+    SKIN_LAYOUTS[whole.GlobalId] = c
+    return whole
+
+
+SKIN_LAYOUTS = {}  # the same GlobalId -> its cladding.layout()
+FOOTINGS = {"strip": "STRIP_FOOTING", "ground_beam": "FOOTING_BEAM"}
+
+
+def footing(ifc, res, body, f):
+    """A pad (at_mm, size_mm, turned by direction_deg, with or without a pedestal on it) or a strip or ground beam from start_mm to end_mm. top_mm is
+    where it ends above the storey: with a pedestal, that one's top."""
+    container, depth, top = res.element(f["container"]), num(res, f["depth_mm"]), num(res, f.get("top_mm", 0))
+    neck = None
+    if "at_mm" in f:
+        at, size, turn, kind = [num(res, c) for c in f["at_mm"]], [num(res, c) for c in f["size_mm"]], num(res, f.get("direction_deg", 0)), "PAD_FOOTING"
+        if "pedestal" in f:
+            neck = {"size": [num(res, c) for c in f["pedestal"]["size_mm"]], "height": num(res, f["pedestal"]["height_mm"])}
+    else:
+        a, b = ([num(res, c) for c in f[k]] for k in ("start_mm", "end_mm"))
+        at, size = [(p + q) / 2 for p, q in zip(a, b)], [math.dist(a, b), num(res, f["width_mm"])]
+        turn, kind = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])), FOOTINGS[f.get("kind", "strip")]
+    if min(*size, depth, *([*neck["size"], neck["height"]] if neck else [])) <= 0:
+        raise ValueError(f"footing '{f['name']}': its sizes have to be more than 0")
+    if neck and (neck["size"][0] > size[0] or neck["size"][1] > size[1]):
+        raise ValueError(f"footing '{f['name']}': its pedestal is wider than the pad")
+    m = matrix_mm([*at, world_si(ifc, container)[2, 3] * 1000 + top], turn)
+    el = api.root.create_entity(ifc, ifc_class="IfcFooting", name=f["name"], predefined_type=kind)
+    contain(ifc, container, el)
+    _concrete(ifc, body, [el], m, size, depth, neck, f.get("material"))
+    return el
+
+
+def _concrete(ifc, body, els, m, size, depth, neck, material):
+    """The shape and the place of a footing: a block with its middle under the origin, and a pedestal between that and the block."""
+    ring = lambda s: [(-s[0] / 2, -s[1] / 2), (s[0] / 2, -s[1] / 2), (s[0] / 2, s[1] / 2), (-s[0] / 2, s[1] / 2)]  # noqa: E731
+    high = neck["height"] if neck else 0.0
+    solids = [extruded(ifc, ring(size), depth, origin=(0, 0, -high - depth))]
+    if neck:
+        solids.append(extruded(ifc, ring(neck["size"]), high, origin=(0, 0, -high)))
+    for el in els:
+        api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m)
+        api.geometry.assign_representation(ifc, product=el, representation=ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
+    if material:
+        api.material.assign_material(ifc, products=els, type="IfcMaterial", material=material_named(ifc, material))
+
+
+def hall_foundations(ifc, res, body, f):
+    """Pads under every column of a steel hall of the same job, and under the gable posts of its cladding, with ground beams between them (footings.layout)."""
+    hall, skin = res.element(f["hall"]), res.element(f["cladding"]) if "cladding" in f else None
+    if hall.GlobalId not in HALLS or (skin and skin.GlobalId not in SKINS):
+        raise ValueError(f"hall foundations '{f['name']}': hall and cladding have to be the aliases of a steel_hall and a hall_cladding made earlier in this job")
+    h, m = HALLS[hall.GlobalId]
+    size = lambda s: {"size": [num(res, c) for c in s["size_mm"]], **{k: num(res, s[k + "_mm"]) for k in ("depth", "height") if k + "_mm" in s}}  # noqa: E731
+    more = {k: size(f[k]) for k in ("post_pad", "pedestal") if k in f}
+    if "ground_beam" in f:
+        more["beam"] = {k: num(res, f["ground_beam"].get(k + "_mm", 0)) for k in ("width", "depth", "top")}
+    try:
+        parts = footings.layout(h, size(f["pad"]), num(res, f.get("top_mm", 0)), skin=SKIN_LAYOUTS[skin.GlobalId] if skin else None, **more)
+    except ValueError as exc:
+        raise ValueError(f"hall foundations '{f['name']}': {exc}") from None
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=f["name"], predefined_type="NOTDEFINED")
+    whole.ObjectType = "Hall foundations"
+    contain(ifc, ue.get_container(hall), whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    count = {}
+    for p in parts:
+        if p["kind"] == "pad":
+            name, kind, at, turn, wide = f"pad {p['of']}", "PAD_FOOTING", p["at"], 0, p["size"]
+        else:
+            n = count[p["wall"]] = count.get(p["wall"], 0) + 1
+            name, kind, turn = f"ground beam {WALL_NAMES[p['wall']]} {n}", "FOOTING_BEAM", 0 if p["wall"] in ("first_line", "last_line") else 90
+            at, wide = [(a + b) / 2 for a, b in zip(p["from"], p["to"])], [math.dist(p["from"], p["to"]), p["width"]]
+        el = api.root.create_entity(ifc, ifc_class="IfcFooting", name=f"{f['name']} {name}", predefined_type=kind)
+        api.aggregate.assign_object(ifc, relating_object=whole, products=[el])
+        _concrete(ifc, body, [el], m @ matrix_mm([*at, p["top"]], turn), wide, p["depth"], p.get("pedestal"), f.get("material"))
     return whole
 
 

@@ -1473,6 +1473,71 @@ def c_hall_claddings():
     return not problems, {"claddings": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength was not calculated"}
 
 
+def as_item(e, local=lambda v: v):
+    verts, faces = scene()["mesh"][e.id()]
+    return {"name": e.Name, "class": e.is_a(), "kind": ue.get_predefined_type(e), "verts": local(verts), "faces": faces}
+
+
+def pad_size(p):
+    return {"size": [float(res.value(c)) for c in p["size_mm"]], **{k: value(p, k + "_mm") for k in ("depth", "height") if k + "_mm" in p}} if p else None
+
+
+def dug_into(parts):
+    """What the job's footings run into, among everything the job made: a slab they should lie under, a pit, a pipe, another footing."""
+    own = own_ids()
+    others = [e for e in scene()["elements"] if own is None or e.id() in own]
+    pairs = {tuple(sorted((h.a.id(), h.b.id()))) for h in scene()["tree"].clash_intersection_many(parts, others, tolerance=0.001, check_all=True)}
+    return [f"{ifc.by_id(a).Name} runs into {ifc.by_id(b).Name}" for a, b in sorted(pairs) if a != b]
+
+
+def c_footings():
+    """Each pad, strip and ground beam where the job wants it and as large, and none in anything else that the job made."""
+    import footcheck as fk
+    rows, problems, made = [], [], built("footing")
+    for f, el in made:
+        want = {"depth": value(f, "depth_mm"), "top": placement_mm(res.element(f["container"]))[2, 3] + value(f, "top_mm"), "pedestal": pad_size(f.get("pedestal"))}
+        if "at_mm" in f:
+            want.update(at=[float(res.value(c)) for c in f["at_mm"]], size=pad_size(f)["size"], direction=value(f, "direction_deg"))
+        else:
+            a, b = (np.array([float(res.value(c)) for c in f[k]]) for k in ("start_mm", "end_mm"))
+            want.update(at=(a + b) / 2, size=[float(np.linalg.norm(b - a)), value(f, "width_mm")], direction=float(np.degrees(np.arctan2(*(b - a)[::-1]))))
+        problems += [f"{f['name']}: {p}" for p in fk.block(as_item(el), want)]
+        if "material" in f and f["material"] not in [m.Name for m in ue.get_materials(el) if m]:
+            problems.append(f"{f['name']} isn't of {f['material']}")
+        rows.append({"footing": f["name"], "kind": ue.get_predefined_type(el), "top_mm": round(want["top"], 1)})
+    problems += dug_into([el for _, el in made])
+    return not problems, {"footings": rows[:40], "problems": problems[:12], "found": len(problems), "note": "sizes only: neither the ground nor strength was calculated"}
+
+
+def c_hall_foundations():
+    """The foundations of each hall as the job describes them: a pad under every column and gable post, with nothing but a slab between them, ground
+    beams that close the gaps under the walls, and none in anything else that the job made."""
+    import footcheck as fk
+    import framecheck as fc
+    halls, skins = ({f["as"]: (f, el) for f, el in built(op) if "as" in f} for op in ("steel_hall", "hall_cladding"))
+    rows, problems = [], []
+    for f, el in built("hall_foundations"):
+        of, hall = halls[f["hall"][1:]]
+        local, size, parts = frame(of, "at_mm", "direction_deg"), hall_sizes(of), ue.get_parts(el)
+        column = fc.expected(size["column"])[:2]
+        stand, out = [e for e in ue.get_decomposition(hall) if e.is_a("IfcColumn") or e.is_a("IfcPlate")], 0.0
+        if "cladding" in f:
+            skin, steel = skins[f["cladding"][1:]]
+            stand += [e for e in ue.get_parts(steel) if e.is_a("IfcColumn")]
+            out = fc.expected(plain_profile(skin["rail"]))[1] + value(skin, "wall_mm")
+        beam = f.get("ground_beam")
+        asked = {**{k: size[k] for k in ("span", "spans", "bays")}, "column": column, "pad": pad_size(f["pad"]), "post_pad": pad_size(f.get("post_pad", f["pad"])), "pedestal": pad_size(f.get("pedestal")),
+                 "top": value(f, "top_mm"), "beam": {k: value(beam, k + "_mm") for k in ("width", "depth", "top")} if beam else None, "outer": [column[1] / 2 + out, column[0] / 2 + out]}
+        slabs = [as_item(e, local) for e in scene()["elements"] if e.is_a("IfcSlab") and ue.get_predefined_type(e) != "ROOF"]
+        m = fk.hall([as_item(e, local) for e in parts], [as_item(e, local) for e in stand], slabs, asked)
+        said = m.pop("problems") + dug_into(parts)
+        if "material" in f:
+            said += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"foundations": f["name"], **m})
+    return not problems, {"halls": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: neither the ground nor strength was calculated"}
+
+
 def c_steel_halls():
     """Each steel hall as the job describes it: every column, rafter, haunch, base plate, eaves beam and brace where the job's sizes put it, nothing
     missing, nothing extra, and no two of them running into each other. Its clear width and height are told; strength isn't looked at."""
@@ -2633,7 +2698,7 @@ try:
         check("step_export", c_step_export)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)
