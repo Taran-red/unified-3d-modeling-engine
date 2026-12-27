@@ -52,6 +52,14 @@ def _nearest(cuts, at):
     return who, deep, normal
 
 
+def _changes(at, who, deep, normal, along):
+    """Between each two looks along a scan line: (the same part?, does the depth jump?, the cosine of the face's turn)."""
+    turn = (normal[1:] * normal[:-1]).sum(1)
+    lean = np.abs(normal[:, along]) / np.maximum(np.abs(normal[:, 2]), 0.05)  # how fast the depth may change on the face itself
+    deep = np.where(np.isfinite(deep), deep, -1e9)
+    return who[1:] == who[:-1], np.abs(deep[1:] - deep[:-1]) > 3 * np.diff(at) * np.maximum(lean[1:], lean[:-1]) + 5, turn
+
+
 def line_problems(name, parts, lines, scale, rows=6):
     """How the drawn lines (view mm, [n, 2, 2]) fit what can be seen of one part. parts: every part's mesh by name, in view coordinates."""
     names = [name, *(n for n in parts if n != name)]
@@ -70,29 +78,40 @@ def line_problems(name, parts, lines, scale, rows=6):
         at = np.arange(low[along] - pad, high[along] + pad, STEP * scale) + 0.0137
         side = lines[:, :, up]
         for level in low[up] + (high[up] - low[up]) * (np.arange(rows) + 0.437) / rows:
-            who, deep, normal = _nearest([_slice(v, f, up, level) for v, f in meshes], at)
+            cuts = [_slice(v, f, up, level) for v, f in meshes]
+            who, deep, normal = _nearest(cuts, at)
+
+            def sharp(low, high, least):
+                """Looked at 75 times closer: is there an edge between these two places, or does the face only curve on?"""
+                close = np.arange(low, high + 1e-9, STEP * scale / 75)
+                found = _nearest(cuts, close)  # noqa: B023
+                same, jump, turn = _changes(close, *found, along)
+                if (~same | jump | (turn < least)).any():
+                    return True
+                seg = np.concatenate([s for s, _ in cuts])  # noqa: B023
+                thin = seg[(np.ptp(seg[:, :, 0], axis=1) < 0.5) & (seg[:, 0, 0] >= low) & (seg[:, 0, 0] <= high)]  # a face seen edge-on, in front of the rest
+                return bool((np.minimum(thin[:, :, 1].max(1), 0) > found[1][np.searchsorted(close[1:-1], thin[:, 0, 0])] + 5).any())
             crossing = (side[:, 0] > level) != (side[:, 1] > level)
             a, b = lines[crossing, 0], lines[crossing, 1]
             drawn = a[:, along] + (b[:, along] - a[:, along]) * (level - a[:, up]) / (b[:, up] - a[:, up])
-            turn = (normal[1:] * normal[:-1]).sum(1)
-            lean = np.abs(normal[:, along]) / np.maximum(np.abs(normal[:, 2]), 0.05)  # how fast the depth may change on the face itself
-            deep = np.where(np.isfinite(deep), deep, -1e9)
-            jump = np.abs(deep[1:] - deep[:-1]) > 3 * STEP * scale * np.maximum(lean[1:], lean[:-1]) + 5
-            same = who[1:] == who[:-1]
+            same, jump, turn = _changes(at, who, deep, normal, along)
             mine = (who[1:] == 0) | (who[:-1] == 0)
             hard = mine & ~((who[1:] == -2) | (who[:-1] == -2)) & (~same | jump | (turn < CORNER))
             loose = ~same | jump | (turn < CURVE)
             middle = (at[1:] + at[:-1]) / 2
-            for x in middle[hard]:
+            for i in np.nonzero(hard)[0]:
+                x, bare = middle[i], not len(drawn) or np.abs(drawn - middle[i]).min() > near
+                if bare and same[i] and not jump[i] and not sharp(at[i], at[i + 1], CORNER):
+                    continue  # rounded over within one look
                 needed += 1
-                if not len(drawn) or np.abs(drawn - x).min() > near:
+                if bare:
                     lost += 1
                     where.setdefault("lost", (x, level) if up else (level, x))
             for x in drawn:
                 i = int(np.searchsorted(at, x))
                 if 0 < i < len(at) and who[i] == 0 and who[i - 1] == 0:
                     clean += 1
-                    if not (np.abs(middle[loose] - x) < near).any():
+                    if not (np.abs(middle[loose] - x) < near).any() and not sharp(x - near, x + near, CURVE):
                         extra += 1
                         where.setdefault("extra", (x, level) if up else (level, x))
     out = []
@@ -101,6 +120,14 @@ def line_problems(name, parts, lines, scale, rows=6):
     if extra > 1:
         out.append(f"{name}: lines cross it at {extra} places where its face only curves on, such as {where['extra'][0]:.0f}, {where['extra'][1]:.0f}")
     return out
+
+
+def dark_share(gray, px, spots, around=0.4):
+    """The share of these places (mm of paper) that lie in something filled: dark, and still dark this far away on every side, which no line is."""
+    def ink(p):
+        x, y = px(p)
+        return gray[min(max(int(round(y)), 0), gray.shape[0] - 1), min(max(int(round(x)), 0), gray.shape[1] - 1)] < 0.7
+    return float(np.mean([all(ink(np.asarray(p, float) + (np.array(d) - 1) * around) for d in np.ndindex(3, 3)) for p in spots]))
 
 
 def material(verts, faces, scale, most=30):

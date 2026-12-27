@@ -1,15 +1,13 @@
-"""Drawings: floor plans, elevations and sections from the model with ifcopenshell.draw (the engine behind Bonsai's
-drawings), one true-scale SVG per view (1 SVG unit = 1 mm of paper), dimensioned (dimensions.py), on a standard sheet
+"""Drawings: floor plans, elevations and sections from the model, one true-scale SVG per view (1 SVG unit = 1 mm of paper):
+what a view cuts comes from ifcopenshell.draw (engine.py), the lines beyond it from seen.py; dimensioned (dimensions.py), on a standard sheet
 (paper.py) with a frame, a title block and a scale bar. Doors and windows are tagged on the plans and listed on a schedule
 sheet at the end (schedule.py). Pipes above a plan's cut are dashed, and lines of pipe carry their names (pipeplan.py).
 
 Elevations are named for the face they show (see FACADE: 0.9 swaps North and South). +Y is north unless the model
 has a TrueNorth: then each face is named by its compass bearing (8 points) and every plan gets a north arrow.
-ifcopenshell.draw writes every view into one SVG at the same page position, so the views are split here. Its cell
-shading pass is off (`cells=False`): in this build it fails on raw SWIG ray hits. The SVG's own stylesheet gives text a
+All views come in one SVG at the same page position, so they are split here. The SVG's own stylesheet gives text a
 unitless font size, which browsers ignore (16 px labels), and door paths neither fill nor line, so doors and their swings
-are invisible on plans; BLENDER_MCP_CSS fixes both, and leaves a stair that a plan cuts through white, not black. Space areas come out double-escaped
-(`&amp;#178;`), fixed before parsing.
+are invisible on plans; BLENDER_MCP_CSS fixes both, and leaves a stair that a plan cuts through white, not black.
 """
 import json
 import math
@@ -21,6 +19,7 @@ import numpy as np
 
 import beamplan
 import dimensions
+import engine
 import equipment
 import equipnames
 import highwindows
@@ -31,8 +30,9 @@ import pipeviews
 import pipework
 import rampplan
 import schedule
+import seen
 
-VIEW_FLAGS = {"plans": "auto_floorplan", "elevations": "auto_elevation", "sections": "auto_section"}
+VIEW_KINDS = ("plans", "elevations", "sections")
 MARGIN = 12.0  # mm of paper around a view, inside the frame, on a sheet cut to its drawing ("paper": "fit")
 FRAME = 5.0  # mm of paper outside the frame on such a sheet
 TITLE_H = 24.0  # height of the title block along the frame's foot
@@ -44,6 +44,7 @@ text { font-size: 2.5px; font-family: Arial, Helvetica, sans-serif; fill: #000; 
 .IfcSpace text { text-anchor: middle; }
 .blender-mcp-stair path { stroke: #000; stroke-width: 0.18; fill: #fff; }
 .IfcDoor path { stroke: #000; stroke-width: 0.25; fill: none; }
+.IfcSite path, .IfcGeographicElement path { stroke: #000; stroke-width: 0.35; fill: none; }
 .blender-mcp-title text { text-anchor: start; }
 .blender-mcp-title .t1 { font-size: 4px; font-weight: bold; }
 .blender-mcp-title .label { font-size: 1.7px; fill: #555; }
@@ -55,12 +56,6 @@ text { font-size: 2.5px; font-family: Arial, Helvetica, sans-serif; fill: #000; 
 .blender-mcp-scalebar text { font-size: 2.2px; text-anchor: middle; }
 .blender-mcp-note { font-size: 2px; fill: #333; text-anchor: start; }
 """ + equipment.CSS
-
-# The engine stands an elevation's plane just outside the walls, so it cuts whatever reaches further (a roof's overhang)
-# and fills it black. On an elevation nothing is cut: those parts are outlines like the rest.
-ELEVATION_CSS = """
-g[class^="Ifc"] path { fill: #fff; stroke: #000; stroke-width: 0.18; }
-"""
 
 # Said on every dimensioned plan: the two don't add up unless one knows that the walls lie between them.
 PLAN_NOTE = "Dimensions in mm. Outside: to the outer faces of the walls. Inside rooms: clear, between the inner faces of the walls."
@@ -392,82 +387,10 @@ def doors_by_storey(ifc):
     return out
 
 
-def past_the_walls(root, ifc, model):
-    """Do the sections the engine drew miss the building? It cuts through the middle of all there is, so something long outside, like a
-    ramp, pulls them out of it. Returns where a speck has to stand (mm) to bring that middle back into the walls, or None."""
-    planes = [np.array(json.loads(g.getAttribute("ifc:plane"))) for g in root.childNodes if g.nodeType == 1 and g.getAttribute("class") == "section"
-              and g.getAttribute("ifc:name") not in FACADE]
-    walls = [v for v in (np.asarray(model.mesh(w)[0], float) for w in ifc.by_type("IfcWall") if w.Representation) if len(v)]
-    if not walls or not planes:
-        return None
-    lo, hi = np.min([v.min(axis=0) for v in walls], axis=0), np.max([v.max(axis=0) for v in walls], axis=0)
-    inset, fine = np.minimum(500, (hi - lo) / 4), True
-    for m in planes:
-        k = int(np.argmax(abs(m[:2, 2])))
-        fine = fine and lo[k] + inset[k] < m[k, 3] * 1000 < hi[k] - inset[k]
-    if fine:
-        return None
-    all_of_it = [np.asarray(v, float) for _, v, _ in everything(model)]
-    low, high, middle = np.min([v.min(axis=0) for v in all_of_it], axis=0), np.max([v.max(axis=0) for v in all_of_it], axis=0), (lo + hi) / 2
-    return [*(float(2 * c - (a if c - a > b - c else b)) for a, b, c in zip(low[:2], high[:2], middle[:2])), float(low[2])]
-
-
-def with_speck(ifc, at):
-    """A copy of the model with a 1 mm box standing at a point (mm)."""
-    import ifcopenshell
-    import ifcopenshell.util.unit as uu
-    copy = ifcopenshell.file.from_string(ifc.to_string())
-    k = 0.001 / uu.calculate_unit_scale(copy)
-    corner = lambda x, y: copy.createIfcCartesianPoint((x * k, y * k))  # noqa: E731
-    ring = copy.createIfcPolyline([corner(*p) for p in ((0, 0), (1, 0), (1, 1), (0, 1), (0, 0))])
-    place = copy.createIfcAxis2Placement3D(copy.createIfcCartesianPoint([c * k for c in at]))
-    solid = copy.createIfcExtrudedAreaSolid(copy.createIfcArbitraryClosedProfileDef("AREA", None, ring), None, copy.createIfcDirection((0.0, 0.0, 1.0)), 1.0 * k)
-    solid.Position = copy.createIfcAxis2Placement3D(copy.createIfcCartesianPoint((0.0, 0.0, 0.0)))
-    body = next(r.ContextOfItems for w in copy.by_type("IfcWall") if w.Representation for r in w.Representation.Representations if r.RepresentationIdentifier == "Body")
-    speck = copy.create_entity("IfcBuildingElementProxy", GlobalId=ifcopenshell.guid.new(), ObjectPlacement=copy.createIfcLocalPlacement(None, place),
-                               Representation=copy.createIfcProductDefinitionShape(None, None, [copy.createIfcShapeRepresentation(body, "Body", "SweptSolid", [solid])]))
-    copy.create_entity("IfcRelContainedInSpatialStructure", GlobalId=ifcopenshell.guid.new(), RelatedElements=[speck],
-                       RelatingStructure=copy.by_type("IfcBuildingStorey")[0])  # the engine counts only what is in a storey
-    return copy
-
-
-def without_speck(g, at, scale):
-    """Take the speck off a section again. The engine names what it cuts, but not the lines of what stands beyond, so by its place."""
-    plane, page = np.array(json.loads(g.getAttribute("ifc:plane"))), np.array(json.loads(g.getAttribute("ifc:matrix3")))
-    q = np.array(at) - plane[:3, 3] * 1000
-    x, y = page[0][2] + q @ plane[:3, 0] / scale, page[1][2] - q @ plane[:3, 1] / scale
-    for path in g.getElementsByTagName("path"):
-        nums = np.array([float(n) for n in re.findall(r"-?\d+(?:\.\d+)?(?:e-?\d+)?", path.getAttribute("d"))])
-        if len(nums) % 2 == 0 and len(nums) and np.all(abs(nums.reshape(-1, 2) - (x, y)) < 0.02 + 2 / scale):
-            path.parentNode.removeChild(path)
-
-
-def from_engine(settings, ifc):
-    """What the drawing engine makes of a model, as a parsed SVG."""
-    import ifcopenshell.draw as draw
-    svg = draw.main(settings, [ifc])
-    if isinstance(svg, str):
-        svg = svg.encode("utf-8")
-    return minidom.parseString(re.sub(rb"&amp;#(\d+);", rb"&#\1;", svg)).documentElement
-
-
-def engine_views(ifc, model, views, scale, own_doors, stairs, north, pipes, solids=((), ()), beams=None, openings=None, machines=(), slopes=()):
+def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=()):
     """Every view as the engine draws it at a scale, cleaned up, in sheet order: (the SVG's attributes, its defs and
     styles, [(group, (kind, name, storey), names of redrawn elements)])."""
-    import ifcopenshell.draw as draw
-    flags = {VIEW_FLAGS[k]: k in views for k in VIEW_FLAGS}
-    settings = draw.draw_settings(width=4000.0, height=4000.0, scale=1.0 / scale, cells=False, space_names=True,
-                                  space_areas=True, door_arcs=True, **flags)
-    root = from_engine(settings, ifc)
-    aside = past_the_walls(root, ifc, model) if "sections" in views else None
-    if aside:
-        settings.auto_elevation = settings.auto_floorplan = False
-        cut_there = lambda r: {g.getAttribute("ifc:name"): g for g in r.childNodes if g.nodeType == 1 and g.getAttribute("class") == "section"  # noqa: E731
-                               and g.getAttribute("ifc:name") not in FACADE}
-        new = cut_there(from_engine(settings, with_speck(ifc, aside)))
-        for name, g in cut_there(root).items():
-            without_speck(new[name], aside, scale)
-            root.replaceChild(root.ownerDocument.importNode(new[name], True), g)
+    root = cutter.svg(scale)
     keep = [n for n in root.childNodes if n.nodeType == 1 and n.tagName in ("defs", "style")]
     found = []
     for g in [n for n in root.childNodes if n.nodeType == 1 and n.tagName == "g"]:
@@ -483,8 +406,7 @@ def engine_views(ifc, model, views, scale, own_doors, stairs, north, pipes, soli
             elif guid in stairs:
                 part.setAttribute("class", part.getAttribute("class") + " blender-mcp-stair")
         redrawn = redraw_tangled(model, g, scale) if info[0] != "elevation" else []
-        if solids[0]:
-            equipment.drop_strips(g, *solids, json.loads(g.getAttribute("ifc:plane")), json.loads(g.getAttribute("ifc:matrix3")), scale)
+        beyond.draw(g, scale)
         equipment.outline(ifc, g)
         if openings and info[0] == "plan":
             low, high, _ = above(model, g, info[2])
@@ -796,7 +718,7 @@ def isometrics(ifc, spec, sheet_size, north):
 def make(ifc, folder, spec, job_id, model_name):
     """Write drawing-<view>.svg files into folder; returns what native.json records about them."""
     spec = spec if isinstance(spec, dict) else {}
-    views = spec.get("views", list(VIEW_FLAGS))
+    views = spec.get("views", list(VIEW_KINDS))
     north = true_north(ifc)
     own_doors = doors_by_storey(ifc) if "plans" in views else {}
     stairs = {p.GlobalId for st in [*ifc.by_type("IfcStair"), *ifc.by_type("IfcRamp")] for p in [st, *(q for r in st.IsDecomposedBy for q in r.RelatedObjects)]}
@@ -804,14 +726,15 @@ def make(ifc, folder, spec, job_id, model_name):
     items = schedule.collect(ifc, model) if spec.get("schedule", "plans" in views) else []
     listed = (schedule.rows(items), items) if items else None
     pipes = pipeplan.collect(ifc) if views else []
-    solids = equipment.solids(ifc, model)
+    beyond = seen.Beyond(ifc)
+    cutter = engine.Engine(ifc, views, beyond.parts, [model.mesh(w) for w in ifc.by_type("IfcWall") if w.Representation])
     beams = beamplan.collect(ifc, model) if "plans" in views else {}
     openings = highwindows.collect(ifc, model) if "plans" in views else {}
     slopes = rampplan.collect(ifc, model) if "plans" in views else []
     machines = equipnames.collect(ifc, model, every=bool(spec.get("equipment"))) if views and spec.get("equipment", bool(equipnames.PLACED)) else []
 
     def draw_at(scale):
-        drawn = engine_views(ifc, model, views, scale, own_doors, stairs, north, pipes, solids, beams, openings, machines, slopes)
+        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes)
         return drawn, lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines)
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
     border = papers.BORDER if sheet_size else FRAME
@@ -841,7 +764,7 @@ def make(ifc, folder, spec, job_id, model_name):
             h = box[3] - box[1] + 2 * (MARGIN + FRAME) + TITLE_H
             y0 = box[1] - MARGIN - FRAME
         x0 = (box[0] + box[2] - w) / 2
-        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (ELEVATION_CSS if kind == "elevation" else ""), x0, y0, w, h)
+        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
         if lay["dims"].childNodes:
             new.appendChild(lay["dims"])

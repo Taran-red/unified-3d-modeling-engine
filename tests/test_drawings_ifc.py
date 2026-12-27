@@ -6,6 +6,7 @@ Needs IfcOpenShell 0.9 (Bonsai's version) in the test's Python; skipped otherwis
 """
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 from xml.dom import minidom
@@ -301,3 +302,118 @@ def test_openings_in_slanting_and_curved_walls_are_dimensioned(tmp_path, version
     assert beside.count(1200) == 1 and len(beside) >= 5 and any(900 <= mm <= 906 for mm in bent)
     assert len(dc.radii(sheets(tmp_path, info)[0])) == 1
     assert dc.dim_problems([d for d in found if d["angled"]], info["scale"], {}) == []
+
+
+def test_an_object_type_changes_nothing_on_the_drawings(tmp_path):
+    """The engine calls whatever has an ObjectType "cut IfcWall" instead of "IfcWall"; Revit writes one on every element."""
+    drawn = {}
+    for typed in (False, True):
+        ifc, _, _ = build(doors=[{"name": "D1", "offset": 1000, "op": "SINGLE_SWING_LEFT", "side": "left"}])
+        if typed:
+            for el in ifc.by_type("IfcElement"):
+                el.ObjectType = "Basic Wall:Exterior 200"
+        folder = tmp_path / str(typed)
+        folder.mkdir()
+        info = draw(ifc, folder, ("plans", "sections"))
+        drawn[typed] = {}
+        for v in info["views"]:
+            root = minidom.parse(str(folder / v["file"])).documentElement
+            found = [g.getAttribute("class") for g in root.getElementsByTagName("g") if g.getAttribute("ifc:guid")]
+            drawn[typed][v["name"]] = (sorted(found), sorted(d["mm"] or 0 for d in dc.dims(root)))
+    assert any("IfcWall" in classes for classes, _ in drawn[False].values())
+    assert drawn[True] == drawn[False]
+
+
+def arched_roof(ifc, storey, sides=24):
+    """A vaulted roof over the 6 x 4 m room as other programs write one out: hundreds of flat faces."""
+    a = np.linspace(0, np.pi, sides + 1)
+    ring = [(2100 - 2300 * np.cos(t), 2700 + 900 * np.sin(t)) for t in a] + [(2100 - 2150 * np.cos(t), 2700 + 750 * np.sin(t)) for t in a[::-1]]
+    stops, n = np.linspace(-200, 6200, 9), len(ring)
+    points = [(float(x), float(y), float(z)) for x in stops for y, z in ring]
+    faces = [t for s in range(len(stops) - 1) for i in range(n) for p, q, r, o in [(s * n + i, s * n + (i + 1) % n, (s + 1) * n + (i + 1) % n, (s + 1) * n + i)]
+             for t in ((p, r, q), (p, o, r))]
+    for s, flip in ((0, False), (len(stops) - 1, True)):
+        for i in range(sides):
+            p, q, r, o = (s * n + k for k in (i, i + 1, n - 2 - i, n - 1 - i))
+            faces += [(p, r, q)[::-1], (p, o, r)[::-1]] if flip else [(p, r, q), (p, o, r)]
+    corner = [ifc.createIfcCartesianPoint(p) for p in points]
+    shell = ifc.createIfcClosedShell([ifc.createIfcFace([ifc.createIfcFaceOuterBound(ifc.createIfcPolyLoop([corner[k] for k in f]), True)]) for f in faces])
+    roof = api.root.create_entity(ifc, ifc_class="IfcRoof", name="Vault")
+    body = next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    api.geometry.assign_representation(ifc, product=roof, representation=ifc.createIfcShapeRepresentation(body, "Body", "Brep", [ifc.createIfcFacetedBrep(shell)]))
+    api.geometry.edit_object_placement(ifc, product=roof, matrix=np.eye(4))
+    api.spatial.assign_container(ifc, products=[roof], relating_structure=storey)
+
+
+def test_a_curved_roof_of_flat_faces_is_drawn_clean(tmp_path):
+    """The edges between the faces of a curve are no lines on a drawing, and what is a line is drawn once."""
+    ifc, storey, _ = build()
+    arched_roof(ifc, storey)
+    info = draw(ifc, tmp_path, ("elevations",))
+    south = next(v for v in info["views"] if v["name"] == "South elevation")
+    _, group = view_group(tmp_path / south["file"])
+    lines = [seg for g in group.getElementsByTagName("g") if g.getAttribute("class") == "projection"
+             for p in g.getElementsByTagName("path") for seg in drawings.equipment.pieces(p.getAttribute("d"))]
+    assert lines
+    ends = np.array(lines).reshape(-1, 2, 2)
+    length = np.linalg.norm(ends[:, 1] - ends[:, 0], axis=1).sum()
+    # the roof 6400 x 900 seen from its side, the front wall below it, and the ends of the two side walls in that wall's face
+    assert length * SCALE == pytest.approx(2 * 6400 + 2 * 900 + 6000 + 4 * 2700, rel=0.02)
+
+
+def test_the_ground_is_a_line_where_a_view_cuts_it(tmp_path):
+    """Files from other programs hold the terrain as the site's own surface: filled like a wall it hides half the plan."""
+    ifc, _, _ = build()
+    site, body = ifc.by_type("IfcSite")[0], next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    p = [ifc.createIfcCartesianPoint(tuple(map(float, q))) for q in ((-3000, -3000, 0), (9000, -3000, 0), (9000, 7000, 0), (-3000, 7000, 0), (3500, 1500, 2000))]
+    faces = [ifc.createIfcFace([ifc.createIfcFaceOuterBound(ifc.createIfcPolyLoop([p[i], p[(i + 1) % 4], p[4]]), True)]) for i in range(4)]
+    api.geometry.assign_representation(ifc, product=site, representation=ifc.createIfcShapeRepresentation(
+        body, "Body", "SurfaceModel", [ifc.createIfcFaceBasedSurfaceModel([ifc.createIfcConnectedFaceSet(faces)])]))
+    api.geometry.edit_object_placement(ifc, product=site)
+    views = draw(ifc, tmp_path, ("plans", "sections"))["views"]
+    for view in [v for v in views if v["kind"] in ("plan", "section")]:
+        root = minidom.parse(str(tmp_path / view["file"])).documentElement
+        ground = [g for g in root.getElementsByTagName("g") if g.getAttribute("class").split()[:1] == ["IfcSite"]]
+        assert ground and ground[0].getElementsByTagName("path"), view["name"]
+        style = "".join(s.firstChild.data for s in root.getElementsByTagName("style"))
+        rules = [r for names, r in re.findall(r"([^{}]+)\{([^}]*)\}", style) if ".IfcSite path" in [n.strip() for n in names.split(",")]]
+        assert rules and "fill: none" in rules[-1] and "stroke: #000" in rules[-1], view["name"]
+
+
+@pytest.mark.parametrize("kind", ["IfcSpatialZone", "IfcVirtualElement"])
+def test_what_is_only_planned_is_not_drawn(tmp_path, kind):
+    """A volume around the whole house, for its gross volume, or an imaginary boundary: no part of the building."""
+    ifc, storey, _ = build()
+    whole = api.root.create_entity(ifc, ifc_class=kind, name="gross volume")
+    body = next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    ring = ifc.createIfcPolyline([ifc.createIfcCartesianPoint((float(x), float(y))) for x, y in ((-500, -500), (6500, -500), (6500, 4500), (-500, 4500), (-500, -500))])
+    solid = ifc.createIfcExtrudedAreaSolid(ifc.createIfcArbitraryClosedProfileDef("AREA", None, ring), None, ifc.createIfcDirection((0.0, 0.0, 1.0)), 3000.0)
+    api.geometry.assign_representation(ifc, product=whole, representation=ifc.createIfcShapeRepresentation(body, "Body", "SweptSolid", [solid]))
+    api.geometry.edit_object_placement(ifc, product=whole)
+    if kind == "IfcVirtualElement":
+        api.spatial.assign_container(ifc, relating_structure=storey, products=[whole])
+    else:
+        api.aggregate.assign_object(ifc, relating_object=ifc.by_type("IfcBuilding")[0], products=[whole])
+    (tmp_path / "with").mkdir(), (tmp_path / "without").mkdir()
+    views = draw(ifc, tmp_path / "with", ("plans", "elevations", "sections"))["views"]
+    ifc.remove(whole)
+    draw(ifc, tmp_path / "without", ("plans", "elevations", "sections"))
+    paths = lambda f: sorted(p.getAttribute("d") for p in minidom.parse(str(f)).getElementsByTagName("path"))  # noqa: E731
+    for view in views:
+        assert paths(tmp_path / "with" / view["file"]) == paths(tmp_path / "without" / view["file"]), view["name"]
+
+
+def test_a_row_that_says_what_the_first_one_says_is_left_out(tmp_path):
+    """Without its south wall one sees the ends of the walls that run away from it: their row and the row of all walls are the same."""
+    ifc, storey, _ = build()
+    body = next(c for c in ifc.by_type("IfcGeometricRepresentationSubContext") if c.ContextIdentifier == "Body")
+    elements.wall(ifc, Resolver(ifc, {}, {"g": storey}), body, {"name": "inner", "start_mm": [3000, 0], "end_mm": [3000, 3800], "thickness_mm": 100,
+                                                               "height_mm": 2700, "container": "$g", "align": "left"})
+    api.root.remove_product(ifc, product=next(w for w in ifc.by_type("IfcWall") if w.Name == "W0"))
+    view = next(v for v in draw(ifc, tmp_path, ("plans",))["views"])
+    dims = [d for d in dc.dims(minidom.parse(str(tmp_path / view["file"])).documentElement) if abs(d["a"][1] - d["b"][1]) < 0.01]
+    rows = {}
+    for d in dims:
+        rows.setdefault(round(float(d["a"][1]), 1), []).append((round(float(min(d["a"][0], d["b"][0])), 1), d["mm"]))
+    said = [sorted(r) for y, r in rows.items() if len(r) > 1]
+    assert said and all(r not in said[:i] for i, r in enumerate(said))

@@ -6,6 +6,7 @@ import shapely
 
 import ifcopenshell.api as api
 
+from common import remove_products
 from moves import SAME, TOL, Move, solids
 
 GAP = 150.0  # mm: a room object that stops this far from the wall still lies beside it
@@ -186,6 +187,5 @@ def remove_wall(ifc, res, f):
     for w in walls:
         for r in list(getattr(w, "HasCoverings", ())):
             ifc.remove(r)
-    for x in dict.fromkeys(going):
-        api.root.remove_product(ifc, product=x)
+    remove_products(ifc, dict.fromkeys(going))
     return {"gone": gone, "rooms": made}

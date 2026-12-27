@@ -49,6 +49,13 @@ and the building), schema validity, and whether Bonsai can load every element. I
 blank. Findings that may be intended (a floating part, a steep stair) are warnings: the job still passes, `run_job` lists
 them, and layout findings are red in the previews.
 
+## Lines beyond the cut
+IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
+an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind
+that face, and what no face hides is drawn. Edges between the strips of a round face are left out, and where two bodies of one object run into
+each other (a couch's arm into its seat) the line in which they meet is added. The engine's own method uses exact solids, and on real files with
+detailed furniture and door handles it ran for hours or crashed.
+
 ## Warm Blender
 Starting Blender and enabling Bonsai takes 6–12 s; the actual work in a job is usually 1–3 s. The server therefore
 keeps two Blender processes started in advance, Bonsai enabled, each waiting to run exactly *one* script and exit. Every

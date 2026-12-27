@@ -482,7 +482,7 @@ def _plan_rows(model, walls, columns, plane):
         rows = [breaks] if 2 < len(breaks) <= MOST else []
         if side in ("bottom", "left"):
             faces = cross_walls([[(*see(*e[:2]), *see(*e[2:])) for e in es] for es in per_wall.values()])
-            if 4 < len(faces) <= MOST:
+            if 4 < len(faces) <= MOST and not (rows and [round(b[0], 1) for b in breaks] == [round(v, 1) for v in faces]):
                 rows.append([(v, None) for v in faces])
             rows.append([(v, None) for v in ((x0, x1) if side == "bottom" else (y0, y1))])
         out[side] = rows

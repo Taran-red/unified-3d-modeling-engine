@@ -9,10 +9,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 import equipment  # noqa: E402
 
-FRONT = np.array([[1, 0, 0, 0], [0, 0, -1, -5], [0, 1, 0, 0], [0, 0, 0, 1]], float)  # looking along +y, from y = -5 m
-PAGE = [[20, 0, 0], [0, 20, 0], [0, 0, 1]]
-
-
 def drum(sides, r=500.0, h=1000.0, at=(0.0, 0.0)):
     turn = np.arange(sides) * 2 * np.pi / sides
     ring = np.stack([at[0] + r * np.cos(turn), at[1] + r * np.sin(turn)], 1)
@@ -29,23 +25,6 @@ def fold(degrees):
     return [(0, 0, 0), (0, 1000, 0), (-1000, 0, 0), (-1000, 1000, 0), (1000 * c, 0, 1000 * s), (1000 * c, 1000, 1000 * s)], [(0, 1, 2), (1, 3, 2), (0, 4, 1), (1, 4, 5)]
 
 
-def view(*lines):
-    doc = minidom.parseString('<svg><g><g class="projection"></g></g></svg>')
-    for line in lines:
-        p = doc.createElement("path")
-        p.setAttribute("d", "M" + " L".join(f"{x},{y}" for x, y in line))
-        doc.getElementsByTagName("g")[1].appendChild(p)
-    return doc.getElementsByTagName("g")[0]
-
-
-def drawn(group):
-    return sorted((a, b) for p in group.getElementsByTagName("path") for a, b in equipment.pieces(p.getAttribute("d")))
-
-
-def upright(x, top=20.0):
-    return [(x, 0.0), (x, -top)]
-
-
 @pytest.mark.parametrize("sides,gentle", [(16, 16), (48, 48), (6, 0), (8, 0)])
 def test_the_strips_of_a_round_face(sides, gentle):
     ends, _, soft = equipment.edges(*drum(sides))
@@ -55,50 +34,6 @@ def test_the_strips_of_a_round_face(sides, gentle):
 def test_one_shallow_fold_is_a_real_corner():
     ends, _, soft = equipment.edges(*fold(20))
     assert len(ends) and not soft.any()
-
-
-def test_lines_between_strips_go_and_outlines_stay():
-    verts, faces = drum(24)
-    uprights = sorted({round(x / 50, 6) for x, y, z in verts[:24] if y < 1e-6})
-    rims = [[(-10.0, 0.0), (10.0, 0.0)], [(-10.0, -20.0), (10.0, -20.0)]]
-    group = view(*[upright(x) for x in uprights], *rims)
-    gone = equipment.drop_strips(group, [(verts, faces)], [], FRONT, PAGE, 50)
-    left = drawn(group)
-    assert gone == len(uprights) - 2 and len(left) == 4
-    assert {round(a[0], 3) for a, b in left if abs(a[0] - b[0]) < 1e-6} == {-10.0, 10.0}
-
-
-def test_only_the_strips_in_a_longer_path_go():
-    verts, faces = drum(24)
-    x = round(verts[17][0] / 50, 6)
-    group = view([(-10.0, 0.0), (x, 0.0), (x, -20.0), (10.0, -20.0)])
-    assert equipment.drop_strips(group, [(verts, faces)], [], FRONT, PAGE, 50) == 1
-    assert len(drawn(group)) == 2
-
-
-def test_another_parts_edge_on_the_same_line_stays():
-    verts, faces = drum(24)
-    x = verts[18][0]  # the middle strip's edge
-    box = [(x, -900, 0), (x, -900, 1000), (x + 300, -900, 0), (x + 300, -900, 1000)], [(0, 1, 2), (1, 3, 2)]
-    group = view(upright(x / 50))
-    assert equipment.drop_strips(group, [(verts, faces)], [box], FRONT, PAGE, 50) == 0
-
-
-def test_a_hidden_edge_on_the_same_line_doesnt_keep_it():
-    verts, faces = drum(24)
-    x = verts[18][0]
-    for near in (100, 900):  # inside the drum, and behind it
-        box = [(x, near, 100), (x, near, 900), (x + 300, near, 100), (x + 300, near, 900)], [(0, 1, 2), (1, 3, 2)]
-        group = view(upright(x / 50))
-        assert equipment.drop_strips(group, [(verts, faces)], [box], FRONT, PAGE, 50) == 1
-
-
-def test_an_edge_in_front_of_the_views_plane_doesnt_keep_it():
-    verts, faces = drum(24)
-    x = verts[18][0]
-    box = [(x, -6000, 0), (x, -6000, 1000), (x + 300, -6000, 0), (x + 300, -6000, 1000)], [(0, 1, 2), (1, 3, 2)]
-    group = view(upright(x / 50))
-    assert equipment.drop_strips(group, [(verts, faces)], [box], FRONT, PAGE, 50) == 1
 
 
 def test_cut_equipment_is_an_outline_over_what_lies_behind_it():
@@ -159,6 +94,46 @@ def test_a_lost_outline_is_found(lost):
     assert any("has no line" in p for p in look([s for i, s in enumerate(OUTLINE) if i != lost]))
 
 
+def bar(top):
+    """A 600 mm long bar seen from above, its upper side the line `top` of (x, height)."""
+    rim = [*top, (top[-1][0], -900.0), (top[0][0], -900.0)]
+    n, v = len(rim), [(x, y, z - 100.0) for y in (0.0, 600.0) for x, z in rim]
+    low, sides = n - 1, [t for i in range(n) for j in [(i + 1) % n] for t in ((i, n + j, j), (i, n + i, n + j))]
+    ends = [t for i in range(n - 2) for t in ((low, i, i + 1), (n + low, n + i + 1, n + i))]
+    return np.array(v), np.array(sides + ends)
+
+
+def along(top, at):
+    ends = [((x, 0), (x, 600)) for x in (top[0][0], top[-1][0], *at)]
+    return ec.line_problems("T", {"T": bar(top)}, np.array([*ends, *(((top[0][0], y), (top[-1][0], y)) for y in (0, 600))], float), 100)
+
+
+def test_a_groove_too_narrow_for_a_look_has_its_lines():
+    """Two table leaves with 3 mm between them, at 1:100: looks 15 mm apart miss it, and its lines are right all the same."""
+    top = [(0, 0), (501, 0), (502.5, -1.5), (504, 0), (1000, 0)]
+    assert along(top, (501, 502.5, 504)) == []
+    assert any("only curves" in p for p in along(top, (501, 502.5, 504, 250)))
+
+
+def test_a_sheet_seen_edge_on_is_a_line():
+    """A tree made of two paper sheets that cross: the one that points at the viewer has no width, and shows all the same."""
+    v = [(0, 0, -500), (1000, 0, -500), (1000, 600, -500), (0, 600, -500), (507, 0, -900), (507, 600, -900), (507, 600, -100), (507, 0, -100)]
+    parts = {"T": (np.array(v, float), np.array([(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7)]))}
+    lines = [((x, 0), (x, 600)) for x in (0, 1000)] + [((0, y), (1000, y)) for y in (0, 600)]
+    assert ec.line_problems("T", parts, np.array([*lines, ((507, 0), (507, 600))], float), 100) == []
+    assert any("only curves" in p for p in ec.line_problems("T", parts, np.array([*lines, ((300, 0), (300, 600))], float), 100))
+    behind = {"T": (np.array(v, float) - [(0, 0, 450 if i > 3 else 0) for i in range(8)], parts["T"][1])}
+    assert any("only curves" in p for p in ec.line_problems("T", behind, np.array([*lines, ((507, 0), (507, 600))], float), 100))
+
+
+def test_an_edge_rounded_over_a_few_mm_is_no_corner():
+    turn = np.radians(np.arange(-40, 41, 16))
+    soft = [(0, -400), *((500 + 8 * np.sin(a), 8 * np.cos(a)) for a in turn), (1000, -400)]
+    assert along(soft, ()) == []
+    assert any("has no line" in p for p in along([(0, -400), (500, 0), (1000, -400)], ()))  # a sharp one needs its line
+    assert along([(0, -400), (500, 0), (1000, -400)], (500,)) == []
+
+
 def test_what_stands_in_front_hides_the_outline():
     post = slab(300, 700, -900, -700, -100, 1100)
     lines = [((-500, 0), (-500, 1000)), ((-500, 0), (300, 0)), ((-500, 1000), (300, 1000)), ((300, -100), (300, 1100)), ((700, -100), (700, 1100))]
@@ -171,3 +146,15 @@ def test_the_material_a_view_cuts():
     points = ec.material(seen(v, 5000), f, 50)
     assert len(points) > 20 and (np.abs(points[:, 0]) < 480).all() and (points[:, 1] > 20).all() and (points[:, 1] < 980).all()
     assert len(ec.material(seen(v), f, 50)) == 0, "not cut: it stands behind the plane"
+
+
+def test_seams_between_cushions_are_not_a_fill():
+    """Looked at exactly on two crossing 0.25 mm lines a couch is black; what is really filled is dark all around too."""
+    gray = np.ones((100, 100))
+    gray[49:52, :] = gray[:, 49:52] = 0.0  # 5 pixels to a mm
+    gray[70:90, 70:90] = 0.0
+    px = lambda p: (p[0] * 5, p[1] * 5)  # noqa: E731
+    seams, fill = np.array([(10, 4), (4, 10), (10, 10), (10, 13)], float), np.array([(15, 15), (16, 16), (17, 15), (16, 14.8)], float)
+    assert ec.dark_share(gray, px, seams) == 0
+    assert ec.dark_share(gray, px, fill) == 1
+    assert ec.dark_share(gray, px, np.concatenate([seams, fill])) == 0.5

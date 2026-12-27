@@ -204,3 +204,14 @@ def test_a_mesh_is_read_once(monkeypatch):
     el = type("El", (), {"id": lambda self: 7})()
     assert model.mesh(el) == ([[0, 0, 0], [1000, 0, 0], [0, 1000, 0]], [(0, 1, 2)])
     assert sorted(reads) == ["faces", "verts"]
+
+
+def test_a_thin_line_between_two_pixels_can_be_seen():
+    """On a large sheet 0.13 mm is a quarter of a pixel: spread over two, each is only a little grey."""
+    px = lambda p: (p[0], p[1])  # noqa: E731
+    gray = np.ones((60, 60))
+    gray[10:12, :] = 0.86  # one line, half on either row
+    gray[30, :] = 0.93  # a shade nobody sees
+    assert dc.line_ink(gray, px, (5, 10.5), (55, 10.5)) == 1.0
+    assert dc.line_ink(gray.T, px, (10.5, 5), (10.5, 55)) == 1.0
+    assert dc.line_ink(gray, px, (5, 30), (55, 30)) == 0.0

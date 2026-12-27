@@ -167,6 +167,17 @@ def test_a_wall_along_the_plan_is_left_to_the_other_rows():
     assert sheet([body], [(0, holes[0])]) == [] == wrong([], [body], [(0, holes[0])])
 
 
+def test_a_straight_wall_with_mitred_corners_is_no_slanting_wall():
+    wall = ring((0, 0), (1500, 0), (1500, 400), (400, 400)) + ring((4300, 0), (5000, 0), (4600, 400), (4300, 400))
+    assert wrong([], [wall], [(0, ring((1500, -50), (4300, -50), (4300, 450), (1500, 450)))]) == []
+
+
+def test_a_wall_of_almost_only_windows_is_no_slanting_wall():
+    """Between its windows there are stubs, shorter than the wall is thick."""
+    stubs = [slanting((x, 0), (x + 90, 0), 200)[0] for x in (0, 1000, 2000)]
+    assert angled.along_plan([e for s in stubs for e in split(s)])
+
+
 def test_it_measures_from_the_corner_that_can_be_seen():
     """The slanting wall runs into two others: its row starts at their faces, not at its own hidden ends."""
     left, right = slanting((300, -3000), (300, 3000), 300)[0], slanting((3400, 6000), (3400, -1000), 200)[0]  # x 0..300 and 3400..3600

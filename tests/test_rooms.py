@@ -175,6 +175,22 @@ def test_numbers_stay_off_labels_doors_and_each_other():
     assert not (x["box"][0] < y["at"] < x["box"][2]) and not (y["box"][1] < x["at"] < y["box"][3])
 
 
+def test_a_closet_full_of_its_own_name_gets_no_numbers_over_it():
+    walls = [rect(0, 0, 1700, 100), rect(1600, 100, 1700, 1600), rect(0, 1600, 1700, 1700), rect(0, 100, 100, 1600)]
+    label = (250, 350, 1450, 1350)
+    for texts in ([label], [label, (100, 100, 1600, 400), (100, 1300, 1600, 1600)]):
+        for d in rooms.dimension(walls, [], texts=texts, scale=100):
+            assert not any(rooms._over(d["box"], t) for t in texts)
+
+
+def test_a_narrow_room_goes_without_a_size_that_reads_badly():
+    """1.7 m at 1:100 with its name and a stair drawn all over it: a line there would run along a tread, and none is needed."""
+    walls = [rect(0, 0, 1900, 100), rect(1800, 100, 1900, 4000), rect(0, 4000, 1900, 4100), rect(0, 100, 100, 4000)]
+    treads = [(x, 100, x, 4000) for x in range(150, 1800, 100)]
+    assert not [d for d in rooms.dimension(walls, [], texts=[(700, 1900, 1200, 2200)], lines=treads, scale=100) if d["way"] == "y"]
+    assert [d for d in rooms.dimension(walls, [], texts=[(700, 1900, 1200, 2200)], scale=100) if d["way"] == "y"]
+
+
 def test_a_space_too_small_for_its_number_is_left_out():
     duct = [rect(0, 0, 3000, 100), rect(0, 600, 3000, 700), rect(0, 100, 100, 600), rect(2900, 100, 3000, 600)]
     assert rooms.dimension(duct, [], scale=100) == []  # 5 mm of paper: a line and its number would sit on the walls
@@ -315,3 +331,12 @@ def test_dimension_lines_in_a_narrow_hall_stay_apart():
     assert close == []
     lengths = [round(d["b"] - d["a"]) for d in found if d["way"] == "x"]
     assert 6400 in lengths and lengths.count(900) == 3  # the hall's own length, and each door of 900
+
+
+def test_a_door_between_glazed_rooms_can_be_checked():
+    """Windows in both outside walls, right beside the inner wall: there the check meets no wall at all."""
+    walls = [rect(0, 0, 9000, 200), rect(8800, 200, 9000, 2500), rect(8800, 5500, 9000, 7800), rect(0, 7800, 9000, 8000), rect(0, 200, 200, 2500),
+             rect(0, 5500, 200, 7800), rect(0, 3950, 4000, 4050), rect(4900, 3950, 9000, 4050)]
+    holes = [door(8800, 2500, 9000, 5500), door(0, 2500, 200, 5500), door(4000, 3950, 4900, 4050)]
+    count, wrong = dc.room_problems([], cut_edges(walls), cut_edges([h["edges"] for h in holes]), [(1, 0), (0, -1)], 100, [((40.0, -45.0), 3, 1, (1, 0))])
+    assert count == 2 and any("900" in w for w in wrong)

@@ -254,7 +254,26 @@ def cut(verts, faces, origin, normal, u, w):
         area += (p[0] * q[1] - q[0] * p[1]) / 2
         ends += [p, q]
     ends = np.array(ends)
+    spots, turns = np.unique(np.round(ends, 2), axis=0, return_inverse=True)
+    turns = turns.reshape(-1, 2)
+    if (np.bincount(turns[:, 0], minlength=len(spots)) != np.bincount(turns[:, 1], minlength=len(spots))).any():
+        area = _odd_area(ends.reshape(-1, 2, 2))  # the pieces don't run on from each other: some faces are wound the wrong way round
     return {"lo": ends.min(0), "hi": ends.max(0), "area": abs(area), "ends": ends}
+
+
+def _odd_area(pieces):
+    """What loose pieces of outline enclose, whichever way they run: inside is where a line from outside has crossed an odd number of them."""
+    (x0, y0), (x1, y1) = pieces[:, 0].T, pieces[:, 1].T
+    levels, total = np.unique(pieces[..., 1]), 0.0
+    for low, high in zip(levels, levels[1:]):
+        at = (low + high) / 2
+        on = (y0 > at) != (y1 > at)
+        x = np.sort(x0[on] + (at - y0[on]) * (x1[on] - x0[on]) / (y1[on] - y0[on]))
+        if len(x) % 2:  # a face that is there twice
+            x = x[np.r_[True, np.diff(x) > 0.01]]
+        n = len(x) // 2 * 2
+        total += float((x[1:n:2] - x[:n:2]).sum()) * (high - low)
+    return total
 
 
 def through(plane, lo, hi, inset=150):
@@ -324,6 +343,35 @@ def _boxes_meet(p, q):
         if abs((c - e) @ axis) >= reach:
             return False
     return True
+
+
+def reach(parts, origin, normal, u, w):
+    """(lowest, highest) (u, w) in mm of all that lies beyond a view's plane, parts it cuts only as far as they do; None when nothing does."""
+    flat = []
+    for verts, faces in parts:
+        side = (verts - origin) @ normal
+        if side.min() < 0:
+            flat.append(np.stack([verts @ u, verts @ w], 1)[side < 0])
+            edge = cut(verts, faces, origin, normal, u, w) if side.max() > 0 else None
+            if edge:
+                flat.append(np.array([edge["lo"], edge["hi"]]))
+    return (np.concatenate(flat).min(0), np.concatenate(flat).max(0)) if flat else None
+
+
+def directions(found):
+    """The directions a sheet is dimensioned in, each from its longest line: the rounded ends of a short one point a little off."""
+    ways = []
+    for d in sorted(found, key=lambda d: -float(np.linalg.norm(d["b"] - d["a"]))):
+        run = (d["b"] - d["a"]) / max(np.linalg.norm(d["b"] - d["a"]), 1e-9)
+        if not any(abs(run @ np.array(o)) > 0.99999 for o in ways):
+            ways.append(tuple(run))
+    return ways
+
+
+def places(way, walls, holes=()):
+    """Where walls and openings begin and end along a direction: [n, 2, 2] pieces of their outlines, on paper. Between two windows side by
+    side there is no wall, and still an edge."""
+    return [float(v) for e in (*walls, *holes) for v in np.asarray(e, float).reshape(-1, 2) @ np.array(way)]
 
 
 def dim_problems(found, scale, edges):
@@ -467,8 +515,8 @@ def line_ink(gray, px, a, b, samples=40):
     for k in range(samples):
         x, y = (int(round(v)) for v in a + (b - a) * (k + 0.5) / samples)
         near = gray[max(0, y - 1):y + 2, max(0, x - 1):x + 2]
-        seen += near.size > 0 and near.min() < 0.85
-    return seen / samples
+        seen += near.size > 0 and (near.min() < 0.85 or any((2 - a - b).max(initial=0) > 0.2 for a, b in ((near[1:], near[:-1]), (near[:, 1:], near[:, :-1]))))
+    return seen / samples  # a thin line on a large sheet may be spread over two pixels, each only a little grey
 
 
 def path_ink(gray, px, line):
@@ -701,7 +749,8 @@ def room_problems(found, walls, holes, ways, scale, labels):
                 depth = min((s * (m - face) for m in met if s * (m - face) > 1), default=0)
                 beyond = sorted((face, face + s * 14 * scale))
                 met = _met(everything, face + s * 5 * scale, k)
-                fits |= depth > 15 * scale and not any(_near(t, axes, scale, k, (met[0], met[-1]), *beyond) for t in labels)
+                row = (met[0], met[-1]) if len(met) else (a, b)  # glass on both sides: no wall at all along here
+                fits |= depth > 15 * scale and not any(_near(t, axes, scale, k, row, *beyond) for t in labels)
                 rows += [d for d in inside.get((room_at(k, (a + b) / 2, face + s * 2 * cell), k), ()) if 0 < s * (d[2] - face) < 12 * scale]
             width = [d for d in rows if abs(d[0] - a) < 2.5 and abs(d[1] - b) < 2.5]
             corner = any(abs(d[0] - b) < 2.5 or abs(d[1] - a) < 2.5 for w in width for d in rows if abs(d[2] - w[2]) < 1)
@@ -841,7 +890,7 @@ def angled_problems(angled, found, walls, holes, ways, scale, labels):
         run = w[:, 1] - w[:, 0]
         size = np.hypot(*run.T)
         along = sum(size[np.abs(run @ np.array(v)) > 0.99999 * size].sum() for v in ways)
-        if along > 0.98 * size.sum():
+        if along > 0.5 * size.sum():  # what is left are mitred corners
             continue
         shapes[n] = _shape(w)
         if shapes[n] is None:

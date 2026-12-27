@@ -25,6 +25,34 @@ two are equal. Sizes: S (one sitting), M (a new operation with its check), L (se
 
 ## Next
 
+**What it is for** (owner, 2026-12-27): mostly large factories, warehouses, process plants and the infrastructure around them; houses are the smaller use.
+So an industrial item goes before one about houses, new operations are tried on an industrial building first, and "large" means
+halls of 100 m and more with thousands of parts.
+
+### Factories, warehouses and plants
+
+What works for them today: pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
+size), level or sloping; equipment from STEP files with nozzles, clearances, names and a list; `grid` and `repeat` loops; clash checks.
+
+| # | Item | Why | Done when | Size |
+|---|---|---|---|---|
+| 1 | **Grid lines** (A, B, C / 1, 2, 3) | Every industrial drawing is read by its grid; today columns can be repeated on one, but the lines and names are neither in the model nor on the sheets | A job sets up a named grid (`IfcGrid`), places things at "B/4", and plans, sections and elevations show the lines, bubbles and bay sizes; the check finds each column on its line | M |
+| 2 | **Steel hall in one step** | A warehouse frame is now dozens of separate columns and beams worked out by hand | Span, bays, eaves height and pitch give portal frames with haunches and base plates, eaves beams and bracing, measured again by the check; no strength is calculated | L |
+| 3 | **Purlins, side rails and cladding** | A hall without a skin has no elevations and no quantities | Roof and wall sheeting or sandwich panels on purlins and rails, with openings for doors, windows and rooflights, areas in the quantities | L |
+| 4 | **Foundations and floor** | Columns and machines stand on nothing | Pad and strip footings, ground beams, floor slab with joints, machine bases, pits, trenches and bund walls; a foundation plan | M |
+| 5 | **Industrial doors and loading docks** | Swing doors only | Sectional, roller and sliding doors with their symbols on plans and in the schedule; dock levellers, canopies, the door's headroom kept free | M |
+| 6 | **Pipe racks, and many lines at once** | Lines are routed one by one and don't know each other | A rack with levels and bays, lines side by side at a set spacing, branches down to equipment, supports on the rack | L |
+| 7 | **Platforms, walkways and ladders** | Access to tanks and valves is part of every plant | Grating platforms on steel, with railings, toe boards, stairs, ladders with cages; headroom checked; mezzanine floors the same way | L |
+| 8 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
+| 9 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
+| 10 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
+| 11 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
+| 12 | **Site and general arrangement plans** | A plant is several buildings, roads, yards and pipe bridges | One plan of the whole site at 1:500 or 1:1000 with coordinates; a building too long for one sheet split over several with match lines | L |
+| 13 | **Models of 10,000 parts and more** | About 5,000 is the end with all drawings, and a plant has more | A 10,000 part hall with pipework is built, checked and drawn within the time limit, memory measured | L |
+| 14 | **Real industrial files from other programs** | The nine real files tried so far are houses, offices and small sites | At least three plant, warehouse or steel files (Tekla, plant design tools) open, are changed and drawn. Needs files: the owner's, or their OK to download open ones | M |
+
+### Other open items
+
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
 | 1 | **Other operating systems: a first real run** | The code is written for macOS and Linux and that layer is tested on Windows, but no job has been run on either | The full test suite and one job with drawings pass on a Linux machine, then on a Mac, and the README says so. Needs such a machine: ask the owner | M |

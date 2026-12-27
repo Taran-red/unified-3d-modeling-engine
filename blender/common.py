@@ -61,6 +61,59 @@ def placement(resolver, feature):
     return matrix_mm(loc, rot)
 
 
+PLANNED = ("IfcVirtualElement", "IfcSpatialZone", "IfcExternalSpatialElement")
+
+
+def planned(ifc):
+    """The classes, as far as this IFC version has them, of volumes and boundaries that are only planned with: no drawing shows them."""
+    import ifcopenshell
+    schema = ifcopenshell.schema_by_name(ifc.schema_identifier)
+    return [c for c in PLANNED if c.lower() in {d.name().lower() for d in schema.entities()}]
+
+
+def remove_products(ifc, products):
+    """Take elements out. A place that others are measured from can't go before they do: what is left of those goes at the end."""
+    import ifcopenshell.api as api
+    unused = lambda: {p.id() for p in ifc.by_type("IfcLocalPlacement") if not ifc.get_total_inverses(p)}  # noqa: E731
+    before = unused()
+    for el in products:
+        api.root.remove_product(ifc, product=el)
+    while left := unused() - before:
+        for i in left:
+            place = ifc.by_id(i)
+            axis = place.RelativePlacement
+            ifc.remove(place)
+            if axis and not ifc.get_total_inverses(axis):
+                parts = [p for p in ifc.traverse(axis) if p.id() != axis.id()]
+                ifc.remove(axis)
+                for p in parts:
+                    if not ifc.get_total_inverses(p):
+                        ifc.remove(p)
+
+
+def meetings(model, changed, old):
+    """Pairs of elements with a changed one in them: {"into": running through each other, "cross": the same by their faces, which also finds
+    a wall that ends exactly level with the floor it runs through, "near": touching}."""
+    import multiprocessing
+    import ifcopenshell.geom
+    els = [e for e in model.by_type("IfcElement") if e.GlobalId in old and old[e.GlobalId]["kind"] != "opening"]
+    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
+    it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), model, multiprocessing.cpu_count(), include=els)
+    if it.initialize():
+        while True:
+            tree.add_element(it.get())
+            if not it.next():
+                break
+    mine = [e for e in els if e.GlobalId in changed]
+    pairs = lambda hits: {tuple(sorted(model.by_id(x.id()).GlobalId for x in (h.a, h.b))) for h in hits}  # noqa: E731
+    into = pairs(tree.clash_intersection_many(mine, els, tolerance=0.001, check_all=True)) if mine else set()
+    cross = pairs(tree.clash_collision_many(mine, els, allow_touching=False)) if mine else set()
+    near = pairs(tree.clash_clearance_many(mine, els, clearance=0.005, check_all=True)) if mine else set()
+    held = lambda p: old[p[0]]["host"] == p[1] or old[p[1]]["host"] == p[0]  # noqa: E731  a door in its own wall
+    free = lambda found: {p for p in found if p[0] != p[1] and not held(p)}  # noqa: E731
+    return {"into": free(into), "cross": free(cross), "near": {p for p in near | into if p[0] != p[1]}}
+
+
 def quantify(ifc, elements, rules):
     """ifc5d's quantities. A layer or section without a material has no weight: IfcOpenShell 0.9 falls over it, so say so in its place."""
     import ifc5d.qto as qto

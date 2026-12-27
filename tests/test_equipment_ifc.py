@@ -78,7 +78,8 @@ def test_tanks_are_clean_outlines_and_walls_stay_filled(tmp_path, version, prefi
     assert cut >= 2 and looked >= 1
 
 
-def test_the_engine_alone_draws_every_strip(tmp_path, monkeypatch):
-    monkeypatch.setattr(equipment, "drop_strips", lambda *a, **k: 0)
+def test_lines_between_the_strips_would_be_found(tmp_path, monkeypatch):
+    real = equipment.edges
+    monkeypatch.setattr(equipment, "edges", lambda *a: (lambda ends, normals, soft: (ends, normals, soft & False))(*real(*a)))
     p = tank_room("IFC4", "MILLI")
     assert any("only curves" in w for _, _, lines, parts in looks(p, tmp_path) for w in ec.line_problems("Low tank", parts, lines, 50))

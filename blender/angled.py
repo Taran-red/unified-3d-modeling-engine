@@ -157,6 +157,10 @@ def faces(edges):
 
 def along_plan(edges):
     """Is this a straight wall along x or y? The other rows measure those."""
+    size = [(abs(e[2] - e[0]), abs(e[3] - e[1])) for e in edges]
+    whole = sum(math.hypot(*s) for s in size)
+    if whole and sum(max(s) for s in size if min(s) < 2e-4 * max(s)) > 0.99 * whole:
+        return True  # nothing in it slants, also when its windows leave only stubs of it
     f = faces(edges)
     return bool(f) and not f[0].curved and min(abs(f[0].along)) < 2e-4
 

@@ -10,6 +10,7 @@ if tuple(int(x) for x in ifcopenshell.version.split(".")[:2]) < (0, 9):
     pytest.skip(f"needs IfcOpenShell 0.9 (this is {ifcopenshell.version})", allow_module_level=True)
 
 import ifcopenshell.api as api  # noqa: E402
+import ifcopenshell.geom  # noqa: E402
 import ifcopenshell.util.element as ue  # noqa: E402
 import ifcopenshell.util.placement as up  # noqa: E402
 import ifcopenshell.util.unit as uu  # noqa: E402
@@ -177,6 +178,20 @@ def test_a_window_doesnt_come_out_behind_a_column_or_through_the_gable():
     make("column", "post", container="$g", at_mm=[4600, 370], height_mm=2800, profile="HEA120")
     with pytest.raises(ValueError, match="post"):
         change(ifc, "window", by_mm=[-600, 0])
+
+
+def test_a_hole_that_is_part_of_the_walls_own_shape_is_named():
+    """Other programs may write a wall as finished faces, holes and all, and still list its openings."""
+    ifc, make = house(roof=None)
+    wall = named(ifc, "gsouth")
+    shape = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), wall).geometry
+    k, tri = 1 / uu.calculate_unit_scale(ifc), np.array(shape.faces).reshape(-1, 3)
+    corner = [ifc.createIfcCartesianPoint((p * k).tolist()) for p in np.array(shape.verts).reshape(-1, 3)]
+    faces = [ifc.createIfcFace([ifc.createIfcFaceOuterBound(ifc.createIfcPolyLoop([corner[i] for i in t]), True)]) for t in tri.tolist()]
+    wall.Representation.Representations = [ifc.createIfcShapeRepresentation(body(ifc), "Body", "Brep", [ifc.createIfcFacetedBrep(ifc.createIfcClosedShell(faces))])]
+    for more in ({"by_mm": [300, 0]}, {"width_mm": 600}):
+        with pytest.raises(ValueError, match="own shape"):
+            change(ifc, "window", **more)
 
 
 def test_a_window_in_a_gable_stays_under_its_slopes():

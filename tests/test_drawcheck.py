@@ -77,6 +77,17 @@ def ring_prism(points, height=3000):
 L_SHAPE = [(0, 0), (6000, 0), (6000, 2000), (2000, 2000), (2000, 5000), (0, 5000)]
 
 
+@pytest.mark.parametrize("wrong", [(), (0,), (0, 5), (2, 3, 7), tuple(range(12))])
+def test_faces_wound_the_wrong_way_round_dont_change_a_cut(wrong):
+    """Files from other programs hold walls with some of their faces inside out."""
+    v = np.array([(x, y, z) for x in (5000, 6000) for y in (7000, 7200) for z in (0, 3000)], float)
+    f = np.array([(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)])
+    f[list(wrong)] = f[list(wrong)][:, ::-1]
+    for faces in (f, np.concatenate([f, f[2:4]])):  # and some faces twice
+        part = dc.cut(v, faces, np.array([0, 0, 1200.0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]))
+        assert part["area"] == pytest.approx(1000 * 200)
+
+
 def test_a_cut_is_measured_where_the_plane_is():
     v, f = ring_prism(L_SHAPE)
     x, y, z = np.eye(3)
@@ -176,3 +187,32 @@ def test_drawn_lines_are_read_per_outline():
     g = minidom.parseString('<g><g class="IfcStair"><path d="M0,0 L10,0 L10,5 Z M40,40 L50,40"/></g></g>').documentElement
     got = {tuple(map(float, (*p, *q))) for p, q in dc.drawn_lines(g)}
     assert got == {(0, 0, 10, 0), (10, 0, 10, 5), (10, 5, 0, 0), (40, 40, 50, 40)}
+
+
+def test_directions_come_from_the_longest_dimensions():
+    """A building turned 37 degrees: 165 mm at 1:200 is 0.8 mm of paper, and its rounded ends point a little off."""
+    c, s = np.cos(np.radians(37.123)), np.sin(np.radians(37.123))
+    def line(at, size, way):
+        a = np.array(at, float)
+        return {"a": np.round(a, 4), "b": np.round(a + np.array(way) * size, 4)}
+    found = [line((10, 10), 0.825, (c, s)), line((60, 90), 0.41, (-s, c)), line((0, 0), 170, (c, s)), line((5, 80), 90, (-s, c))]
+    ways = dc.directions(found)
+    assert len(ways) == 2
+    assert all(min(abs(np.array(w) @ v) for v in ((-s, c), (c, s))) < 1e-6 for w in ways)
+
+
+def test_a_window_beside_a_window_has_edges_without_a_wall_between():
+    wall = np.array([[(0, 0), (1000, 0)], [(4000, 0), (5000, 0)]], float)
+    holes = [np.array([[(x, 0), (x + 1500, 0)]], float) for x in (1000, 2500)]
+    assert sorted(set(dc.places((1.0, 0.0), [wall], holes))) == [0, 1000, 2500, 4000, 5000]
+
+
+def test_the_reach_of_what_a_plan_looks_down_on():
+    """Above the walls a plan is placed by its outermost points: the ground's edge counts, and a roof the plane cuts only as far as it is below."""
+    faces = np.array([(0, 1, 2), (0, 2, 3)])
+    ground = np.array([(-5000, -2000, 0), (9000, -2000, 0), (9000, 4000, 0), (-5000, 4000, 0)], float)
+    roof = np.array([(0, 0, 2000), (20000, 0, 7000), (20000, 1000, 7000), (0, 1000, 2000)], float)
+    above = roof + (0, 90000, 9000)
+    low, high = dc.reach([(ground, faces), (roof, faces), (above, faces)], np.array([0, 0, 6000.0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]))
+    assert low.tolist() == [-5000, -2000] and high == pytest.approx([16000, 4000])
+    assert dc.reach([(above, faces)], np.array([0, 0, 6000.0]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])) is None

@@ -25,7 +25,7 @@ MATERIALS = (("IfcSlab ROOF", (0.23, 0.065, 0.04), 0.8, 0), ("IfcRoof", (0.23, 0
              ("IfcPipe", (0.12, 0.30, 0.24), 0.4, 0.4), ("IfcValve", (0.45, 0.07, 0.04), 0.4, 0.2),
              ("IfcFurni", (0.35, 0.22, 0.12), 0.7, 0))
 OTHER = ("other", (0.42, 0.44, 0.46), 0.5, 0.2)
-HIDDEN = ("IfcOpeningElement", "IfcVirtualElement", "IfcAnnotation", "IfcSpace", "IfcGrid", "IfcSite")
+HIDDEN = ("IfcOpeningElement", "IfcVirtualElement", "IfcAnnotation", "IfcSpace", "IfcSpatialZone", "IfcExternalSpatialElement", "IfcGrid", "IfcSite")
 
 
 def camera(pts, view, aspect, field):

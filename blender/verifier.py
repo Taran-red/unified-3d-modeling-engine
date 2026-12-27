@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, enable_bonsai, progress, quantities_si, render_preview, render_sheet,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, planned, progress, quantities_si, render_preview, render_sheet,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
@@ -34,7 +34,8 @@ def check(name, fn):
         ok, detail = fn()
         checks[name] = {"ok": bool(ok), **detail}
     except Exception as exc:
-        checks[name] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        at = traceback.extract_tb(exc.__traceback__)[-1]
+        checks[name] = {"ok": False, "error": f"{type(exc).__name__}: {exc} ({Path(at.filename).name}, line {at.lineno})"}
 
 
 import numpy as np  # noqa: E402
@@ -158,7 +159,7 @@ def c_moves():
     every = {**new, **old}
     was, now = meetings(base, changed, every), meetings(ifc, changed, every)
     name = lambda g: every[g]["name"]  # noqa: E731
-    problems += [f"{name(a)} now runs into {name(b)}" for a, b in sorted(now["into"] - was["into"])
+    problems += [f"{name(a)} now runs into {name(b)}" for a, b in sorted(now["into"] - was["into"] - was["cross"])
                  if ({a, b} & roof or partcheck.newly_into((a, b), old, found["fresh"])) and mc.depth(new[a], new[b]) > mc.NEAR]
     went = {w for s in steps for w in s["walls"]} | set(found["along"]) | took
     held = {x for p in now["near"] for g, x in (p, p[::-1]) if g in found["fresh"]}  # stands against what is left of the wall, or an end wall
@@ -192,7 +193,7 @@ def c_new_storey():
     changed = {*twins.values(), *found["raised"]}
     moved_ids.update(ifc.by_guid(g).id() for g in changed if ifc.by_guid(g).is_a("IfcElement"))
     every = {**new["shapes"], **old["shapes"]}
-    hits = sc.new_collisions(meetings(base, set(old["shapes"]), every)["into"], meetings(ifc, changed, every)["into"], old, new, made["pairs"])
+    hits = sc.new_collisions((lambda m: m["into"] | m["cross"])(meetings(base, set(old["shapes"]), every)), meetings(ifc, changed, every)["into"], old, new, made["pairs"])
     stays, warnings = {x["guid"] for x in made["left_out"]}, list(found["warnings"])
     for a, b in hits:
         line = f"{every[a]['name']} now runs into {every[b]['name']}"
@@ -295,7 +296,7 @@ def c_openings():
     fills = {e for e, o in old["hole"].items() if o in holes} | {g for m in native["changed_openings"] for g in m["fills"]}
     changed = fills & new["shapes"].keys() & old["shapes"].keys()
     moved_ids.update(ifc.by_guid(g).id() for g in changed)
-    was = meetings(base, changed, old["shapes"])["into"]
+    was = (lambda m: m["into"] | m["cross"])(meetings(base, changed, old["shapes"]))
     for a, b in sorted(meetings(ifc, changed, new["shapes"])["into"] - was):
         line = f"{new['shapes'][a]['name']} now runs into {new['shapes'][b]['name']}"
         (warnings if {a, b} & free else problems).append(line)
@@ -342,25 +343,6 @@ def named_in(value):
             pass
     inside = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
     return [e for x in inside for e in named_in(x)]
-
-
-def meetings(model, changed, old):
-    """Pairs of elements with a changed one in them: {"into": running through each other, "near": touching}."""
-    import multiprocessing
-    els = [e for e in model.by_type("IfcElement") if e.GlobalId in old and old[e.GlobalId]["kind"] != "opening"]
-    tree = ifcopenshell.geom.tree(backend="opencascade.trianglebvh")
-    it = ifcopenshell.geom.iterator(ifcopenshell.geom.settings(), model, multiprocessing.cpu_count(), include=els)
-    if it.initialize():
-        while True:
-            tree.add_element(it.get())
-            if not it.next():
-                break
-    mine = [e for e in els if e.GlobalId in changed]
-    pair = lambda h: tuple(sorted(model.by_id(x.id()).GlobalId for x in (h.a, h.b)))  # noqa: E731
-    into = {pair(h) for h in tree.clash_intersection_many(mine, els, tolerance=0.001, check_all=True)} if mine else set()
-    near = {pair(h) for h in tree.clash_clearance_many(mine, els, clearance=0.005, check_all=True)} if mine else set()
-    held = lambda p: old[p[0]]["host"] == p[1] or old[p[1]]["host"] == p[0]  # noqa: E731  a door in its own wall
-    return {"into": {p for p in into if p[0] != p[1] and not held(p)}, "near": {p for p in near | into if p[0] != p[1]}}
 
 
 def stale_quantities(el, m):
@@ -733,16 +715,13 @@ def sheet_dimensions(root, kind, storey, pieces, extents, place, solid, gray, px
     walls = {g: e for g, e in pieces.items() if ifc.by_guid(g).is_a("IfcWall")}
     solidly = walls or pieces
     corners = np.array([place(p) for e in solidly.values() for p in e]) if solidly else np.zeros((0, 2))
-    ways, edges, angled = [], {}, [d for d in found if d["angled"]]
+    edges, angled = {}, [d for d in found if d["angled"]]
     square, radii = [d for d in found if not d["angled"]], dc.radii(root)
-    for d in square:
-        run = (d["b"] - d["a"]) / max(np.linalg.norm(d["b"] - d["a"]), 1e-9)
-        if not any(abs(run @ np.array(o)) > 0.99999 for o in ways):
-            ways.append(tuple(run))
+    ways = dc.directions(square)
     levels = [(st.Name or "Storey", float(placement_mm(st)[2, 3])) for st in ifc.by_type("IfcBuildingStorey")]
     if kind == "plan":
         for way in ways:
-            edges[way] = list(corners @ np.array(way))
+            edges[way] = dc.places(way, [corners], [[place(p) for p in e] for _, _, e in holes_cut])
             if not walls:  # a grid of columns is dimensioned to its middles
                 edges[way] += [float((np.array([place(p) for p in e]) @ np.array(way)).min() + (np.array([place(p) for p in e]) @ np.array(way)).max()) / 2
                                for e in pieces.values()]
@@ -851,7 +830,7 @@ def c_drawings():
     import ifcopenshell.util.placement as up
     import ifcopenshell.util.unit as uu
     spec = job["outputs"]["drawings"]
-    wanted = spec.get("views", list(dr.VIEW_FLAGS)) if isinstance(spec, dict) else list(dr.VIEW_FLAGS)
+    wanted = spec.get("views", list(dr.VIEW_KINDS)) if isinstance(spec, dict) else list(dr.VIEW_KINDS)
     info = native.get("drawings") or {}
     scale = info.get("scale") or (spec.get("scale", 100) if isinstance(spec, dict) else 100)
     views = info.get("views", [])
@@ -880,7 +859,7 @@ def c_drawings():
         m = np.array(json.loads(group.getAttribute("ifc:plane")))
         return m[:3, 0], m[:3, 1]
 
-    drawn = [p for p in ifc.by_type("IfcProduct") if p.Representation and p.is_a() not in NOT_LOADED]
+    drawn = [p for p in ifc.by_type("IfcProduct") if p.Representation and p.is_a() not in {*NOT_LOADED, "IfcSpatialZone", "IfcExternalSpatialElement"}]
     sheet, layout = folder / "drawings.png", folder / "sheet_layout.json"
     gray, boxes, inks = None, {}, {}
     if sheet.is_file() and layout.is_file():
@@ -992,21 +971,21 @@ def c_drawings():
                                     f"paper, its cut is {want:.1f})")
             def cut_here(el):
                 return solid(el)[0] is not None and dc.cut(*solid(el), plane[:3, 3] * 1000, plane[:3, 2], u, w) is not None
-            if not fits and view["kind"] == "section" and not any(cut_here(e) for c in FITTED for e in ifc.by_type(c)):
-                # it runs between everything, as in a grid of columns: compare what stands beyond it instead
-                beyond = [v for e in ifc.by_type("IfcElement") if not e.is_a("IfcFeatureElement") for v in [solid(e)[0]]
-                          if v is not None and ((v - plane[:3, 3] * 1000) @ plane[:3, 2]).max() < 0]
+            if not fits and not any(cut_here(e) for c in FITTED for e in ifc.by_type(c)):
+                # it runs between everything, as in a grid of columns or above a roof: compare what lies beyond it instead
+                hidden = tuple(planned(ifc))
+                beyond = [m for e in (*ifc.by_type("IfcElement"), *ifc.by_type("IfcSite")) if not e.is_a("IfcFeatureElement") and not any(e.is_a(c) for c in hidden)
+                          for m in [solid(e)] if m[0] is not None and len(m[0])]
+                flat = dc.reach(beyond, plane[:3, 3] * 1000, plane[:3, 2], u, w)
                 shown = np.array([q for p_ in group.getElementsByTagName("path") for q in dc.path_vertices(p_.getAttribute("d"))])
-                if not beyond or not len(shown):
+                if flat is None or not len(shown):
                     problems.append(f"{view['name']}: nothing to check")
                 else:
-                    flat = np.concatenate(beyond)
-                    flat = np.stack([flat @ u, flat @ w], 1)
-                    err = float(np.abs(np.ptp(shown, axis=0) * scale - np.ptp(flat, axis=0)).max())
+                    err = float(np.abs(np.ptp(shown, axis=0) * scale - (flat[1] - flat[0])).max())
                     row.update(checked=0, beyond=len(beyond), size_err_mm=round(err, 1))
                     if err > DRAW_TOL * scale:
                         problems.append(f"{view['name']}: drawn extent differs from the model by {err:.0f} mm")
-                    a, b = float(shown[:, 0].min() - flat[:, 0].min() / scale), float(shown[:, 1].max() + flat[:, 1].min() / scale)
+                    a, b = float(shown[:, 0].min() - flat[0][0] / scale), float(shown[:, 1].max() + flat[0][1] / scale)
             elif not fits:
                 problems.append(f"{view['name']}: no cut wall, column or slab to check")
             else:
@@ -1089,9 +1068,9 @@ def c_drawings():
                     label = " ".join(t.toxml() for t in g.getElementsByTagName("tspan"))
                     m = re.search(r">([\d.]+)\s*m(?:²|&#178;|<)", label)
                     verts, tri = shape_mm(ifc.by_guid(g.getAttribute("ifc:guid")))
+                    at_cut = dc.cut(verts, tri, plane[:3, 3] * 1000, plane[:3, 2], u, w)  # a stairwell may be another size on each floor
                     a_, b_, c_ = verts[tri[:, 0]], verts[tri[:, 1]], verts[tri[:, 2]]
-                    nz = np.cross(b_ - a_, c_ - a_)[:, 2] / 2
-                    footprint = float(nz[nz > 0].sum()) / 1e6
+                    footprint = float(at_cut["area"] if at_cut else np.abs(np.cross(b_ - a_, c_ - a_)[:, 2]).sum() / 4) / 1e6
                     printed = float(m.group(1)) if m else None
                     good = printed is not None and abs(printed - footprint) <= 0.01 + 0.001 * footprint
                     areas.append({"space": g.getAttribute("ifc:name"), "printed_m2": printed, "model_m2": round(footprint, 3), "ok": good})
@@ -1808,7 +1787,7 @@ def c_equipment():
                                   for x, y in (view["px"](view["place"](q)) for q in spots)]))
             if wall and dark < 0.5:
                 problems.append(f"{view['name']}: {e.Name} is cut but not filled")
-            if not wall and dark > 0.4:
+            if not wall and dark > 0.4 and ec.dark_share(sheets["gray"], view["px"], [np.asarray(view["place"](q), float)[:2] for q in spots]) > 0.4:
                 problems.append(f"{view['name']}: {e.Name} is filled in like a wall")
         pieces = [p_ for g in view["group"].getElementsByTagName("g") if g.getAttribute("class") == "projection" for q in g.getElementsByTagName("path")
                   for run in q.getAttribute("d").split("M")[1:] for v in [[tuple(map(float, c.split(","))) for c in re.findall(r"[-\d.e]+,[-\d.e]+", run)]] for p_ in zip(v, v[1:])]

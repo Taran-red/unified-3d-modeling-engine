@@ -115,6 +115,8 @@ class Change:
             outline = self._seen(self.f.along(self.m.mesh[wall.id()][0]), self.m.mesh[wall.id()][1])
             x0, bottom, x1, top = outline.bounds
             what = _name(self.el)
+            if shapely.box(a[0], a[2], b[0], b[2]).buffer(-1).intersection(outline).area < 0.1 * (b[0] - a[0]) * (b[2] - a[2]):
+                raise ValueError(f"the hole of {what} is part of {_name(wall)}'s own shape, which the other program wrote with its holes already in it, so it can't be changed")
             if z[0] < bottom - 0.5:
                 raise ValueError(f"{what} would start {bottom - z[0]:.0f} mm below {_name(wall)}")
             if z[1] > top + 0.5:

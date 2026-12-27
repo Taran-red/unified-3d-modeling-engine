@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stepparts  # noqa: E402
-from common import Measured, Resolver, cli, matrix_mm, placement, progress, quantify, quantities_si, write_json  # noqa: E402
+from common import Measured, Resolver, cli, matrix_mm, placement, progress, quantify, quantities_si, remove_products, write_json  # noqa: E402
 
 START = time.time()
 folder, job = cli()
@@ -231,7 +231,7 @@ def op_insert_assembly(f_):
 def op_remove(f_):
     el = res.element(f_["element"])
     removed.append(el.GlobalId)
-    api.root.remove_product(ifc, product=el)
+    remove_products(ifc, [el])
     for k in [k for k, v in aliases.items() if v is el]:
         del aliases[k]
 
