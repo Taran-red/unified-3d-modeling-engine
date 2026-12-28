@@ -31,6 +31,8 @@ import highwindows
 import isometric
 import listsheets
 import paper as papers
+import pid
+import pidmodel
 import pipeplan
 import pipeviews
 import pipework
@@ -777,6 +779,19 @@ def line_rows(folder):
     return [(kind, rows) for kind, path in both if path.is_file() for rows in [list(csv.DictReader(path.open(encoding="utf-8", newline="")))] if rows]
 
 
+def process_diagram(ifc, folder, spec):
+    """The P&ID of the job's lines: (its document, what pid.sheet() gave), or None when the job doesn't ask for one."""
+    if not spec.get("pid"):
+        return None
+    import vesselwork
+    tags = {r["Line"]: r["Tag"] for kind, rows in line_rows(folder) if kind == "lines" for r in rows}
+    runs = [{"name": run["name"], "tag": tags.get(run["name"]), "meets": run["meets"], "pieces": [{**p, "el": g} for p, g in zip(run["pieces"], run["els"])]}
+            for run in pipework.RUNS.values()]
+    want = pidmodel.netlist(runs, spec["pid"], lambda g: ifc.by_guid(g).Name or ifc.by_guid(g).is_a(), vesselwork.MADE.get)
+    doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
+    return doc, pid.sheet(doc, want, spec["paper"] if spec.get("paper") in papers.SIZES else "A4", TITLE_H)
+
+
 def isometrics(ifc, spec, sheet_size, north):
     """One sheet per line of pipe: [(line, its document, what isometric.sheet() gave)], and why others have none: {name: why}. The lines this
     job made, or every one in the model when the job asks for isometrics itself. A3 or larger, unless the job names a paper size."""
@@ -838,7 +853,8 @@ def make(ifc, folder, spec, job_id, model_name):
         equipnames.write_csv(folder / "equipment.csv", machine_rows)
     lists = equipnames.pages(machine_rows, sheet_size[2] - 2 * (border + papers.PAD) - TITLE_H if sheet_size else math.inf) if machine_rows else []
     line_pages = [(kind, page) for kind, rows in line_rows(folder) for page in listsheets.pages(rows, sheet_size[2] - 2 * (border + papers.PAD) - TITLE_H if sheet_size else math.inf)]
-    total, out, used = len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + len(runs), [], set()
+    diagram = process_diagram(ifc, folder, spec)
+    total, out, used = len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + bool(diagram) + len(runs), [], set()
     for sheet, ((g, (kind, name, storey), redrawn), lay) in enumerate(zip(found, laid), 1):
         file = f"drawing-{slug(name)}.svg"
         n = 2
@@ -968,6 +984,20 @@ def make(ifc, folder, spec, job_id, model_name):
         used.add(file)
         (folder / file).write_text(doc.toxml(), encoding="utf-8")
         out.append({"file": file, "kind": "list", "name": name, "storey": None, "elements": len(page), "paper_mm": [round(w, 1), round(h, 1)]})
+    flat = len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + bool(diagram)
+    if diagram:
+        doc, drawn = diagram
+        name, (w, h) = "Piping and instrumentation diagram", drawn["size"]
+        new = empty_sheet(doc, attributes, [], pid.CSS, 0.0, 0.0, w, h)
+        for g in drawn["groups"]:
+            new.appendChild(g)
+        new.appendChild(sheet_note(doc, drawn["note"], papers.BORDER + 2, h - papers.BORDER - TITLE_H - 1.5))
+        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, flat, total)]
+        new.appendChild(title_block(doc, papers.BORDER, papers.BORDER, w - papers.BORDER, h - papers.BORDER, name, fields, f"{model_name}   job {job_id}", None))
+        file = f"drawing-{slug(name)}.svg"
+        used.add(file)
+        (folder / file).write_text(doc.toxml(), encoding="utf-8")
+        out.append({"file": file, "kind": "pid", "name": name, "storey": None, "elements": len(drawn["places"]), "paper": drawn["paper"], "paper_mm": [round(w, 1), round(h, 1)]})
     for n, (line, doc, drawn) in enumerate(runs, 1):
         name, (w, h) = f"{line['name']} isometric", drawn["size"]
         new = empty_sheet(doc, attributes, [], isometric.CSS, 0.0, 0.0, w, h)
@@ -978,7 +1008,7 @@ def make(ifc, folder, spec, job_id, model_name):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(drawn["note"]))
         new.appendChild(note)
-        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + n, total)]
+        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, flat + n, total)]
         new.appendChild(title_block(doc, papers.BORDER, papers.BORDER, w - papers.BORDER, h - papers.BORDER, name, fields, f"{model_name}   job {job_id}", None))
         file, k = f"drawing-{slug(name)}.svg", 2
         while file in used:

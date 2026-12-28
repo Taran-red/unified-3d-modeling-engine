@@ -20,7 +20,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
 
 ## 3. Writing a job (`schemas/job.schema.json`, examples in `jobs/examples/`)
 - `job_id`: `<project>-<thing>-r<N>`. A changed job always gets a new id (-r2, -r3). Same id + same content = cache hit.
-- `document_type`: `ifc_new` (first feature `new_project`) or `ifc_edit` (first feature `open_model`).
+- `document_type`: `ifc_new` (first feature `new_project`) or `ifc_edit` (first feature `open_model`). A single machine part (housing, bracket, shaft) is `part`,
+  a job of another shape that makes an exact STEP file: read `get_skill("machine-parts")`. An IFC job can then take it in with
+  `{"kind": "step", "job": "<its job_id>"}`.
 - Units: job numbers are **mm**. `location_mm`, `elevation_mm`, `size` are mm. Arguments to `api` calls are in
   **SI metres** as IfcOpenShell expects: write lengths as `{"mm": 3000}` (also works on nested lists such as polylines)
   and parameters as `{"param": "height"}` or `{"mm": {"param": "height"}}`.
@@ -345,6 +347,12 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     Each `pipe` run also gets a piping isometric (`drawing-p-101-isometric.svg`): lengths, heights, ends, supports, numbered parts and
     a bill of materials. It isn't to scale: say so, and never measure from it. `"isometrics": false` leaves them out; `true` draws every
     line in the model whose pieces are joined through ports. "has no isometric" in the warnings says which line has none and why.
+    `"pid": true` adds a P&ID of the job's pipe runs, taken from the model (equipment, line numbers, flow from `from` to `to`, valves, branches). So draw each
+    pipe in the direction of flow. Give an object to add what the model doesn't say: `"equipment": {"P-1": "pump"}` (STEP parts are boxes otherwise),
+    `"control_valves"`, `"instruments": [{"tag": "LT-101", "on": "V-1"}]`, `"signals": [{"from": "LT-101", "to": "LIC-101"}]`, `"open_ends"`. Never invent
+    instruments or control loops: ask what there is. When the user has a P&ID already, copy its lines from that diagram into `validation.pid`
+    (`{"equipment": [...], "lines": [{"line", "size", "from", "to", "has": [{"tag": "HV-1", "kind": "gate"}, "P-2", "reducer"]}]}`): the `pid_match` check names every
+    difference between it and the model. Never copy it from your own job, and when they differ ask the user which one is right.
     Sheets are standard paper, one size for the whole set (an isometric may be larger): by default the smallest of A4 to A0 that holds every view at
     the scale. `"paper": "A3"` names one: leave `scale` out and the finest usual scale that fits is chosen (good when the
     user only says "on A3"); give both and the job fails with what would fit if it doesn't. `"paper": "fit"` cuts each

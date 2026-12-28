@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-tank-farm-r2",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "A small tank farm: two storage tanks of 45 m3 in a bund that holds 50 m3 with them in it, a lying buffer vessel, an upright vessel on legs and a silo on a skirt, all from their sizes, joined by three pipes, with the P&ID of them: a level transmitter on the buffer vessel sets the valve in the line to it. The lines are compared with a diagram written out by hand. Sizes only: nothing is calculated for pressure or strength.",
+  "parameters": {"line_z": 1500, "upper_z": 3400},
+  "dependencies": {},
+  "outputs": {"model": "demo-tank-farm.ifc", "quantities": true, "drawings": {"title_block": {"client": "Example client", "status": "Preliminary"}, "pid": {
+    "equipment": {"T-1": {"kind": "tank", "name": "Water tank"}, "T-2": {"kind": "tank", "name": "Water tank"}, "V-1": {"kind": "drum", "name": "Buffer vessel"}, "V-2": {"kind": "vessel", "name": "Hot water vessel"}},
+    "control_valves": ["HV-1"],
+    "instruments": [{"tag": "LT-101", "on": "V-1"}, {"tag": "LIC-101", "place": "dcs"}, {"tag": "TI-201", "line": "P-3"}, {"tag": "PI-101", "line": "P-1", "after": "HV-1"}],
+    "signals": [{"from": "LT-101", "to": "LIC-101"}, {"from": "LIC-101", "to": "HV-1", "kind": "pneumatic"}]}}},
+  "features": [
+    {"op": "new_project", "name": "Tank farm", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}]},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-1000, -1500], [26000, -1500], [26000, 12500], [-1000, 12500]], "depth_mm": 250, "top_mm": 0, "as": "paving"},
+    {"op": "bund", "name": "Tank bund", "floor": "$paving", "at_mm": [5500, 4000], "size_mm": [11000, 6500], "height_mm": 1200, "wall_mm": 200, "holds_m3": 50, "material": "C30/37"},
+    {"op": "vessel", "name": "T-1", "kind": "tank", "container": "$grade", "at_mm": [3000, 4000], "diameter_mm": 3600, "shell_mm": 4500, "wall_mm": 6, "bottom": "flat", "top": "cone",
+     "holds_m3": 45, "material": "S235", "nozzles": [{"name": "N1", "size": "DN100", "on": "shell", "at_mm": {"param": "line_z"}, "angle_deg": 270}, {"name": "N2", "size": "DN80", "on": "top", "off_mm": 900, "angle_deg": 90}], "as": "t1"},
+    {"op": "vessel", "name": "T-2", "kind": "tank", "container": "$grade", "at_mm": [8000, 4000], "diameter_mm": 3600, "shell_mm": 4500, "wall_mm": 6, "bottom": "flat", "top": "cone",
+     "holds_m3": 45, "material": "S235", "nozzles": [{"name": "N1", "size": "DN100", "on": "shell", "at_mm": {"param": "line_z"}, "angle_deg": 0}, {"name": "N2", "size": "DN80", "on": "top", "off_mm": 900, "angle_deg": 90}], "as": "t2"},
+    {"op": "vessel", "name": "V-1", "kind": "vessel", "container": "$grade", "at_mm": [14000, 4000], "diameter_mm": 1600, "shell_mm": 4500, "wall_mm": 10, "bottom": "elliptical", "top": "elliptical",
+     "support": {"saddles": true, "height_mm": {"param": "line_z"}}, "material": "P265GH", "nozzles": [{"name": "N1", "size": "DN100", "on": "bottom"}, {"name": "N2", "size": "DN80", "on": "shell", "at_mm": 3800, "angle_deg": 90}], "as": "v1"},
+    {"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [22000, 4000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8, "bottom": "dished", "top": "dished",
+     "support": {"legs": 4, "height_mm": 1200}, "material": "P265GH", "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": {"sum": [{"param": "upper_z"}, -1200]}, "angle_deg": 180}, {"name": "N2", "size": "DN80", "on": "bottom"}], "as": "v2"},
+    {"op": "vessel", "name": "S-1", "kind": "silo", "container": "$grade", "at_mm": [22000, 9500], "diameter_mm": 3000, "shell_mm": 6000, "wall_mm": 6, "bottom": "cone", "cone_deg": 60, "outlet_mm": 300, "top": "cone",
+     "support": {"skirt": true, "height_mm": 3200}, "holds_m3": 45, "material": "S235"},
+    {"op": "pipe", "name": "P-1", "container": "$grade", "size": "DN100", "from": {"on": "$t2", "facing": "+x"}, "to": {"on": "$v1", "facing": "-x"},
+     "valves": [{"name": "HV-1", "kind": "gate", "near_mm": [11400, 4000, {"param": "line_z"}]}], "supports": {}, "as": "p1",
+     "data": {"service": "PW", "spec": "A1", "fluid": "Process water", "design_bar": 10, "design_c": 60, "operating_bar": 3, "operating_c": 20}},
+    {"op": "pipe", "name": "P-2", "container": "$grade", "size": "DN100", "from": {"on": "$t1", "facing": "-y"}, "via": [{"y_mm": 1500}, {"x_mm": 12400}], "to": {"on": "$p1", "near_mm": [12400, 4000, {"param": "line_z"}], "facing": "-y"},
+     "valves": [{"name": "HV-2", "kind": "gate", "near_mm": [11600, 1500, {"param": "line_z"}]}], "supports": {}, "as": "p2",
+     "data": {"service": "PW", "spec": "A1", "fluid": "Process water", "design_bar": 10, "design_c": 60, "operating_bar": 3, "operating_c": 20}},
+    {"op": "pipe", "name": "P-3", "container": "$grade", "size": "DN80", "from": {"on": "$v1", "facing": "+z"}, "via": [{"z_mm": {"param": "upper_z"}}], "to": {"on": "$v2", "facing": "-x"}, "supports": {}, "as": "p3",
+     "data": {"service": "HW", "number": 201, "spec": "A1", "fluid": "Hot water", "design_bar": 10, "design_c": 110, "operating_c": 90, "insulation": {"kind": "H", "thickness_mm": 50}}}
+  ],
+  "validation": {"expect_counts": {"IfcTank": 5, "IfcDistributionSystem": 3, "IfcValve": 2},
+    "pid": {"equipment": ["T-1", "T-2", "V-1", "V-2", "S-1"], "lines": [
+      {"line": "P-1", "size": "DN100", "from": "T-2", "to": "V-1", "has": [{"tag": "HV-1", "kind": "gate"}, "P-2"]},
+      {"line": "P-2", "size": "DN100", "from": "T-1", "to": "P-1", "has": [{"tag": "HV-2", "kind": "gate"}]},
+      {"line": "P-3", "size": "DN80", "from": "V-1", "to": "V-2", "has": []}]}}
+}

@@ -36,8 +36,9 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/railings.py", "blender/railcheck.py", "blender/ramps.py", "blender/rampcheck.py", "blender/rampplan.py", "blender/schedule.py", "blender/schedulecheck.py",
           "blender/framing.py", "blender/framecheck.py", "blender/gridplan.py", "blender/gridcheck.py", "blender/halls.py", "blender/racks.py", "blender/rackcheck.py", "blender/platforms.py", "blender/vessels.py", "blender/vesselwork.py", "blender/vesselcheck.py", "blender/linelist.py", "blender/linelistcheck.py", "blender/listsheets.py", "blender/platformcheck.py", "blender/pipespans.py", "blender/pits.py", "blender/pitcheck.py", "blender/pitplan.py", "blender/docks.py", "blender/dockcheck.py", "blender/gates.py", "blender/gatecheck.py", "blender/gateplan.py", "blender/joints.py", "blender/jointcheck.py", "blender/hallcheck.py", "blender/cladding.py", "blender/claddingcheck.py", "blender/footings.py", "blender/footcheck.py", "blender/foundationplan.py", "blender/foundationcheck.py",
           "blender/piping.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
-          "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py",
-          "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py"]
+          "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
+          "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
+          "blender_mcp/partjob.py", "sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py"]
 
 
 class Rejected(ValueError):
@@ -54,7 +55,7 @@ def resolve_dependencies(job: dict) -> tuple[dict, dict]:
     """Return (pinned job, {name: source path}). Pins sha256 for every dependency; rejects mismatches."""
     pinned = json.loads(json.dumps(job))
     sources, problems = {}, []
-    for name, dep in pinned["dependencies"].items():
+    for name, dep in pinned.get("dependencies", {}).items():
         if "job" in dep:
             prior = _state.RUNS / dep["job"]
             state_path = prior / "job_state.json"
@@ -182,9 +183,16 @@ def place_exact(folder: Path, exported: dict, name: str) -> str | None:
     return shorten(run.stderr.decode(errors="replace")[-800:]) if run.returncode else None
 
 
+def part_command(script, attempt):
+    """A part needs no Blender: the CAD kernel is in our own Python."""
+    return [sys.executable, "-I", str(ROOT / "sidecar" / script), str(attempt)]
+
+
 def declared_outputs(job):
     """Extra files a job's outputs ask for; each must exist and be non-empty to publish."""
     out = job["outputs"]
+    if job["document_type"] == "part":
+        return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else [])
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
@@ -214,6 +222,8 @@ def summary(job_id: str, state: dict, folder: Path | None = None) -> dict:
         warnings = {k: c["warnings"] for k, c in ev.get("checks", {}).items() if c.get("warnings")}
         if warnings:  # nothing failed on these, but the agent should look and say so
             out["warnings"] = warnings
+        if ev.get("measured"):
+            out["measured"] = ev["measured"]
         if ev.get("error"):
             out["verifier_error"] = shorten(ev["error"], 800)
     nat_path = base / "native.json"
@@ -227,7 +237,7 @@ def summary(job_id: str, state: dict, folder: Path | None = None) -> dict:
     files = {}
     if base.is_dir():
         for p in sorted(base.iterdir()):
-            if p.suffix in (".ifc", ".png", ".step", ".stp", ".csv", ".bcf", ".pdf") and p.is_file():
+            if p.suffix in (".ifc", ".png", ".step", ".stp", ".stl", ".csv", ".bcf", ".pdf") and p.is_file():
                 files[p.name] = str(p)
         for name in ("evidence.json", "worker.log", "verify.log"):
             if (base / name).is_file():
@@ -262,6 +272,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
     except Rejected as exc:
         return {"job_id": job["job_id"], "status": "rejected", "problems": exc.problems}
     fingerprint = digest(pinned)
+    part = pinned["document_type"] == "part"
     _state.RUNS.mkdir(exist_ok=True)
     folder = job_dir(job["job_id"])
     folder.mkdir(exist_ok=True)
@@ -304,9 +315,9 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 refresh(path, state, "blocked", "budget_or_circuit_breaker", input_hash=fingerprint)
                 return summary(job["job_id"], state)
             refresh(path, state, "preflight", "host_and_inputs", input_hash=fingerprint, engine=engine)
-            if probe is None:
+            if probe is None and not part:
                 warm.prepare(2)  # worker and verifier, warming from now on; the first one also answers the host probe
-            host = (probe or hostmod.probe)()
+            host = {"status": "PASS"} if part else (probe or hostmod.probe)()
             if host.get("status") != "PASS":
                 refresh(path, state, "blocked", "host_precondition", host=host)
                 return summary(job["job_id"], state)
@@ -332,7 +343,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 return summary(job["job_id"], state)
             t1 = time.time()
             try:
-                code, timed_out = bounded(hostmod.blender_command(ROOT / "blender" / "worker.py", attempt),
+                code, timed_out = bounded(part_command("make_part.py", attempt) if part else hostmod.blender_command(ROOT / "blender" / "worker.py", attempt),
                                           attempt / "worker.log", worker_timeout, progress)
             except NotStarted as exc:
                 return not_started(exc)
@@ -376,7 +387,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 except Exception as exc:  # the verifier's dxf check fails and passes this on
                     atomic(attempt / "dxf_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
             try:
-                vcode, vtimed = bounded(hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
+                vcode, vtimed = bounded(part_command("check_part.py", attempt) if part else hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
                                         attempt / "verify.log", verify_timeout, progress)
             except NotStarted as exc:
                 return not_started(exc)

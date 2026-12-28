@@ -30,7 +30,7 @@ So an industrial item goes before one about houses, new operations are tried on 
 halls of 100 m and more with thousands of parts.
 
 **The goal** (owner, 2026-12-28): an agent with free tools (Blender, Bonsai and the open CAD kernel that is already installed) does the work that today needs paid programs for drafting, plant
-design, mechanical parts and engineering diagrams. The order: P2 to P4 below, then M1 to M3 (*Mechanical parts and assemblies*, where nothing exists yet), then the rest of the plant list with the
+design, mechanical parts and engineering diagrams. The order: P2 and P3 below, then M2 and M3 (*Mechanical parts and assemblies*), then the rest of the plant list with the
 diagrams, then buildings and warehouses.
 
 ### Plant design
@@ -41,8 +41,7 @@ order. All of it is written from published standards. Not possible here: changin
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
 | P2 | **Pipe specs** | Second part (specs, PN10, PN40, class 300, gaskets and bolts are done): socket welded and threaded small lines, olets, blind flanges, and short radius bends; valve lengths for PN40, which weren't in a table we could read | A DN25 socket welded line with an olet on a DN100 header is built, measured and listed | M |
-| P3 | **P&ID sheets** | Equipment, lines, valves, instruments, signal lines and connectors to other sheets, laid out from the job, as SVG, PDF and DXF with tags | A P&ID of the plant room is drawn, reads well, and every tag and connection on it is checked | L |
-| P4 | **P&ID against the 3D model** | What is on one and not on the other: equipment, lines, valves, sizes, order along the line, direction | Six planted differences are each named | M |
+| P3 | **More on P&IDs** | The first part is done (a sheet from the job's pipe runs, with instruments and signals). Left: relief valves, control stations, interlocks, more than three lines on a pump, placing equipment by hand, several sheets for one plant, off-page flags that name each other | A plant on two sheets has flags that match, and every tag on both is checked | M |
 | P5 | **Control valves and instruments** | Control valves with actuator and bypass, relief valves, gauges and transmitters on their lines; another valve in the same place in one step | A control valve station is one step, joined and measured | L |
 | P6 | **Pumps, heat exchangers and columns from sizes** | Like `vessel`: a pump with motor and base plate, a shell and tube exchanger, a tall column, and equipment put together from simple shapes, all with nozzles | A unit with column, condenser, drum and two pumps needs no STEP file | L |
 | P7 | **Isometrics in full** | Gaskets and bolts, weld numbers, cut pieces with their ends, spools, flow arrows, insulation, messages, design data in the title block, revisions; a long line on several sheets | A line of 30 m with a control valve station gives sheets that a fabricator could check pipe by pipe | L |
@@ -59,12 +58,11 @@ Already here: clash checks, clearances, quantities, DXF of every sheet, title bl
 
 ### Mechanical parts and assemblies
 
-Today a machine part has to come as a STEP file from another program. The CAD kernel in the server's own Python makes exact solids and STEP files, so parts can be made here, with a check that measures
-the finished file by itself.
+Parts from sketches and features are done (M1). Left of it: threads as a helix, free-form surfaces, drafts, gear teeth, lettering, several radii in one rounding, sweeps of other shapes than a round bar, and
+measuring an edge that an earlier rounding made.
 
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
-| M1 | **Parts from sketches and features** | A job of its own kind: sketches with sizes, then extrude, revolve, sweep, loft, holes (plain, countersunk, threaded as data), fillets, chamfers, shells, ribs and patterns, driven by parameters; out as STEP, and STL for printing | A flanged bearing housing is made from a job, changed by one parameter, and its sizes, volume, mass and holes are measured from the STEP file | L |
 | M2 | **Part drawings** | Front, top, side and section views in first or third angle, hidden and centre lines, dimensions, hole notes, tolerances, surface finish and form tolerances, on a sheet with a title block, as SVG, PDF and DXF | A workshop could make the housing from its sheet: every feature has a size, none twice, and each is checked against the solid | L |
 | M3 | **Assemblies** | Parts placed by mates (faces flush, axes in line, distances), standard bolts, nuts, washers and bearings, clashes and gaps, a parts list with balloons, an exploded view, mass and centre of gravity | A gearbox on a base frame with its motor and coupling: all mates measured, no clash, list equal to the parts | L |
 | M4 | **Welded frames and sheet metal** | Frames from profiles with mitres, gussets and a cut list; bent plate with its flat pattern as DXF for cutting | A machine frame with cut list; a bracket whose flat pattern folds back to the part | L |
@@ -264,6 +262,10 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-28 | Machine parts from sketches and features (M1): `document_type: "part"` | The hand-made tests passed, then 100 random parts found about ten faults in the check, and jobs that should have been refused: a wall felt for in too few directions, a corner where two roundings meet, a spline whose curvature can't be read at its joints, a kernel that answers wrong beside a spline face. Random parts and planted wrong numbers come first from now on |
+| 2026-12-28 | P&ID against the 3D model (P4): `validation.pid` | Eight planted differences were each named. The first real sheet showed what no check looked for: a line of the symbol list ran over the frame. It is checked now |
+| 2026-12-28 | Outlines of equipment on drawings up to 8 times faster | Joining 25,000 triangles took seconds for each view; only the lines without a triangle on both sides can be on the edge. The quick way failed on the first real vessel: slivers a few thousandths of a mm wide. Try such things on a real model before calling them done |
+| 2026-12-28 | P&ID sheets (first part of P3): `drawings.pid` | Drawing the symbols was easy, finding room for them wasn't: 1 in 20 random small plants was refused until lines with instruments kept their distance from others. Random plants, laid out and read back by the checker, found what hand-made tests didn't |
 | 2026-12-28 | Pipe specs (first part of P2): `pipe_specs`, PN10, PN40 and class 300, gaskets and bolts in `pipes.csv` | PN10, PN16 and PN40 flanges have the same face in small sizes, so a face alone can't say which it is: the job has to name it, and only the length of the neck tells PN40 from the others |
 | 2026-12-28 | Line data, line numbers, line list and valve list (P1) | The first list gave only the long line numbers, while plans say P-1: a reader couldn't go from one to the other. Lists now show both |
 | 2026-12-28 | Tanks, vessels and silos from sizes (`vessel`) | The check said that two pipe supports touched no floor, though they stood exactly on it: the geometry library overlooks a small plate in the middle of one large triangle. Contact is now also measured directly |

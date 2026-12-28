@@ -104,9 +104,42 @@ def _shape(tri, spot, hi, box):
     """What a piece of equipment covers on paper, as far as the box around what shows of it."""
     tri = tri[tri[:, :, 2].min(1) < hi]
     flat = np.array([spot(q) for q in tri.reshape(-1, 3)], float).reshape(-1, 3, 2)
-    a, b = flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0]
-    flat = flat[np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > 1e-6]  # seen on edge
-    return shapely.union_all(shapely.polygons(flat), grid_size=0.001).intersection(shapely.box(*box)) if len(flat) else shapely.box(*box)
+    whole = outline(flat)
+    return shapely.box(*box) if whole.is_empty else whole.intersection(shapely.box(*box))
+
+
+def outline(tri):
+    """The shape that triangles (n x 3 x 2, paper mm) cover together. A line with a triangle on each side can't be on its edge, so only the others are
+    looked at: a vessel of 25,000 triangles leaves a few hundred lines, where joining the triangles took seconds for each view."""
+    tri = np.round(tri, 3)
+    a, b = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    turn = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    tri, turn = tri[np.abs(turn) > 1e-9], turn[np.abs(turn) > 1e-9]  # not the ones seen on edge
+    if not len(tri):
+        return shapely.Polygon()
+    p, q, left = np.concatenate([tri[:, [0, 1, 2]].reshape(-1, 2)]), np.concatenate([tri[:, [1, 2, 0]].reshape(-1, 2)]), np.repeat(turn > 0, 3)
+    back = (p[:, 0] > q[:, 0]) | ((p[:, 0] == q[:, 0]) & (p[:, 1] > q[:, 1]))
+    lines, which = np.unique(np.where(back[:, None], np.hstack([q, p]), np.hstack([p, q])), axis=0, return_inverse=True)
+    which, left = which.ravel(), left != back
+    both = np.zeros(len(lines), bool)
+    both[np.intersect1d(which[left], which[~left])] = True
+    lines = shapely.union_all(shapely.linestrings(lines[~both].reshape(-1, 2, 2)), grid_size=0.001)  # shapely.node() gives up on slivers
+    cells = shapely.get_parts(shapely.polygonize(shapely.get_parts(lines)))
+    spots = shapely.get_coordinates(shapely.point_on_surface(cells))
+    lo, hi = tri.min(1), tri.max(1)
+    keep = [_covered(at, tri[((lo <= at) & (at <= hi)).all(1)]) for at in spots]
+    if not any(keep):
+        return shapely.Polygon()
+    whole = shapely.union_all(cells[np.array(keep, bool)], grid_size=0.001)
+    real = lambda ring: not shapely.Polygon(ring).buffer(-0.002).is_empty  # noqa: E731  (rounding leaves cracks thinner than that)
+    return shapely.union_all([shapely.Polygon(g.exterior, [r for r in g.interiors if real(r)]) for g in shapely.get_parts(whole) if real(g.exterior)])
+
+
+def _covered(at, tri):
+    """Is a point in any of these triangles?"""
+    a, b = tri - at, np.roll(tri, -1, 1) - at
+    side = a[:, :, 0] * b[:, :, 1] - a[:, :, 1] * b[:, :, 0]
+    return bool(((side >= 0).all(1) | (side <= 0).all(1)).any())
 
 
 # ---- the list

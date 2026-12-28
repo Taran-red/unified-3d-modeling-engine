@@ -27,6 +27,7 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "blender-mcp-level": "Levels", "blender-mcp-grid": "Grid", "blender-mcp-grid-dim": "Grid", "blender-mcp-tags": "Tags", "blender-mcp-pipe-labels": "Pipe names", "blender-mcp-valve-labels": "Valve names", "blender-mcp-height-labels": "Pipe heights", "blender-mcp-equipment-labels": "Equipment names", "blender-mcp-pit-labels": "Pit names",
     "blender-mcp-footing": "Footings", "blender-mcp-footing-labels": "Footing marks", "blender-mcp-standing": "Columns",
     "blender-mcp-title": "Title block", "blender-mcp-note": "Notes", "blender-mcp-north": "North arrow", "blender-mcp-schedule": "Schedule",
+    "blender-mcp-pid-equipment": "Equipment", "blender-mcp-pid-valve": "Valves", "blender-mcp-pid-instrument": "Instruments", "blender-mcp-pid-signal": "Signals", "blender-mcp-pid": "Pipes",
     "blender-mcp-iso": "Pipes", "blender-mcp-iso-dim": "Dimensions", "blender-mcp-iso-witness": "Dimensions", "blender-mcp-iso-list": "Parts list",
     "blender-mcp-iso-balloon": "Part numbers", "blender-mcp-iso-note": "Notes", "blender-mcp-iso-at": "Notes", "blender-mcp-iso-weld": "Welds",
     "blender-mcp-iso-support": "Supports", "blender-mcp-iso-north": "North arrow"}

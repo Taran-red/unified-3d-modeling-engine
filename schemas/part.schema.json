@@ -1,0 +1,1020 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Blender MCP part job",
+ "description": "One machine part made from sketches and features, as an exact STEP file.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "job_id",
+  "document_type",
+  "units",
+  "description",
+  "part",
+  "features",
+  "outputs"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "job_id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+  },
+  "document_type": {
+   "const": "part"
+  },
+  "units": {
+   "const": "mm"
+  },
+  "description": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 2000
+  },
+  "parameters": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/num"
+   },
+   "description": "Numbers with names. A later one may use the earlier ones: {\"expr\": \"seat + 2*wall\"}."
+  },
+  "part": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    },
+    "number": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    },
+    "material": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      },
+      "density_kg_m3": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "features": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 300,
+   "items": {
+    "$ref": "#/$defs/feature"
+   }
+  },
+  "outputs": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "model": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}\\.step$"
+    },
+    "stl": {
+     "type": "boolean",
+     "description": "Also a mesh for 3D printing."
+    }
+   },
+   "required": [
+    "model"
+   ]
+  },
+  "validation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "size_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "volume_mm3": {
+     "$ref": "#/$defs/num"
+    },
+    "mass_kg": {
+     "$ref": "#/$defs/num"
+    },
+    "holes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "description": "How many holes there are of a kind: by bolt (\"M12\"), thread (\"M6 thread\") or drill (\"62\")."
+    }
+   },
+   "description": "What the finished part must measure, from the user's own figures."
+  }
+ },
+ "$defs": {
+  "num": {
+   "description": "A number, {\"param\": name}, or {\"expr\": \"seat + 2*wall\"} with the job's parameters.",
+   "oneOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "param": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "param"
+     ]
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "expr": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "expr"
+     ]
+    }
+   ]
+  },
+  "point": {
+   "type": "array",
+   "minItems": 2,
+   "maxItems": 2,
+   "items": {
+    "$ref": "#/$defs/num"
+   }
+  },
+  "section": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "circle_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "rect_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "slot_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "hexagon_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "polygon_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 500,
+     "items": {
+      "$ref": "#/$defs/point"
+     }
+    },
+    "path_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 500,
+     "items": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/point"
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "through": {
+          "$ref": "#/$defs/point"
+         },
+         "to": {
+          "$ref": "#/$defs/point"
+         }
+        },
+        "required": [
+         "through",
+         "to"
+        ]
+       }
+      ]
+     }
+    },
+    "corner_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "at_mm": {
+     "$ref": "#/$defs/point"
+    },
+    "turn_deg": {
+     "$ref": "#/$defs/num"
+    }
+   }
+  },
+  "shape": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "circle_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "rect_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "slot_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "hexagon_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "polygon_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 500,
+     "items": {
+      "$ref": "#/$defs/point"
+     }
+    },
+    "path_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 500,
+     "items": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/point"
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "through": {
+          "$ref": "#/$defs/point"
+         },
+         "to": {
+          "$ref": "#/$defs/point"
+         }
+        },
+        "required": [
+         "through",
+         "to"
+        ]
+       }
+      ]
+     }
+    },
+    "corner_mm": {
+     "$ref": "#/$defs/num"
+    },
+    "at_mm": {
+     "$ref": "#/$defs/point"
+    },
+    "turn_deg": {
+     "$ref": "#/$defs/num"
+    },
+    "cut": {
+     "type": "boolean",
+     "description": "Taken out of the other shapes of this sketch."
+    },
+    "ring": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "count": {
+       "$ref": "#/$defs/num"
+      },
+      "diameter_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "start_deg": {
+       "$ref": "#/$defs/num"
+      },
+      "at_mm": {
+       "$ref": "#/$defs/point"
+      }
+     },
+     "required": [
+      "count",
+      "diameter_mm"
+     ],
+     "description": "count places evenly on a circle, the first at start_deg (0, from the sketch's first axis towards its second), around at_mm (the origin)."
+    },
+    "grid": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "count": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "$ref": "#/$defs/num"
+       }
+      },
+      "step_mm": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "$ref": "#/$defs/num"
+       }
+      },
+      "at_mm": {
+       "$ref": "#/$defs/point"
+      }
+     },
+     "required": [
+      "count",
+      "step_mm"
+     ],
+     "description": "Rows and columns of places, their middle at at_mm (the origin)."
+    }
+   },
+   "description": "One of circle_mm (diameter), rect_mm, slot_mm (length over all, width), hexagon_mm (across the flats), polygon_mm (corners) or path_mm (corners, and arcs {\"through\", \"to\"}), its middle at at_mm, turned by turn_deg."
+  },
+  "feature": {
+   "oneOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "extrude"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "mode": {
+       "enum": [
+        "add",
+        "cut",
+        "common"
+       ],
+       "description": "add (default), cut away, or keep only what both have."
+      },
+      "on": {
+       "enum": [
+        "xy",
+        "xz",
+        "yz"
+       ],
+       "description": "The plane it is drawn in: xy, seen from above; xz; yz. Its two letters are the axes of every [u, v]; from_mm and to_mm are heights on the third axis."
+      },
+      "from_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "to_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "shapes": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 500,
+       "items": {
+        "$ref": "#/$defs/shape"
+       }
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "on",
+      "from_mm",
+      "to_mm",
+      "shapes"
+     ],
+     "description": "Shapes drawn in a plane, as thick as from from_mm to to_mm."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "revolve"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "mode": {
+       "enum": [
+        "add",
+        "cut",
+        "common"
+       ],
+       "description": "add (default), cut away, or keep only what both have."
+      },
+      "on": {
+       "enum": [
+        "xy",
+        "xz",
+        "yz"
+       ],
+       "description": "The plane it is drawn in: xy, seen from above; xz; yz. Its two letters are the axes of every [u, v]; from_mm and to_mm are heights on the third axis."
+      },
+      "axis": {
+       "enum": [
+        "x",
+        "y",
+        "z"
+       ]
+      },
+      "axis_at_mm": {
+       "$ref": "#/$defs/num",
+       "description": "Where the axis stands on the plane's other axis (0)."
+      },
+      "angle_deg": {
+       "$ref": "#/$defs/num",
+       "description": "360, or less: half of it each side of the sketch."
+      },
+      "shapes": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 500,
+       "items": {
+        "$ref": "#/$defs/shape"
+       }
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "on",
+      "axis",
+      "shapes"
+     ],
+     "description": "Shapes turned round an axis that lies in their plane; they stay on its positive side."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "loft"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "mode": {
+       "enum": [
+        "add",
+        "cut",
+        "common"
+       ],
+       "description": "add (default), cut away, or keep only what both have."
+      },
+      "on": {
+       "enum": [
+        "xy",
+        "xz",
+        "yz"
+       ],
+       "description": "The plane it is drawn in: xy, seen from above; xz; yz. Its two letters are the axes of every [u, v]; from_mm and to_mm are heights on the third axis."
+      },
+      "from_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "to_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "start": {
+       "$ref": "#/$defs/section"
+      },
+      "end": {
+       "$ref": "#/$defs/section"
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "on",
+      "from_mm",
+      "to_mm",
+      "start",
+      "end"
+     ],
+     "description": "From one section straight to another of the same kind: cones, tapered blocks and hoods."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "sweep"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "mode": {
+       "enum": [
+        "add",
+        "cut",
+        "common"
+       ],
+       "description": "add (default), cut away, or keep only what both have."
+      },
+      "path_mm": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 500,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "$ref": "#/$defs/num"
+        }
+       }
+      },
+      "bend_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "diameter_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "bore_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "path_mm",
+      "diameter_mm"
+     ],
+     "description": "A round bar or tube along points, its corners bent with bend_mm (to the middle of the bar)."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "hole"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "on": {
+       "enum": [
+        "xy",
+        "xz",
+        "yz"
+       ],
+       "description": "The plane it is drawn in: xy, seen from above; xz; yz. Its two letters are the axes of every [u, v]; from_mm and to_mm are heights on the third axis."
+      },
+      "from_mm": {
+       "$ref": "#/$defs/num",
+       "description": "Height of the face it starts in, on the plane's third axis."
+      },
+      "into": {
+       "enum": [
+        "+",
+        "-"
+       ],
+       "description": "The way it goes along the third axis."
+      },
+      "at_mm": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 500,
+       "items": {
+        "$ref": "#/$defs/point"
+       }
+      },
+      "ring": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "count": {
+         "$ref": "#/$defs/num"
+        },
+        "diameter_mm": {
+         "$ref": "#/$defs/num"
+        },
+        "start_deg": {
+         "$ref": "#/$defs/num"
+        },
+        "at_mm": {
+         "$ref": "#/$defs/point"
+        }
+       },
+       "required": [
+        "count",
+        "diameter_mm"
+       ],
+       "description": "count places evenly on a circle, the first at start_deg (0, from the sketch's first axis towards its second), around at_mm (the origin)."
+      },
+      "grid": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "count": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "step_mm": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "at_mm": {
+         "$ref": "#/$defs/point"
+        }
+       },
+       "required": [
+        "count",
+        "step_mm"
+       ],
+       "description": "Rows and columns of places, their middle at at_mm (the origin)."
+      },
+      "diameter_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "for": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "A bolt it lets through, e.g. \"M12\": the clearance hole of fit."
+      },
+      "fit": {
+       "enum": [
+        "close",
+        "normal",
+        "loose"
+       ]
+      },
+      "thread": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "A thread cut in it, e.g. \"M8\" (coarse pitch): made as its drilled hole, the thread is data."
+      },
+      "thread_mm": {
+       "$ref": "#/$defs/num",
+       "description": "Depth of full thread; left out: as deep as the hole."
+      },
+      "depth_mm": {
+       "$ref": "#/$defs/num",
+       "description": "Depth to the shoulder; the drill's point goes on below."
+      },
+      "through": {
+       "const": true
+      },
+      "point_deg": {
+       "$ref": "#/$defs/num",
+       "description": "Angle of a blind hole's point: 118, or 180 for a flat bottom."
+      },
+      "counterbore": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "diameter_mm": {
+         "$ref": "#/$defs/num"
+        },
+        "depth_mm": {
+         "$ref": "#/$defs/num"
+        }
+       },
+       "required": [
+        "diameter_mm",
+        "depth_mm"
+       ]
+      },
+      "countersink": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "diameter_mm": {
+         "$ref": "#/$defs/num"
+        },
+        "angle_deg": {
+         "$ref": "#/$defs/num"
+        }
+       },
+       "required": [
+        "diameter_mm"
+       ]
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "on",
+      "from_mm",
+      "into"
+     ],
+     "description": "Round holes, all alike, at at_mm, on a ring or on a grid."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "fillet"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "radius_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "edges": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "along": {
+         "enum": [
+          "x",
+          "y",
+          "z"
+         ],
+         "description": "Straight edges in this direction."
+        },
+        "at": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "x": {
+           "$ref": "#/$defs/num"
+          },
+          "y": {
+           "$ref": "#/$defs/num"
+          },
+          "z": {
+           "$ref": "#/$defs/num"
+          }
+         },
+         "minProperties": 1,
+         "description": "Edges lying wholly at this x, y or z."
+        },
+        "circle_mm": {
+         "$ref": "#/$defs/num",
+         "description": "Round edges of this diameter."
+        },
+        "within_mm": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+           "$ref": "#/$defs/num"
+          }
+         },
+         "description": "Edges wholly inside the box between these two corners."
+        }
+       },
+       "minProperties": 1,
+       "description": "Which edges: all that meet every condition given."
+      },
+      "count": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "radius_mm",
+      "edges",
+      "count"
+     ],
+     "description": "Edges rounded. count is how many edges you mean: another number stops the job."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "chamfer"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "size_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "edges": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "along": {
+         "enum": [
+          "x",
+          "y",
+          "z"
+         ],
+         "description": "Straight edges in this direction."
+        },
+        "at": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "x": {
+           "$ref": "#/$defs/num"
+          },
+          "y": {
+           "$ref": "#/$defs/num"
+          },
+          "z": {
+           "$ref": "#/$defs/num"
+          }
+         },
+         "minProperties": 1,
+         "description": "Edges lying wholly at this x, y or z."
+        },
+        "circle_mm": {
+         "$ref": "#/$defs/num",
+         "description": "Round edges of this diameter."
+        },
+        "within_mm": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+           "$ref": "#/$defs/num"
+          }
+         },
+         "description": "Edges wholly inside the box between these two corners."
+        }
+       },
+       "minProperties": 1,
+       "description": "Which edges: all that meet every condition given."
+      },
+      "count": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "size_mm",
+      "edges",
+      "count"
+     ],
+     "description": "Edges cut off at 45 degrees, size_mm along both faces."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "shell"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "wall_mm": {
+       "$ref": "#/$defs/num"
+      },
+      "open": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 500,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "x": {
+          "$ref": "#/$defs/num"
+         },
+         "y": {
+          "$ref": "#/$defs/num"
+         },
+         "z": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "minProperties": 1,
+        "maxProperties": 1
+       },
+       "description": "Flat faces to leave open, by where they lie, e.g. {\"z\": 20}."
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "wall_mm",
+      "open"
+     ],
+     "description": "All made so far hollowed out, leaving a wall inside its faces."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "op": {
+       "const": "mirror"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "Its name; findings and lists use it, so every feature has its own."
+      },
+      "across": {
+       "enum": [
+        "x",
+        "y",
+        "z"
+       ]
+      },
+      "at_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "op",
+      "name",
+      "across"
+     ],
+     "description": "All made so far, and its mirror image across the plane where this axis is at_mm (0)."
+    }
+   ]
+  }
+ }
+}

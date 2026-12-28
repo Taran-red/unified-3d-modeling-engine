@@ -1,8 +1,8 @@
 # Blender MCP
 
 **Blender MCP** (`blender-mcp`, this repository: *Blender-MCP-with-skills*) is an MCP server that lets an AI agent
-(Claude, or any MCP client) build, edit and check **IFC building models** and bring **STEP CAD parts** into them,
-using headless **Blender + Bonsai**.
+(Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
+and make **machine parts** from sketches as exact STEP files, using headless **Blender + Bonsai** and an open CAD kernel.
 
 The agent doesn't drive Blender step by step. It writes a *job*: a JSON description of what to build and how to
 prove it. The server then:
@@ -12,7 +12,7 @@ prove it. The server then:
 3. **verifies the result in a separate, fresh Blender process** against the checks the job declared;
 4. returns evidence: pass or fail per check, measured numbers, preview images, and the files.
 
-It also ships **skills**: a main skill on how to write, run and fix jobs, and 13 IFC reference skills (profiles,
+It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, and 13 IFC reference skills (profiles,
 materials, geometry, MEP, relationships...). The server serves them over MCP, so every client gets them, including
 clients that can't read files from disk.
 
@@ -85,6 +85,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
 - **Editing a model made by another tool** (IFC2X3, metres, with 5 schema errors of its own): adding a window,
   tagging elements, taking 143 quantities. The edit is judged only on the errors *it* adds, and every original
   element must survive.
+- A **bearing housing made from sketches**: flange, boss, bearing seat, bolt holes, tapped holes, a rounded root and a chamfer, driven by parameters, out as an exact STEP
+  file and an STL. Points on both sides of every face are compared with the job by separate maths, so a hole 0.1 mm off is named.
 - An **8-part pump skid from a STEP assembly**: parts matched to their STEP solids by volume and size (within
   0.05 %), inch and mm units converted, a flange rotated onto a nozzle and proven to sit on it.
 - **Plans, elevations and sections** (SVG, PNG and PDF, at scale). The checker reads them back: every cut wall sits
@@ -118,6 +120,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   in the equipment's own geometry again and measures the joint: 0 mm off, bolt holes in line. On the plan, pipes under the
   ceiling are dashed; plans, elevations and sections have the name and size of every line, the name of every valve and the height of every level stretch of pipe,
   and of the tank and the pumps, which are also in an equipment list with their sizes and places.
+- A **P&ID drawn from the 3D model**: equipment, line numbers, valves, branches and reducers in the order they have in the model, with the instruments and
+  control loops you add. The checker reads the finished sheet by its shapes and words and compares every connection with the measured pipes.
 - **Piping isometrics**: a sheet for each line of pipe with its lengths, heights, ends, supports, numbered parts, bill of
   materials and cut lengths, compared by the checker with the measured solids.
 - **Changes to finished buildings**: a wall moved with everything that hangs on it, two rooms joined, one split, a window made larger, a storey
@@ -149,7 +153,10 @@ its hole. What is in the way is named, with how far or how wide it can go. A doo
 doors, and the roof goes up with them.
 
 **New, tested on one plant room:** steel pipe runs (DN15 to DN300) between equipment, with long radius bends, tees, reducers
-at the nozzles, flanged valves (gate, globe, ball, check), round holes through the walls and floors they cross, and PN16 or class 150 flanges; clearance zones beside equipment; the pipe list. They check **fit and connection only**.
+at the nozzles, flanged valves (gate, globe, ball, check), round holes through the walls and floors they cross, and PN10, PN16, PN40, class 150 or class 300 flanges; clearance zones beside equipment; the pipe list. They check **fit and connection only**.
+
+**New: machine parts** from sketches and features (extrude, revolve, sweep, loft, holes, rounded and cut-off edges, shells, mirrors), driven by parameters, out as an exact STEP file
+and STL. The check knows the job's own maths and measures the finished file with it: about a hundred random parts were made and checked, and 105 of 106 numbers changed on purpose were noticed.
 
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong
@@ -192,6 +199,11 @@ far: a typed steel column.
   have them). Pipes from another tool's file are drawn, but not named.
 - Drawings come as DXF for CAD, not DWG. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions; curves are short straight
   pieces, there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
+- Machine parts: one part per job, no assemblies and no dimensioned part drawings yet. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
+  a rounding has one radius, a loft is straight between two shapes, a sweep is a round bar. How deep an edge is cut that an earlier rounding made can't be measured, and the result says so. Under the rim
+  of a shell that opens through a slanting face the wall may be thicker than asked for. Strength isn't calculated.
+- P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, and relief valves, control stations and
+  interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so).
   No weld numbers, insulation, gaskets or bolts on them, and a check valve's direction isn't shown.
 - Conditions inside a job (if/else). Loops are supported up to **5,000 features after expansion**. Largest run so
@@ -365,7 +377,7 @@ prove it. Lengths in a job are millimetres. This one (it passes `check_job`) mak
 |---|---|
 | Features (`op`) | `new_project`, `open_model`, `wall`, `slab`, `opening`, `slab_opening`, `column`, `beam`, `stair`, `ramp`, `railing`, `roof`, `dormer`, `roof_window`, `pipe`, `move_wall`, `remove_wall`, `split_room`, `change_opening`, `add_storey`, `insert_step`, `insert_assembly`, `place`, `pset`, `remove`, `api` (any checked `ifcopenshell.api` call), and the loops `repeat` and `grid` |
 | Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
-| Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
+| Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `pid`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
 
 The complete format, with every field, unit rule and the run, read, fix loop, is in the main skill:
 [blender_mcp/skills/blender-mcp/SKILL.md](blender_mcp/skills/blender-mcp/SKILL.md). The schema is
@@ -388,6 +400,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | Skill | Covers |
 |---|---|
 | `blender-mcp` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
+| `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |
 | `ifc-concepts` | IFC data model: spatial structure, placements, representations, relationships |
 | `ifc-elements` | IFC classes and how to traverse them |

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-bearing-housing-r1",
+  "document_type": "part",
+  "units": "mm",
+  "description": "A flanged housing for a 6208 ball bearing (80 mm outside, 18 mm wide): a square flange with four bolt holes, a boss with the bearing's seat, a shoulder and a way through for the shaft, and four tapped holes for the cover. Sizes only: nothing is calculated for strength.",
+  "parameters": {"seat": 80, "deep": 18, "flange": 130, "thick": 15, "wall": 12, "high": 40},
+  "part": {"name": "Bearing housing", "number": "BH-6208", "material": {"name": "EN-GJL-250", "density_kg_m3": 7200}},
+  "features": [
+    {"op": "extrude", "name": "Flange", "on": "xy", "from_mm": 0, "to_mm": {"param": "thick"}, "shapes": [{"rect_mm": [{"param": "flange"}, {"param": "flange"}], "corner_mm": 15}]},
+    {"op": "extrude", "name": "Boss", "on": "xy", "from_mm": 0, "to_mm": {"param": "high"}, "shapes": [{"circle_mm": {"expr": "seat + 2*wall"}}]},
+    {"op": "fillet", "name": "Root", "radius_mm": 4, "edges": {"circle_mm": {"expr": "seat + 2*wall"}, "at": {"z": {"param": "thick"}}}, "count": 1},
+    {"op": "extrude", "name": "Seat", "mode": "cut", "on": "xy", "from_mm": {"expr": "high - deep"}, "to_mm": {"param": "high"}, "shapes": [{"circle_mm": {"param": "seat"}}]},
+    {"op": "hole", "name": "Shaft", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 62, "through": true},
+    {"op": "hole", "name": "Flange bolts", "on": "xy", "from_mm": {"param": "thick"}, "into": "-", "grid": {"count": [2, 2], "step_mm": [100, 100]}, "for": "M12", "through": true},
+    {"op": "hole", "name": "Cover screws", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "ring": {"count": 4, "diameter_mm": {"expr": "seat + wall"}, "start_deg": 0}, "thread": "M6", "thread_mm": 12, "depth_mm": 16},
+    {"op": "chamfer", "name": "Lead-in", "size_mm": 1, "edges": {"circle_mm": {"param": "seat"}, "at": {"z": {"param": "high"}}}, "count": 1}
+  ],
+  "outputs": {"model": "bearing-housing.step", "stl": true},
+  "validation": {"size_mm": [130, 130, 40], "holes": {"M12": 4, "M6 thread": 4}}
+}

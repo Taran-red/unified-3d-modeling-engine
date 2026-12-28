@@ -1,5 +1,6 @@
 """Skills served by the server: catalogue, served text, and api checks against this Blender's IfcOpenShell."""
 import json
+import re
 
 import pytest
 
@@ -11,7 +12,7 @@ from blender_mcp.state import ROOT
 def test_catalogue_has_main_skill_then_reference_skills():
     cat = skills.catalogue()
     assert list(cat)[0] == "blender-mcp" and not cat["blender-mcp"]["reference"]
-    assert len(cat) == 14 and all(n.startswith("ifc-") and g["reference"] for n, g in list(cat.items())[1:])
+    assert len(cat) == 15 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
     for name, g in cat.items():
         assert g["description"], name
         for f in g["files"]:  # every reference file is served
@@ -79,3 +80,12 @@ def test_check_job_names_the_guides_and_catches_mm_in_attributes():
 def test_failed_api_call_points_at_skills():
     assert skills.for_call("profile.edit_profile")[:2] == ["ifc-api", "ifc-profiles"]
     assert "ifc-materials" in skills.for_call("material.add_material_set")
+
+
+def test_the_machine_parts_skill_is_served_as_it_is_and_its_example_is_a_good_job():
+    text = skills.read("machine-parts")
+    assert text.startswith("---\nname: machine-parts")  # the note about IfcOpenShell calls is for the ifc-* skills
+    job = json.loads(re.search(r"```json\n(.*?)```", text, re.S).group(1))
+    assert schema.report(job) == {"problems": []}
+    ops = {b["properties"]["op"]["const"] for b in json.loads((ROOT / "schemas/part.schema.json").read_text(encoding="utf-8"))["$defs"]["feature"]["oneOf"]}
+    assert all(f"`{op}`" in text for op in ops)

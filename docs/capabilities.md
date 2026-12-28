@@ -40,6 +40,10 @@ declared check passed. Failures are listed too: they show what the checks catch.
 | `demo-plant-room-r6` | The same again with the pipes held up by posts on the floor, each support measured to touch its pipe and what holds it, and the distances between them compared with what the job asks |
 | `demo-plant-room-r7` | The same again with two columns where the discharge lines ran. The first run failed and suggested a way round for both lines; with those moves pasted in, every check passes |
 | The five lines of `demo-plant-room-r7`, as isometrics | A sheet each on A3: 70 pieces, every length, height, end, support, part number and quantity equal to the measured solids; one line drawn from the next corner because its valve would hide behind its pipe |
+| `demo-tank-farm-r1` | Two tanks in a bund, a lying vessel, an upright one on legs and a silo from their sizes alone, joined by three pipes, with line numbers, a line list and a valve list: every shell, end, nozzle and volume measured again |
+| `demo-pipe-specs-r1` | Three lines between two vessels, each to its own pipe spec (PN16, PN40, class 300): walls, flanges, valves and materials measured and compared with the specs, and the gaskets and bolts in `pipes.csv` with the joints of the model |
+| `demo-tank-farm-r2` | The same tank farm with its P&ID: a level loop on the lying vessel that sets a control valve, two more instruments, and the lines, valves and branch from the model, compared with a diagram written out by hand |
+| `demo-bearing-housing-r1` | A flanged bearing housing from sketches: body, flange, bore and seat, four counterbored bolt holes, two threaded holes, a rounded and a chamfered edge. STEP, STL, hole list and picture; every face, hole and edge measured in the STEP file, and the whole part follows one changed parameter |
 | `skid-export-r1` | The skid exported back to STEP from an IFC2X3 metre model, which can only hold it as triangles: all 8 parts leave as their exact source solids, each measured for volume, size and place; 0.17 MB, where the triangles took 31.8 MB |
 
 ## Working on another tool's model

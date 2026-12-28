@@ -13,6 +13,7 @@ idle standby holds ~415 MB.
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -211,7 +212,7 @@ def prepare(need: int):
 
 def launch(cmd: list[str], log: Path, stream) -> tuple[subprocess.Popen, bool]:
     """Start a Blender step: on a warm standby when one is alive, else cold. Returns (process, warm)."""
-    p = pool()
+    p = pool() if cmd[0] != sys.executable else None  # a part is made and checked in our own Python
     sb = p.take() if p else None
     if sb is not None and sb.wait_ready():
         return sb.hand(cmd, log), True

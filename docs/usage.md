@@ -351,6 +351,16 @@ files in [samples/](../samples)).
 - **Sizes only**: no ground, ground water, uplift, reinforcement or crack width is calculated, nor whether the bays suit the concrete.
 - See `jobs/examples/demo-tank-hall-r1.json`.
 
+### Machine parts
+
+A job with `"document_type": "part"` makes one mechanical part from sketches and features (extrude, revolve, loft, sweep, holes, fillets, chamfers, shell, mirror) as an
+exact STEP file, plus an STL for 3D printing and a list of holes. Its parameters drive the sizes: change `seat` from 80 to 90 and the housing follows. The finished file is
+measured against the job by separate maths: every face, every hole and every rounded edge.
+
+[`jobs/examples/demo-bearing-housing-r1.json`](../jobs/examples/demo-bearing-housing-r1.json) is a flanged bearing housing. How to write such a job, with all its
+features and checks, is in the [machine-parts skill](../blender_mcp/skills/machine-parts/SKILL.md). A finished part can go into a building or plant as a dependency:
+`{"kind": "step", "job": "demo-bearing-housing-r1"}`.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [
@@ -383,7 +393,7 @@ unit, written `{"model_mm": 200}`.
 
 ### Checks (`validation`)
 `expect_counts`, `expect_props`, `expect_bbox_mm` (size, and `min_mm` for position), `expect_quantities`,
-`step_match` (inserted STEP solids against their source: size, volume, faces and position), `clash`, `clearance`, `ids` (an IDS file), `layout`, `allow_removed`. Always
+`step_match` (inserted STEP solids against their source: size, volume, faces and position), `clash`, `clearance`, `pid` (an existing P&ID written out), `ids` (an IDS file), `layout`, `allow_removed`. Always
 checked too: schema validity (edits are judged only on errors they add), every alias present, every original element
 kept (edits), every inserted STEP part true to its source in shape, size and position, Bonsai loads every element, previews render and aren't blank. Outputs get their own checks:
 quantities, STEP export (read back; every part's volume, size and place compared, and parts from the job's own STEP files must be those exact solids), drawings (read back and measured).
@@ -432,6 +442,7 @@ near the building? By default it only warns (`warnings` in the result, and the p
   "dimensions": true,
   "schedule": true,
   "isometrics": true,
+  "pid": true,
   "title_block": {"client": "Example client", "revision": "A", "status": "Preliminary", "drawn_by": "TR"}
 }
 ```
@@ -482,6 +493,34 @@ near the building? By default it only warns (`warnings` in the result, and the p
   They are **not to scale**: long pipes are drawn short and short ones long so that everything can be read, and the numbers count.
   Sheets are A3, or the paper you name, and larger when a line needs it. A line too long for one A0 sheet gets none, with a warning.
   Look at the north arrow: a line whose valve would hide behind its own pipe is drawn from the next corner.
+- **P&ID** (`"pid": true`; none by default): a piping and instrumentation diagram of the lines the job's `pipe` features make, on a sheet of its own.
+  Equipment, line numbers, the way of flow (from `from` to `to`), and the valves, branches and reducers in the order they have in the model come from the
+  model itself. What a model doesn't say you add:
+
+  ```json
+  "pid": {
+    "equipment": {"P-1": "pump", "V-1": {"kind": "drum", "name": "Buffer vessel"}},
+    "open_ends": {"P-4": "Storage, sheet 2"},
+    "control_valves": ["HV-1"],
+    "instruments": [{"tag": "LT-101", "on": "V-1"}, {"tag": "LIC-101", "place": "dcs"}, {"tag": "PI-101", "line": "P-1", "after": "HV-1"}],
+    "signals": [{"from": "LT-101", "to": "LIC-101"}, {"from": "LIC-101", "to": "HV-1", "kind": "pneumatic"}]
+  }
+  ```
+
+  `equipment` says how things are drawn: `vessel`, `column`, `drum` (lying), `silo`, `tank`, `pump`, `compressor`, `exchanger`, `filter` or `box`. What the `vessel` feature
+  made has its symbol already; STEP parts are boxes until you say what they are. An instrument is on a `line` (at its start, or `after` a valve or
+  branch), `on` equipment, or only wired; `place` is `field`, `panel` or `dcs`. The layout is found for you and can't be set by hand. A diagram with too
+  much on it for one A0 sheet is refused with advice to split it. It isn't to scale and says nothing about where things stand.
+- **A P&ID that exists already** is compared with the model when you write it out in `validation.pid`:
+
+  ```json
+  "pid": {"equipment": ["T-1", "V-1"], "lines": [
+    {"line": "P-1", "size": "DN100", "from": "T-1", "to": "V-1", "has": [{"tag": "HV-1", "kind": "gate"}, "P-2", "reducer"]}]}
+  ```
+
+  Every difference is named: equipment, lines and valves on one and not on the other, sizes, ends, direction of flow, kinds of valves, and the order along
+  the line. `has` lists valves by tag, branches by the other line's name, and `"reducer"`, from `from` to `to`; an end without equipment is `"open end"`. What you
+  leave out (`equipment`, `size`, `has`) isn't compared. Copy it from the diagram, not from the job: a copy of the job agrees with itself and proves nothing.
 - **Equipment** (tanks, pumps, pipework, furniture and parts of no special kind) is drawn as an outline where a view cuts it; walls, slabs,
   columns and beams are filled.
 - **Title block**: the project's name, the drawing's title, scale, sheet number and date are filled in. `project`, `client`,

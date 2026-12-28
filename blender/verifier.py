@@ -2,7 +2,7 @@
 
 Always checked: schema validity, every named element present, (ifc_edit) every base element kept unless removed by the
 job, Bonsai loads every product that has geometry, preview renders and is not blank.
-From the job's `validation` block: expect_counts, expect_props, expect_bbox_mm, step_match, clash, clearance, ids.
+From the job's `validation` block: expect_counts, expect_props, expect_bbox_mm, step_match, clash, clearance, pid, ids.
 From the job itself: door_swings (every door the job gave an operation_type), drawings (outputs.drawings).
 columns, beams, stairs, ramps, railings, roofs, dormers, roof_windows, slab_openings and curved_walls (every one the job made, measured with elementcheck.py, framecheck.py
 and railcheck.py). step_parts (every inserted STEP part against its solid). pipes (every run: its pieces, joints, ends, route and pipes.csv, measured with pipecheck.py).
@@ -908,7 +908,7 @@ def c_drawings():
         left, top, wide, _ = boxes[file]
         return lambda q: (left + (q[0] - vx) * wide / vw, top + (q[1] - vy) * wide / vw)
 
-    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], lists=[], line_lists=[], foundations=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
+    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], diagrams=[], lists=[], line_lists=[], foundations=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
     for sheet_no, view in enumerate(views, 1):
         doc = minidom.parse(str(folder / view["file"]))
         if view["kind"] == "schedule":  # a table: c_schedule compares it with the model
@@ -932,6 +932,11 @@ def c_drawings():
             problems += [f"{view['name']}: {p_}" for p_ in wrong_way]
             sheets["foundations"].append({"root": doc.documentElement, "px": pixel(doc.documentElement, view["file"]), "no_mark": view.get("no_mark", []), "name": view["name"]})
             rows.append({"view": view["name"], "file": view["file"], **({"north_arrow": arrows} if arrows else {})})
+            continue
+        if view["kind"] == "pid":  # not to scale: c_pid compares it with the lines
+            problems += titled(doc.documentElement, view, sheet_no, scaled=False, on=view.get("paper"))
+            sheets["diagrams"].append({"name": view["name"], "root": doc.documentElement, "px": pixel(doc.documentElement, view["file"])})
+            rows.append({"view": view["name"], "file": view["file"], "paper": view.get("paper")})
             continue
         if view["kind"] == "isometric":  # not to scale: c_isometrics compares it with its line
             named = view.get("paper")
@@ -2467,7 +2472,7 @@ def c_dxf():
         if not file.is_file():
             problems.append(f"{view['name']} has no DXF")
             continue
-        root, flat = minidom.parse(str(folder / view["file"])).documentElement, view["kind"] in ("schedule", "isometric", "equipment", "list")
+        root, flat = minidom.parse(str(folder / view["file"])).documentElement, view["kind"] in ("schedule", "isometric", "equipment", "list", "pid")
         if not flat and view["name"] not in placed:
             problems.append(f"{view['name']}: its place in the model isn't known, so its DXF can't be checked")
             continue
@@ -2777,6 +2782,7 @@ def c_pipes():
     rows, problems, warnings, runs, measured, loose_ends = [], [], [], {}, {}, []
 
     made = built("pipe")
+    begins, tee_of, narrows = {}, {}, {}  # where each run starts; which run a tee branches to; the sizes a reducer joins
     arcs, props = {}, set()  # arcs: each bend's length along its middle; props: the supports
     open_at, styles, faces, valves = {}, {}, {}, {}  # styles: of the reducers; faces: the flanges' standards; valves: their meshes
     sizes = {s.id(): (f["size"], value(f, "wall_mm") if "wall_mm" in f else None) for f, s in made}
@@ -2802,7 +2808,7 @@ def c_pipes():
                 m["tees"] += 1
             elif kind == "TRANSITION":
                 got = pc.reducer(*mesh, {int(f["size"].upper().replace("DN", "")): wall})
-                styles[el.id()] = got["style"]
+                styles[el.id()], narrows[el.id()] = got["style"], got["sizes"]
                 m["reducers"].append(f"{str(got['style']).split('_')[0]} {' x '.join(got['sizes'])}")
                 if not got["problems"] and f["size"].upper() not in got["sizes"]:
                     got["problems"].append(f"joins {' and '.join(got['sizes'])}, but the pipe is {f['size']}")
@@ -2844,6 +2850,7 @@ def c_pipes():
             e = f[which]
             say = f"{f['name']} ({which})"
             if "on" not in e:
+                begins[f["name"], which] = np.array([float(res.value(c)) for c in e["at_mm"]]) + [0, 0, floor]
                 at, way = np.array([float(res.value(c)) for c in e["at_mm"]]) + [0, 0, floor], np.eye(3)["xyz".index(e["facing"][1])] * (1 if e["facing"][0] == "+" else -1)
                 hit = [m for m in ends if np.linalg.norm(m["at"] - at) <= 1 and m["facing"] @ way > 0.9999]
                 if not hit:
@@ -2860,6 +2867,7 @@ def c_pipes():
                         got = pc.tee(open_at[t], *pc.expected(*sizes[target.id()]))
                         if got["way"] is not None and got["branch"]["facing"] @ way > 0.999 and abs((got["branch"]["at"] - near) @ got["way"]) <= 1:
                             hit = True
+                            begins[f["name"], which], tee_of[t] = got["branch"]["at"], f["name"]
                 if not hit:
                     problems.append(f"{say}: isn't joined to a tee in {target.Name} at that place")
                 held.append({which: f"tee in {target.Name}"})
@@ -2872,6 +2880,7 @@ def c_pipes():
                 problems += [f"{say}: {p}" for p in got["problems"][:2]]
                 held.append({which: target.Name, **{k: x for k, x in got.items() if k != "problems"}})
                 hit = [ends[tried[0][1]]] if tried and not got["problems"] else []
+                begins.update({(f["name"], which): h["at"] for h in hit})
             if "reducer" in e and hit:  # it is the piece at the nozzle, or the one behind the flange there
                 last = next(i for i, m in loose if m is hit[0])
                 near = [styles[i] for i in mine if i in styles and (i == last or frozenset((i, last)) in joined)]
@@ -2938,6 +2947,12 @@ def c_pipes():
         problems += [f"{f['name']} doesn't follow its move {x}" for x in missed]
         m = measured[f["name"]]
         warnings += [f"{f['name']} has a bend of {a} degrees: no standard fitting has that, so it must be cut from a 90 degree one" for a in pc.odd_bends(m["bends"])]
+        way = pc.way_along({i: ("bend" if i in arcs else "other", [x["at"] for x in open_at[i]], arcs.get(i)) for i in mine}, list(map(tuple, joined)))["order"]
+        if way and (f["name"], "from") in begins and np.linalg.norm(way[-1][3] - begins[f["name"], "from"]) < np.linalg.norm(way[0][2] - begins[f["name"], "from"]):
+            way = way[::-1]
+        kinds = {v["name"]: v["kind"] for v in f.get("valves", [])}
+        LINES["order"][f["name"]] = {"ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name) for w in ("from", "to")],
+                                     "pieces": {**{i: ("reducer", narrows[i]) for i in mine if i in narrows}, **{i: (kinds.get(ifc.by_id(i).Name), ifc.by_id(i).Name) for i in mine if i in valves}}}
         LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
                                     "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
         rows.append({"pipe": f["name"], "size": f["size"], "pipe_m": round(sum(m["pipes"]) / 1000, 3), "bends": len(m["bends"]), "tees": m["tees"],
@@ -3033,7 +3048,50 @@ def c_pipes():
     return not problems, {"pipes": rows, "joints": len(pairs), "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
-LINES = {"lines": {}, "valves": {}}  # what c_pipes measured of each line and valve, for the lists
+LINES = {"lines": {}, "valves": {}, "order": {}}  # what c_pipes measured of each line and valve, for the lists and the P&ID
+
+
+def pid_lines():
+    """The job's lines as c_pipes measured them, for pidcheck; None and a message when one couldn't be followed."""
+    lines = []
+    for f, _ in built("pipe"):
+        o = LINES["order"].get(f["name"])
+        if o is None or f["name"] not in LINES["lines"]:
+            return None, f"{f['name']} couldn't be followed from end to end: see the pipes check"
+        pieces = [("tee", o["tees"][i]) if i in o["tees"] else o["pieces"].get(i) for i in o["ids"]]
+        lines.append({"name": f["name"], "size": f["size"], "tag": LINES["lines"][f["name"]]["tag"], "ends": o["ends"], "pieces": [p for p in pieces if p]})
+    return lines, None
+
+
+def c_pid_match():
+    """The diagram the job gives in validation.pid against the finished model: equipment, lines, sizes, ends, direction, and what is on each line, in order."""
+    import pidcheck
+    lines, wrong = pid_lines()
+    if wrong:
+        return False, {"problems": [wrong]}
+    met = [name for ln in lines for kind, name in ln["ends"] if kind == "equipment"]
+    problems = pidcheck.differences(lines, job["validation"]["pid"], list(dict.fromkeys([*met, *(el.Name for _, el in built("vessel"))])))
+    return not problems, {"lines": len(lines), "problems": problems[:40], "found": len(problems)}
+
+
+def c_pid():
+    """The P&ID says what the finished model says: equipment, each line's number, ends and direction, and its valves, branches and reducers in the order
+    their solids have along it; with the instruments and signals the job adds. Its symbols are told by their shapes, and all of it shows on the picture."""
+    import pidcheck
+    import pipeplancheck as pk
+    if len(sheets["diagrams"]) != 1:
+        return False, {"problems": [f"{len(sheets['diagrams'])} P&ID sheets, expected 1"]}
+    sheet, (lines, wrong) = sheets["diagrams"][0], pid_lines()
+    if wrong:
+        return False, {"problems": [wrong]}
+    kinds = {el.Name: "silo" if f.get("kind") == "silo" else "drum" if "saddles" in f.get("support", {}) else f.get("kind", "tank") for f, el in built("vessel")}
+    want = pidcheck.from_model(lines, job["outputs"]["drawings"]["pid"], kinds)
+    problems = pidcheck.problems(sheet["root"], want)
+    if sheet["px"]:
+        problems += pidcheck.unseen(sheet["root"], lambda pts: pk.ink(sheets["gray"], sheet["px"], pts),
+                                    lambda b: pk.word_ink(sheets["gray"], sheet["px"], (np.array(b[0]), b[1], b[2], np.array(b[3]))))
+    return not problems, {"equipment": [e["tag"] for e in want["equipment"]], "lines": {ln["name"]: [p.get("tag") or p.get("line") for p in ln["parts"]] for ln in want["lines"]},
+                          "instruments": [i["tag"] for i in want["instruments"]], "problems": problems[:12], "found": len(problems)}
 
 
 def c_line_lists():
@@ -3222,6 +3280,10 @@ try:
             check("pipe_heights", c_pipe_heights)
         if "isometrics" in sheets and (sheets["isometrics"] or of_kind("pipe") or (native.get("drawings") or {}).get("isometrics_left_out")):
             check("isometrics", c_isometrics)
+        if "diagrams" in sheets and isinstance(job["outputs"]["drawings"], dict) and (job["outputs"]["drawings"].get("pid") or sheets["diagrams"]):
+            check("pid", c_pid)
+    if (job.get("validation") or {}).get("pid"):
+        check("pid_match", c_pid_match)
     if of_kind("pipe") and (job["outputs"].get("lists") or any("data" in f for f in of_kind("pipe"))):
         check("line_lists", c_line_lists)
     if of_kind("grid_lines") or sheets.get("views") and ifc.by_type("IfcGrid"):

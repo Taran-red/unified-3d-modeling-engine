@@ -256,6 +256,163 @@
                   "type": "boolean",
                   "description": "Piping isometrics: a sheet for each line of pipe (not to scale) with every length, height, end, support and numbered part, and its bill of materials. Default: made for the lines this job's pipe features make. true: for every line of pipe in the model whose pieces are joined through ports."
                 },
+                "pid": {
+                  "description": "A P&ID (piping and instrumentation diagram) of the lines this job's pipe features make, on a sheet of its own: equipment, lines with their numbers and direction of flow (from -> to), valves, branches and reducers in the order they have in the model. true: just that. An object adds what a 3D model doesn't say. Default: none.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "equipment": {
+                          "type": "object",
+                          "description": "How equipment that lines meet is drawn, by its name in the model: a kind, or {kind, name} to write what it is below its tag. Default: what the vessel feature made (tank, vessel, silo; drum when lying), and a box for the rest.",
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "vessel",
+                                  "column",
+                                  "drum",
+                                  "silo",
+                                  "tank",
+                                  "pump",
+                                  "compressor",
+                                  "exchanger",
+                                  "filter",
+                                  "box"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "enum": [
+                                      "vessel",
+                                      "column",
+                                      "drum",
+                                      "silo",
+                                      "tank",
+                                      "pump",
+                                      "compressor",
+                                      "exchanger",
+                                      "filter",
+                                      "box"
+                                    ]
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 40
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "open_ends": {
+                          "type": "object",
+                          "description": "Where a line with an open end comes from or goes to: {line: text}. Default: Open end.",
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          }
+                        },
+                        "control_valves": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 40
+                          },
+                          "uniqueItems": true,
+                          "description": "Valves of this job to draw as control valves; signals can end at them."
+                        },
+                        "instruments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "tag"
+                            ],
+                            "properties": {
+                              "tag": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{1,5}-[A-Za-z0-9.]{1,8}$",
+                                "description": "Letters, a dash and the loop number: FT-101."
+                              },
+                              "place": {
+                                "enum": [
+                                  "field",
+                                  "panel",
+                                  "dcs"
+                                ],
+                                "description": "In the field (default), on the main panel, or on the control system's screen."
+                              },
+                              "line": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "description": "The line it is on ..."
+                              },
+                              "after": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "description": "... after this valve or branch. Default: at the line's start."
+                              },
+                              "on": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40,
+                                "description": "Or the equipment it is on."
+                              }
+                            }
+                          }
+                        },
+                        "signals": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "properties": {
+                              "from": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "to": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 40
+                              },
+                              "kind": {
+                                "enum": [
+                                  "electric",
+                                  "pneumatic"
+                                ],
+                                "description": "Default: electric."
+                              }
+                            }
+                          },
+                          "description": "What is wired to what: instruments and control valves."
+                        }
+                      }
+                    }
+                  ]
+                },
                 "foundations": {
                   "type": "boolean",
                   "description": "A foundation plan: the footings from above with their pedestals, the columns on them, grid lines, dimensions to their middles, a mark each (F1 pad, SF1 strip, GB1 ground beam), and the footing list (sizes, tops, quantities, concrete) beside it and in footings.csv. Default: made with plans for the footings this job makes. true: for all footings in the model."
@@ -4010,6 +4167,99 @@
                 "type": "string",
                 "minLength": 3,
                 "description": "A selector for elements that may be there, e.g. the pipe on that side."
+              }
+            }
+          }
+        },
+        "pid": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lines"
+          ],
+          "description": "A P&ID that exists already, written out, to compare the finished model with: every difference in equipment, lines, sizes, ends, direction of flow, and what is on a line and in which order is named. Copy it from the diagram, not from the job.",
+          "properties": {
+            "equipment": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "uniqueItems": true,
+              "description": "All equipment on the diagram that lines meet, and the job's vessels. Left out: not compared."
+            },
+            "lines": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line",
+                  "from",
+                  "to"
+                ],
+                "properties": {
+                  "line": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "Its name, as the pipe feature's."
+                  },
+                  "size": {
+                    "type": "string",
+                    "pattern": "^DN[0-9]{2,3}$"
+                  },
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "Equipment, the line it branches from, or \"open end\"."
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "description": "Equipment, the line it joins, or \"open end\"."
+                  },
+                  "has": {
+                    "type": "array",
+                    "description": "Valves by tag, branches by the other line's name and \"reducer\", in order from `from` to `to`. Left out: not compared.",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "tag",
+                            "kind"
+                          ],
+                          "properties": {
+                            "tag": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "kind": {
+                              "enum": [
+                                "gate",
+                                "globe",
+                                "ball",
+                                "check"
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             }
           }
