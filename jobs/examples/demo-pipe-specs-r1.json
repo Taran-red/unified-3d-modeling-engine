@@ -24,11 +24,11 @@
                  {"name": "N2", "size": "DN50", "on": "shell", "at_mm": {"sum": [{"param": "mid_z"}, -800]}, "angle_deg": 180, "flange": "PN40"},
                  {"name": "N3", "size": "DN80", "on": "shell", "at_mm": {"sum": [{"param": "high_z"}, -800]}, "angle_deg": 180, "flange": "CLASS300"}], "as": "v2"},
     {"op": "pipe", "name": "P-1", "container": "$grade", "size": "DN100", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "low_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "low_z"}]},
-     "valves": [{"name": "HV-1", "kind": "gate", "near_mm": [2500, 0, {"param": "low_z"}]}, {"name": "CV-1", "kind": "check", "near_mm": [4000, 0, {"param": "low_z"}]}], "data": {"service": "CW", "spec": "A1", "design_bar": 10, "design_c": 60}},
+     "valves": [{"name": "HV-1", "kind": "gate", "near_mm": [2000, 0, {"param": "low_z"}]}, {"name": "CV-1", "kind": "check", "near_mm": [4300, 0, {"param": "low_z"}]}], "data": {"service": "CW", "spec": "A1", "design_bar": 10, "design_c": 60}},
     {"op": "pipe", "name": "P-2", "container": "$grade", "size": "DN50", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "mid_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "mid_z"}]},
-     "valves": [{"name": "HV-2", "kind": "globe", "near_mm": [3500, 0, {"param": "mid_z"}], "length_mm": 230}], "data": {"service": "ST", "spec": "B4", "design_bar": 25, "design_c": 230, "insulation": {"kind": "H", "thickness_mm": 60}}},
+     "valves": [{"name": "HV-2", "kind": "globe", "near_mm": [3150, 0, {"param": "mid_z"}], "length_mm": 230}], "data": {"service": "ST", "spec": "B4", "design_bar": 25, "design_c": 230, "insulation": {"kind": "H", "thickness_mm": 60}}},
     {"op": "pipe", "name": "P-3", "container": "$grade", "size": "DN80", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "high_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "high_z"}]},
-     "valves": [{"name": "HV-3", "kind": "gate", "near_mm": [3500, 0, {"param": "high_z"}]}], "data": {"service": "OL", "spec": "C3", "design_bar": 30, "design_c": 150}}
+     "valves": [{"name": "HV-3", "kind": "gate", "near_mm": [5250, 0, {"param": "high_z"}]}], "data": {"service": "OL", "spec": "C3", "design_bar": 30, "design_c": 150}}
   ],
   "validation": {"expect_counts": {"IfcTank": 2, "IfcDistributionSystem": 3, "IfcValve": 4}}
 }
