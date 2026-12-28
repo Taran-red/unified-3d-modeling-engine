@@ -17,7 +17,23 @@ FACES = {  # flanges: (outside diameter, bolt circle, bolts)
              300: (460, 410, 12)},
     "CLASS150": {15: (90, 60.3, 4), 20: (100, 69.9, 4), 25: (110, 79.4, 4), 32: (115, 88.9, 4), 40: (125, 98.4, 4), 50: (150, 120.7, 4),
                  65: (180, 139.7, 4), 80: (190, 152.4, 4), 100: (230, 190.5, 8), 125: (255, 215.9, 8), 150: (280, 241.3, 8),
-                 200: (345, 298.5, 8), 250: (405, 362, 12), 300: (485, 431.8, 12)}}
+                 200: (345, 298.5, 8), 250: (405, 362, 12), 300: (485, 431.8, 12)},
+    "PN10": {15: (95, 65, 4), 20: (105, 75, 4), 25: (115, 85, 4), 32: (140, 100, 4), 40: (150, 110, 4), 50: (165, 125, 4), 65: (185, 145, 8),
+             80: (200, 160, 8), 100: (220, 180, 8), 125: (250, 210, 8), 150: (285, 240, 8), 200: (340, 295, 8), 250: (395, 350, 12),
+             300: (445, 400, 12)},
+    "PN40": {15: (95, 65, 4), 20: (105, 75, 4), 25: (115, 85, 4), 32: (140, 100, 4), 40: (150, 110, 4), 50: (165, 125, 4), 65: (185, 145, 8),
+             80: (200, 160, 8), 100: (235, 190, 8), 125: (270, 220, 8), 150: (300, 250, 8), 200: (375, 320, 12), 250: (450, 385, 12),
+             300: (515, 450, 16)},
+    "CLASS300": {15: (95.3, 66.5, 4), 20: (117.5, 82.6, 4), 25: (124, 88.9, 4), 32: (133.4, 98.6, 4), 40: (155.4, 114.3, 4), 50: (165.1, 127, 8),
+                 65: (190.5, 149.4, 8), 80: (210, 168.1, 8), 100: (254, 200.2, 8), 125: (279.4, 235, 8), 150: (317.5, 269.7, 12),
+                 200: (381, 330.2, 12), 250: (444.5, 387.4, 16), 300: (520.7, 450.9, 16)}}
+HUBS = {  # how long a weld neck flange is, neck and all, DN15 to DN300: what tells PN10, PN16 and PN40 apart where their faces are the same
+    "PN16": (38, 40, 40, 42, 45, 45, 45, 50, 52, 55, 55, 62, 70, 78),
+    "CLASS150": (46, 51, 54, 56, 60, 62, 68, 68, 75, 87, 87, 100, 100, 113),
+    "PN10": (38, 40, 40, 42, 45, 45, 45, 50, 52, 55, 55, 62, 68, 68),
+    "PN40": (38, 40, 40, 42, 45, 48, 52, 58, 65, 68, 75, 88, 105, 115),
+    "CLASS300": (50.8, 55.6, 60.5, 63.5, 66.8, 68.3, 74.7, 77.7, 84.3, 97, 97, 109.7, 115.8, 128.5)}
+HUBS = {s: dict(zip(PIPES, row)) for s, row in HUBS.items()}
 VALVES = {"PN16": {"gate": (115, 120, 125, 130, 140, 150, 170, 180, 190, 200, 210, 230, 250, 270),  # length over the flanges, DN15 to DN300
                    "globe": (130, 150, 160, 180, 200, 230, 290, 310, 350, 400, 480, 600, 730, 850),
                    "check": (130, 150, 160, 180, 200, 230, 290, 310, 350, 400, 480, 600, 730, 850),
@@ -25,9 +41,19 @@ VALVES = {"PN16": {"gate": (115, 120, 125, 130, 140, 150, 170, 180, 190, 200, 21
           "CLASS150": {"gate": (108, 117, 127, 140, 165, 178, 190, 203, 229, 254, 267, 292, 330, 356),
                        "globe": (108, 117, 127, 140, 165, 203, 216, 241, 292, 356, 406, 495, 622, 698),
                        "check": (108, 117, 127, 140, 165, 203, 216, 241, 292, 330, 356, 495, 622, 698),
-                       "ball": (108, 117, 127, 140, 165, 178, 190, 203, 229, None, 267, 292, 330, 356)}}
+                       "ball": (108, 117, 127, 140, 165, 178, 190, 203, 229, None, 267, 292, 330, 356)},
+          "PN40": {"gate": (), "globe": (), "check": (), "ball": ()},
+          "CLASS300": {"gate": (140, 152, 165, 178, 190, 216, 241, 282, 305, 381, 403, 419, 457, 502),
+                       "globe": (152, 178, 203, 216, 229, 267, 292, 318, 356, 400, 444, 559, 622, 711),
+                       "check": (152, 178, 216, 229, 241, 267, 292, 318, 356, 400, 444, 533, 622, 711),
+                       "ball": (140, 152, 165, 178, 190, 216, 241, 282, 305, None, 403, 419, 457, 502)}}
+VALVES["PN10"] = VALVES["PN16"]
 VALVES = {s: {k: dict(zip(PIPES, row)) for k, row in kinds.items()} for s, kinds in VALVES.items()}
 USES = {"gate": "ISOLATING", "globe": "REGULATING", "ball": "ISOLATING", "check": "CHECK"}  # what the model calls each kind
+THREADS = {"PN10": "M12 M12 M12 M16 M16 M16 M16 M16 M16 M16 M20 M20 M20 M20", "PN16": "M12 M12 M12 M16 M16 M16 M16 M16 M16 M16 M20 M20 M24 M24",
+           "PN40": "M12 M12 M12 M16 M16 M16 M16 M16 M20 M24 M24 M27 M30 M30", "CLASS150": "1/2 1/2 1/2 1/2 1/2 5/8 5/8 5/8 5/8 3/4 3/4 3/4 7/8 7/8",
+           "CLASS300": "1/2 5/8 5/8 5/8 3/4 5/8 3/4 3/4 3/4 3/4 3/4 7/8 1 1.1/8"}  # of their bolts, DN15 to DN300
+THREADS = {s: dict(zip(PIPES, row.split())) for s, row in THREADS.items()}
 MEET = 1.0  # mm between two ends that are joined, along and across
 SQUARE = 0.5  # degrees between their axes
 FAR = 100.0  # mm: beyond this an end isn't at that nozzle at all
@@ -273,8 +299,15 @@ def reducer(verts, faces, walls=None):
     return {"sizes": [f"DN{d}" for d in dns], "style": style, "problems": problems}
 
 
-def flange(verts, faces, od, wall, size):
-    """A weld neck flange: its neck fits the pipe, and its face is one of the standards'."""
+def standards_of(dn, od, bolts, long=None):
+    """Every standard whose DN flange has this face: od across, bolts (circle, number). PN10, PN16 and PN40 share many; long, how long a weld neck
+    flange is with its neck, tells some of them apart."""
+    return [n for n, t in FACES.items() if abs(t[dn][0] - od) < 1 and abs(t[dn][1] - bolts[0]) < 1.5 and t[dn][2] == bolts[1] and (long is None or abs(HUBS[n][dn] - long) < 1)]
+
+
+def flange(verts, faces, od, wall, size, want=None):
+    """A weld neck flange: its neck fits the pipe, and its face and length are one of the standards'. want: the standards the job names for this
+    line, the first first."""
     open_at = mouths(verts, faces)
     face = [m for m in open_at if m["bolts"]]
     if len(open_at) != 2 or len(face) != 1:
@@ -284,9 +317,15 @@ def flange(verts, faces, od, wall, size):
     if face["facing"] @ neck["facing"] > -0.99999:
         problems.append("has a neck that isn't square to its face")
     dn = int(re.sub(r"\D", "", size))
-    is_a = next((n for n, t in FACES.items() if abs(t[dn][0] - face["od"]) < 1 and abs(t[dn][1] - circle) < 1.5 and t[dn][2] == count), None)
-    if is_a is None:
+    long = float(np.linalg.norm(face["at"] - neck["at"]))
+    alike, exact = standards_of(dn, face["od"], (circle, count)), standards_of(dn, face["od"], (circle, count), long)
+    if not alike:
         problems.append(f"is no {size} flange: {face['od']:.0f} mm across, {count} holes on a {circle:.0f} mm circle")
+    elif not exact:
+        problems.append(f"is {long:.0f} mm long with its neck, a {size} flange with that face has {' or '.join(sorted({f'{HUBS[n][dn]:g}' for n in alike}))}")
+    is_a = next((n for n in want or () if n in exact), (exact or alike or [None])[0])
+    if want and exact and is_a not in want:
+        problems.append(f"is a {is_a} flange, expected {' or '.join(want)}")
     return {"standard": is_a, "problems": problems}
 
 
@@ -301,8 +340,7 @@ def valve(verts, faces, od, wall, size, want):
     long = abs(float((b["at"] - a["at"]) @ way))
     if np.linalg.norm(np.cross(b["at"] - a["at"], way)) > 0.5:
         problems.append("has two faces that don't share an axis")
-    is_a = [next((n for n, t in FACES.items() if abs(t[dn][0] - m["od"]) < 1 and abs(t[dn][1] - m["bolts"][0]) < 1.5 and t[dn][2] == m["bolts"][1]), None)
-            for m in open_at]
+    is_a = [want["standard"] if want["standard"] in alike else (alike or [None])[0] for m in open_at for alike in [standards_of(dn, m["od"], m["bolts"])]]
     if None in is_a:
         m = open_at[is_a.index(None)]
         problems.append(f"is no {size} flange: {m['od']:.0f} mm across, {m['bolts'][1]} holes on a {m['bolts'][0]:.0f} mm circle")
@@ -473,14 +511,14 @@ def read_list(path):
 def list_problems(rows, measured):
     """What pipes.csv says against {line: {"pipes": [mm], "bends": [degrees], "tees": n, "flanges": n,
     "flange_sizes": [size], "reducers": ["concentric DN150 x DN100"], "valves": ["V-1 gate PN16 190 mm DN100"],
-    "supports": ["floor"]}} as measured; the last four may be left out."""
+    "supports": ["floor"], "bolted": [("PN16", "DN100")]}} as measured; the last five may be left out."""
     problems = [f"pipes.csv lists {name}, which isn't in the model" for name in sorted({r["Line"] for r in rows} - set(measured))]
     for name, m in measured.items():
         mine = [r for r in rows if r["Line"] == name]
         if not mine:
             problems.append(f"pipes.csv leaves out {name}")
             continue
-        said = {"Bend": {}, "Tee": 0, "Flange": 0, "Reducer": [], "Valve": [], "Support": []}
+        said = {"Bend": {}, "Tee": 0, "Flange": 0, "Reducer": [], "Valve": [], "Support": [], "Gasket": [], "Bolt": {}}
         flanges = []
         cuts, total = [], 0.0
         for r in mine:
@@ -495,6 +533,11 @@ def list_problems(rows, measured):
                 said["Reducer"] += [f"{r['Item'].split()[1]} {r['Size']}"] * int(r["Quantity"])
             elif kind == "Valve":
                 said["Valve"] += [f"{r['Item'].removeprefix('Valve ')} {r['Size']}"] * int(r["Quantity"])
+            elif kind == "Gasket":
+                said["Gasket"] += [(r["Item"].split()[1], r["Size"])] * int(r["Quantity"])
+            elif kind in ("Bolt", "Stud"):
+                key = r["Item"].removeprefix("Stud ").split()[1], r["Size"]
+                said["Bolt"][key] = said["Bolt"].get(key, 0) + int(r["Quantity"])
             elif kind == "Support":
                 said["Support"] += [r["Item"].split()[1]] * int(r["Quantity"])
             else:
@@ -515,7 +558,37 @@ def list_problems(rows, measured):
                            ("valves", said["Valve"], m.get("valves", [])), ("supports", said["Support"], m.get("supports", []))):
             if sorted(a) != sorted(b):
                 problems.append(f"{name}: pipes.csv lists the {what} {', '.join(sorted(a)) or 'none'}, the model has {', '.join(sorted(b)) or 'none'}")
+        if "bolted" in m:
+            if sorted(said["Gasket"]) != sorted(m["bolted"]):
+                show = lambda rows: ", ".join(f"{n} {z}" for n, z in sorted(rows)) or "none"  # noqa: E731
+                problems.append(f"{name}: pipes.csv lists the gaskets {show(said['Gasket'])}, the model has flanges bolted at {show(m['bolted'])}")
+            bolts = {}
+            for n, z in m["bolted"]:
+                dn = int(z.upper().replace("DN", ""))
+                bolts[THREADS[n][dn], z] = bolts.get((THREADS[n][dn], z), 0) + FACES[n][dn][2]
+            if said["Bolt"] != bolts:
+                show = lambda t: ", ".join(f"{q} x {thread} for {z}" for (thread, z), q in sorted(t.items())) or "none"  # noqa: E731
+                problems.append(f"{name}: pipes.csv lists the bolts {show(said['Bolt'])}, the flanges need {show(bolts)}")
     return problems
+
+
+def spec_problems(name, spec, got):
+    """What a finished line has that its spec doesn't. got: {"size", "wall", "standards" of its own flanges, "valves": [(name, kind, standard)],
+    "materials"} as measured."""
+    out, size = [], got["size"].upper()
+    if spec.get("sizes") and size not in spec["sizes"]:
+        out.append(f"is {size}, which isn't in spec {name}")
+    wall = spec.get("wall_mm", {}).get(size)
+    if wall and abs(got["wall"] - wall) > 0.1:
+        out.append(f"has a wall of {got['wall']:g} mm, spec {name} has {wall:g}")
+    if "flange" in spec:
+        out += [f"has {s} flanges, spec {name} has {spec['flange']}" for s in got["standards"] if s not in (spec["flange"], *spec.get("nozzle_flanges", []))]
+        out += [f"has {v} with {s} flanges, spec {name} has {spec['flange']}" for v, _, s in got["valves"] if s != spec["flange"]]
+    if spec.get("valves"):
+        out += [f"has {v}, a {kind} valve, which isn't in spec {name}" for v, kind, _ in got["valves"] if kind not in spec["valves"]]
+    if "material" in spec:
+        out += [f"is of {m}, spec {name} has {spec['material']}" for m in got["materials"] if m != spec["material"]]
+    return out
 
 
 # --- free space

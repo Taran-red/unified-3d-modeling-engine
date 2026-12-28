@@ -37,15 +37,44 @@ FLANGES = {  # DN: (outside diameter, thickness, bolt circle, bolts, bolt hole, 
                  32: (115, 14.3, 88.9, 4, 15.9, 56, 59), 40: (125, 15.9, 98.4, 4, 15.9, 60, 65), 50: (150, 17.5, 120.7, 4, 19.1, 62, 78),
                  65: (180, 20.7, 139.7, 4, 19.1, 68, 90), 80: (190, 22.3, 152.4, 4, 19.1, 68, 108), 100: (230, 22.3, 190.5, 8, 19.1, 75, 135),
                  125: (255, 22.3, 215.9, 8, 22.2, 87, 164), 150: (280, 23.9, 241.3, 8, 22.2, 87, 192), 200: (345, 27, 298.5, 8, 22.2, 100, 246),
-                 250: (405, 28.6, 362, 12, 25.4, 100, 305), 300: (485, 30.2, 431.8, 12, 25.4, 113, 365)}}
+                 250: (405, 28.6, 362, 12, 25.4, 100, 305), 300: (485, 30.2, 431.8, 12, 25.4, 113, 365)},
+    "PN10": {15: (95, 16, 65, 4, 14, 38, 32), 20: (105, 18, 75, 4, 14, 40, 40), 25: (115, 18, 85, 4, 14, 40, 46), 32: (140, 18, 100, 4, 18, 42, 56),
+             40: (150, 18, 110, 4, 18, 45, 64), 50: (165, 18, 125, 4, 18, 45, 74), 65: (185, 18, 145, 8, 18, 45, 92),
+             80: (200, 20, 160, 8, 18, 50, 105), 100: (220, 20, 180, 8, 18, 52, 131), 125: (250, 22, 210, 8, 18, 55, 156),
+             150: (285, 22, 240, 8, 22, 55, 184), 200: (340, 24, 295, 8, 22, 62, 234), 250: (395, 26, 350, 12, 22, 68, 292),
+             300: (445, 26, 400, 12, 22, 68, 342)},
+    "PN40": {15: (95, 16, 65, 4, 14, 38, 32), 20: (105, 18, 75, 4, 14, 40, 40), 25: (115, 18, 85, 4, 14, 40, 46), 32: (140, 18, 100, 4, 18, 42, 56),
+             40: (150, 18, 110, 4, 18, 45, 64), 50: (165, 20, 125, 4, 18, 48, 75), 65: (185, 22, 145, 8, 18, 52, 90),
+             80: (200, 24, 160, 8, 18, 58, 105), 100: (235, 24, 190, 8, 22, 65, 134), 125: (270, 26, 220, 8, 26, 68, 162),
+             150: (300, 28, 250, 8, 26, 75, 192), 200: (375, 34, 320, 12, 30, 88, 244), 250: (450, 38, 385, 12, 33, 105, 306),
+             300: (515, 42, 450, 16, 33, 115, 362)},
+    "CLASS300": {15: (95.3, 12.7, 66.5, 4, 15.9, 50.8, 38.1), 20: (117.5, 14.2, 82.6, 4, 19.1, 55.6, 47.8), 25: (124, 15.7, 88.9, 4, 19.1, 60.5, 53.8),
+                 32: (133.4, 17.5, 98.6, 4, 19.1, 63.5, 63.5), 40: (155.4, 19, 114.3, 4, 22.2, 66.8, 69.8),
+                 50: (165.1, 20.6, 127, 8, 19.1, 68.3, 84.1), 65: (190.5, 23.9, 149.4, 8, 22.2, 74.7, 100.1),
+                 80: (210, 26.9, 168.1, 8, 22.2, 77.7, 117.3), 100: (254, 30.2, 200.2, 8, 22.2, 84.3, 146),
+                 125: (279.4, 33.3, 235, 8, 22.2, 97, 177.8), 150: (317.5, 35.1, 269.7, 12, 22.2, 97, 206.2),
+                 200: (381, 39.6, 330.2, 12, 25.4, 109.7, 260.3), 250: (444.5, 46, 387.4, 16, 28.6, 115.8, 320.5),
+                 300: (520.7, 49.3, 450.9, 16, 31.8, 128.5, 374.6)}}
+BOLTS = {  # one per hole, for two such flanges and a gasket of 3 mm: hexagon bolts (PN) and stud bolts with two nuts (classes, inches); makers' tables differ a little
+    "PN16": "M12 50, M12 55, M12 55, M16 60, M16 60, M16 60, M16 60, M16 65, M16 65, M16 65, M20 70, M20 75, M24 85, M24 90",
+    "PN10": "M12 50, M12 55, M12 55, M16 60, M16 60, M16 60, M16 60, M16 65, M16 65, M16 65, M20 70, M20 75, M20 80, M20 80",
+    "PN40": "M12 50, M12 55, M12 55, M16 60, M16 60, M16 65, M16 65, M16 70, M20 75, M24 85, M24 90, M27 105, M30 115, M30 125",
+    "CLASS150": "1/2 55, 1/2 65, 1/2 65, 1/2 70, 1/2 70, 5/8 85, 5/8 90, 5/8 90, 5/8 90, 3/4 95, 3/4 100, 3/4 110, 7/8 115, 7/8 120",
+    "CLASS300": "1/2 65, 5/8 75, 5/8 75, 5/8 85, 3/4 90, 5/8 90, 3/4 100, 3/4 110, 3/4 115, 3/4 120, 3/4 120, 7/8 140, 1 160, 1.1/8 170"}
+BOLTS = {s: dict(zip(SIZES, (b.split() for b in row.split(", ")))) for s, row in BOLTS.items()}
 _GLOBE = {15: 130, 20: 150, 25: 160, 32: 180, 40: 200, 50: 230, 65: 290, 80: 310, 100: 350, 125: 400, 150: 480, 200: 600, 250: 730, 300: 850}
 _INCH = {15: 108, 20: 117, 25: 127, 32: 140, 40: 165, 50: 178, 65: 190, 80: 203, 100: 229, 125: 254, 150: 267, 200: 292, 250: 330, 300: 356}
 _LIFT = {15: 108, 20: 117, 25: 127, 32: 140, 40: 165, 50: 203, 65: 216, 80: 241, 100: 292, 125: 356, 150: 406, 200: 495, 250: 622, 300: 698}
+_INCH3 = {15: 140, 20: 152, 25: 165, 32: 178, 40: 190, 50: 216, 65: 241, 80: 282, 100: 305, 125: 381, 150: 403, 200: 419, 250: 457, 300: 502}
+_LIFT3 = {15: 152, 20: 178, 25: 203, 32: 216, 40: 229, 50: 267, 65: 292, 80: 318, 100: 356, 125: 400, 150: 444, 200: 559, 250: 622, 300: 711}
 VALVES = {  # standard: kind: DN: length over both flange faces
     "PN16": {"gate": {15: 115, 20: 120, 25: 125, 32: 130, 40: 140, 50: 150, 65: 170, 80: 180, 100: 190, 125: 200, 150: 210, 200: 230, 250: 250, 300: 270},
              "globe": _GLOBE, "check": _GLOBE,
              "ball": {15: 115, 20: 120, 25: 125, 32: 130, 40: 140, 50: 150, 65: 170, 80: 180, 100: 190, 125: 325, 150: 350, 200: 400, 250: 450, 300: 500}},
-    "CLASS150": {"gate": _INCH, "globe": _LIFT, "check": {**_LIFT, 125: 330, 150: 356}, "ball": {d: v for d, v in _INCH.items() if d != 125}}}
+    "CLASS150": {"gate": _INCH, "globe": _LIFT, "check": {**_LIFT, 125: 330, 150: 356}, "ball": {d: v for d, v in _INCH.items() if d != 125}},
+    "PN40": {"gate": {}, "globe": {}, "check": {}, "ball": {}},  # not read in any published table: the job gives length_mm
+    "CLASS300": {"gate": _INCH3, "globe": _LIFT3, "check": {**_LIFT3, 25: 216, 32: 229, 40: 241, 200: 533}, "ball": {d: v for d, v in _INCH3.items() if d != 125}}}
+VALVES["PN10"] = VALVES["PN16"]
 TALL = {"gate": 1.6, "globe": 1.5, "ball": 0.9, "check": 0.75}  # height above the pipe's middle by the flange's width: a rule of thumb, makers differ
 FACINGS = {f"{s}{a}": np.eye(3)[i] * (1 if s == "+" else -1) for i, a in enumerate("xyz") for s in "+-"}
 STUB = 100.0  # straight pipe left at an end before the first bend, unless the job says otherwise
@@ -251,8 +280,19 @@ def reducer(size, ring, style, out):
     return {"size": end, "length": float(REDUCERS[max(dn, size["dn"])][0]), "style": style, "shift": shift}
 
 
-def joint(size, ring, flange):
-    """The flange standard that joins the pipe to this ring, or None for a welded end. flange: what the job asks for."""
+def bolt(standard, dn):
+    """(diameter in mm, length in mm, what the list calls it) of the bolts between two flanges."""
+    thread, long = BOLTS[standard][dn]
+    if thread[0] == "M":
+        return float(thread[1:]), float(long), f"Bolt {thread} x {long}"
+    whole, _, part = thread.rpartition(".")
+    a, _, b = part.partition("/")
+    return (float(whole or 0) + float(a) / float(b or 1)) * 25.4, float(long), f"Stud bolt {thread} in x {long} with 2 nuts"
+
+
+def joint(size, ring, flange, usual=None):
+    """The flange standard that joins the pipe to this ring, or None for a welded end. flange: what the job asks for at this end; usual: what
+    the whole line has."""
     mine = f"{size['name']} ({size['od']:g} mm)"
     if ring["bolts"] is None:
         if abs(ring["od"] - size["od"]) > max(1.5, 0.015 * size["od"]):
@@ -263,13 +303,13 @@ def joint(size, ring, flange):
             raise ValueError("the nozzle is a plain end, with no flange to bolt to: leave out flange (it is welded)")
         return None
     circle, count, hole = ring["bolts"]
-    known = standard_of(ring)
+    known, flange = standard_of(ring), flange or usual
     for name in [flange] if flange else FLANGES:
         od, _, pcd, bolts, _, _, _ = FLANGES[name][size["dn"]]
         if abs(pcd - circle) <= 1.5 and bolts == count and abs(od - ring["od"]) <= 4:
             return name
     raise ValueError(f"the nozzle's flange is {ring['od']:.0f} mm across with {count} bolts on a {circle:.1f} mm bolt circle"
-                     + (f", which is DN{known[0]} {known[1]}" if known else ", which matches none this tool knows (PN16, CLASS150)")
+                     + (f", which is DN{known[0]} {known[1]}" if known else f", which matches none this tool knows ({', '.join(FLANGES)})")
                      + f": it doesn't bolt to a {size['name']}{f' {flange}' if flange else ''} flange"
                      + ("; give this end a reducer" if known and _reducible(known[0], size["dn"]) else ""))
 
@@ -382,6 +422,7 @@ def pieces(points, size, start_flange, end_flange, holes=(None, None), reducers=
     out = []
 
     def flange(standard, at, facing, hole, size):
+        bolted = hole is not None  # it meets a nozzle's flange
         if hole is None:  # holes astride the upright (or, facing up or down, the X axis), as usual
             level = np.eye(3)[2 if abs(facing[2]) < 0.9 else 0]
             level = level - (level @ facing) * facing
@@ -389,7 +430,7 @@ def pieces(points, size, start_flange, end_flange, holes=(None, None), reducers=
             half = math.pi / FLANGES[standard][size["dn"]][3]
             hole = level * math.cos(half) + np.cross(facing, level) * math.sin(half)
         return {"kind": "flange", "standard": standard, "at": at, "facing": facing, "hole": np.asarray(hole, float),
-                "size": size, "length": FLANGES[standard][size["dn"]][5]}
+                "size": size, "length": FLANGES[standard][size["dn"]][5], "bolted": bolted}
 
     def ending(standard, at, facing, hole, red):
         """What is at one end, from the nozzle inwards, and where the pipe itself begins."""
@@ -490,7 +531,7 @@ def valve(run, v, size, standard):
     turn = math.pi / count
     hole = stem * math.cos(turn) + np.cross(way, stem) * math.sin(turn)  # bolt holes astride the stem
     a, b = start + way * (at - long / 2), start + way * (at + long / 2)
-    flange = lambda p, facing: {"kind": "flange", "standard": standard, "at": p, "facing": facing, "hole": hole, "size": size, "length": neck}  # noqa: E731
+    flange = lambda p, facing: {"kind": "flange", "standard": standard, "at": p, "facing": facing, "hole": hole, "size": size, "length": neck, "bolted": True}  # noqa: E731
     parts = [{"kind": "pipe", "start": start, "end": a - way * neck}, flange(a, way),
              {"kind": "valve", "name": v["name"], "valve": v["kind"], "standard": standard, "size": size, "start": a, "end": b, "way_in": way,
               "way_out": way, "stem": stem, "hole": hole, "length": long, "height": high},
@@ -520,8 +561,9 @@ def tee(run, near, facing, size, branch):
 
 # --- the list
 
-def listed(line, size, run, supports=()):
-    """One run's rows for pipes.csv: metres of pipe with the cut lengths, and the number of each fitting and kind of support."""
+def listed(line, size, run, supports=(), gasket=None):
+    """One run's rows for pipes.csv: metres of pipe with the cut lengths, the number of each fitting and kind of support, and one gasket and one set
+    of bolts for every flange that is bolted to something. gasket: {"thickness_mm", "material"} when it isn't the usual 3 mm."""
     cuts = sorted((float(np.linalg.norm(p["end"] - p["start"])) for p in run if p["kind"] == "pipe"), reverse=True)
     rows = []
 
@@ -541,6 +583,13 @@ def listed(line, size, run, supports=()):
             key = (2, f"Reducer {p['style'].split('_')[0]}", f"{big['name']} x {small['name']}")
         elif p["kind"] == "flange":
             key = (3, f"Flange {p['standard']} weld neck", p["size"]["name"])
+            if p.get("bolted"):
+                put = gasket or {}
+                made = f" {put['material']}" if put.get("material") else ""
+                joints = (6, f"Gasket {p['standard']} {put.get('thickness_mm', 3):g} mm{made}", p["size"]["name"])
+                bolts = (7, bolt(p["standard"], p["size"]["dn"])[2], p["size"]["name"])
+                count[joints] = count.get(joints, 0) + 1
+                count[bolts] = count.get(bolts, 0) + FLANGES[p["standard"]][p["size"]["dn"]][3]
         elif p["kind"] == "valve":
             key = (4, f"Valve {p['name']} {p['valve']} {p['standard']} {p['length']:g} mm", size["name"])
         else:

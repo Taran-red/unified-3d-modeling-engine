@@ -317,7 +317,7 @@ def test_valve_lengths_are_the_published_ones():
                  "CLASS150": {"gate": inch, "globe": lift, "check": [330 if d == 125 else 356 if d == 150 else v for d, v in zip(dns, lift)],
                               "ball": [None if d == 125 else v for d, v in zip(dns, inch)]}}
     for table in (pc.VALVES, piping.VALVES):
-        assert {s: {k: [t.get(d) for d in dns] for k, t in kinds.items()} for s, kinds in table.items()} == published
+        assert {s: {k: [t.get(d) for d in dns] for k, t in kinds.items()} for s, kinds in table.items() if s in published} == published
 
 
 # --- holes

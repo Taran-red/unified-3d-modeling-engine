@@ -495,7 +495,9 @@ def measure(els, held, valves, mesh, ends_at):
             neck = sizes[bolted.index(False)]
             face = ms[bolted.index(True)]
             dn = int(re.sub(r"\D", "", neck) or 0)
-            standard = next((n for n, t in pc.FACES.items() if dn in t and abs(t[dn][0] - face["od"]) < 1 and abs(t[dn][1] - face["bolts"][0]) < 1.5), "?")
+            alike = pc.standards_of(dn, face["od"], face["bolts"], float(np.linalg.norm(at[1] - at[0]))) if dn in pc.PIPES else []
+            called = getattr(ue.get_type(el), "Name", None) or ""  # which of those that look the same; c_pipes measures it against the job
+            standard = next((n for n in alike if n in called.split()), (alike or ["?"])[0])
             kind, words = "flange", [neck, standard, "flange"]
         elif sizes[0] != sizes[1]:
             off = np.linalg.norm(np.cross(at[1] - at[0], ms[0]["facing"]))

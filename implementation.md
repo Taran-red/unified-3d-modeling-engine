@@ -29,6 +29,10 @@ two are equal. Sizes: S (one sitting), M (a new operation with its check), L (se
 So an industrial item goes before one about houses, new operations are tried on an industrial building first, and "large" means
 halls of 100 m and more with thousands of parts.
 
+**The goal** (owner, 2026-12-28): an agent with free tools (Blender, Bonsai and the open CAD kernel that is already installed) does the work that today needs paid programs for drafting, plant
+design, mechanical parts and engineering diagrams. The order: P2 to P4 below, then M1 to M3 (*Mechanical parts and assemblies*, where nothing exists yet), then the rest of the plant list with the
+diagrams, then buildings and warehouses.
+
 ### Plant design
 
 Asked for by the owner on 2026-12-28: everything an agent can do today inside a commercial plant design program, done here without one, in IFC and with a check behind each part. These come first, in this
@@ -36,8 +40,7 @@ order. All of it is written from published standards. Not possible here: changin
 
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
-| P1 | **Line data, tags and lists** | Every line carries its number, service, spec, design pressure and temperature, insulation; tags follow a format, are numbered by themselves and never twice; a line list, valve list and equipment list as CSV and on a sheet, with where each line starts and ends | The lists of the plant room are right to the last row and a planted wrong or double tag is named | M |
-| P2 | **Pipe specs** | A spec says which sizes, walls, flange classes, fittings and valves a line may have; PN10, PN40 and class 300; gaskets and bolts in the model's lists; socket welded and threaded small lines; olets | A valve or flange that isn't in the line's spec is refused before the run, and the take-off counts gaskets and bolts | L |
+| P2 | **Pipe specs** | Second part (specs, PN10, PN40, class 300, gaskets and bolts are done): socket welded and threaded small lines, olets, blind flanges, and short radius bends; valve lengths for PN40, which weren't in a table we could read | A DN25 socket welded line with an olet on a DN100 header is built, measured and listed | M |
 | P3 | **P&ID sheets** | Equipment, lines, valves, instruments, signal lines and connectors to other sheets, laid out from the job, as SVG, PDF and DXF with tags | A P&ID of the plant room is drawn, reads well, and every tag and connection on it is checked | L |
 | P4 | **P&ID against the 3D model** | What is on one and not on the other: equipment, lines, valves, sizes, order along the line, direction | Six planted differences are each named | M |
 | P5 | **Control valves and instruments** | Control valves with actuator and bypass, relief valves, gauges and transmitters on their lines; another valve in the same place in one step | A control valve station is one step, joined and measured | L |
@@ -53,6 +56,31 @@ order. All of it is written from published standards. Not possible here: changin
 | P15 | **Approval and read-only modes** | A setting that lets the server only read, or hold each job until the owner has said yes to that job | Both are tested over the protocol; a changed job needs a new yes | S |
 
 Already here: clash checks, clearances, quantities, DXF of every sheet, title blocks from the job, and undo by design (a job never changes the file it was given).
+
+### Mechanical parts and assemblies
+
+Today a machine part has to come as a STEP file from another program. The CAD kernel in the server's own Python makes exact solids and STEP files, so parts can be made here, with a check that measures
+the finished file by itself.
+
+| # | Item | What it has to do | Done when | Size |
+|---|---|---|---|---|
+| M1 | **Parts from sketches and features** | A job of its own kind: sketches with sizes, then extrude, revolve, sweep, loft, holes (plain, countersunk, threaded as data), fillets, chamfers, shells, ribs and patterns, driven by parameters; out as STEP, and STL for printing | A flanged bearing housing is made from a job, changed by one parameter, and its sizes, volume, mass and holes are measured from the STEP file | L |
+| M2 | **Part drawings** | Front, top, side and section views in first or third angle, hidden and centre lines, dimensions, hole notes, tolerances, surface finish and form tolerances, on a sheet with a title block, as SVG, PDF and DXF | A workshop could make the housing from its sheet: every feature has a size, none twice, and each is checked against the solid | L |
+| M3 | **Assemblies** | Parts placed by mates (faces flush, axes in line, distances), standard bolts, nuts, washers and bearings, clashes and gaps, a parts list with balloons, an exploded view, mass and centre of gravity | A gearbox on a base frame with its motor and coupling: all mates measured, no clash, list equal to the parts | L |
+| M4 | **Welded frames and sheet metal** | Frames from profiles with mitres, gussets and a cut list; bent plate with its flat pattern as DXF for cutting | A machine frame with cut list; a bracket whose flat pattern folds back to the part | L |
+| M5 | **Changing a part from a STEP file** | Holes, pockets, bosses and fillets added to or taken from a file that has no history | A hole moved and a boss added on a supplier's part, all else the same to 0.01 mm | M |
+| M6 | **Moving parts** | Hinges and slides with their range, and clashes along the way | A door and a cylinder swing through their range and a planted clash is named with its position | M |
+
+### Diagrams and drafting
+
+| # | Item | What it has to do | Done when | Size |
+|---|---|---|---|---|
+| D1 | **Process and block diagrams** | Flow diagrams with streams and a table of flows, before the P&ID (P3) and drawn by the same layout | A flow diagram and its P&ID name the same equipment | M |
+| D2 | **Electrical diagrams** | Single line diagrams, motor starters and control circuits, terminal and cable lists, with standard symbols | A panel with four motors: every wire on the diagram is on the list, and the other way round | L |
+| D3 | **Hydraulic and pneumatic diagrams** | Standard symbols, ports and connections, a parts list | A press circuit is drawn and every port is joined or marked closed | M |
+| D4 | **Drafting in 2D** | A DXF drawing from a job (lines, arcs, text, layers, blocks, hatches, dimensions), and changes to a DXF file somebody else made: layers, text, blocks, moved and added parts, two versions compared | A plan from another program is opened, changed and saved with everything else the same | L |
+
+Not possible here: reading or writing DWG, a closed format, without a converter; ask the owner before adding one. DXF opens in the same programs.
 
 ### Factories, warehouses and plants
 
@@ -236,6 +264,9 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-28 | Pipe specs (first part of P2): `pipe_specs`, PN10, PN40 and class 300, gaskets and bolts in `pipes.csv` | PN10, PN16 and PN40 flanges have the same face in small sizes, so a face alone can't say which it is: the job has to name it, and only the length of the neck tells PN40 from the others |
+| 2026-12-28 | Line data, line numbers, line list and valve list (P1) | The first list gave only the long line numbers, while plans say P-1: a reader couldn't go from one to the other. Lists now show both |
+| 2026-12-28 | Tanks, vessels and silos from sizes (`vessel`) | The check said that two pipe supports touched no floor, though they stood exactly on it: the geometry library overlooks a small plate in the middle of one large triangle. Contact is now also measured directly |
 | 2026-12-27 | Platforms, walkways and mezzanine floors (`platform`) with railings and caged ladders | The first plan passed every check and showed an empty rectangle: nothing said what it was or how high. A drawing can be right and still tell its reader nothing, so look at it and ask what they would want to know |
 | 2026-12-27 | Pipe racks (`pipe_rack`) and many lines in one step (`rack_lines`) | Names were tried one place at a time: with nine lines side by side that took 21 s a sheet, now half a second with the same answers. Seen from the side, pipes on a rack hide each other down to thin strips; the check refused names whose pipe a reader couldn't tell, and was right. Now a pipe is named only where enough of it shows to point at. The check had its own blind spot: it saw a thin pipe on its end as a ring with nothing in it |
 | 2026-12-27 | Loading docks (`loading_dock`): pit open to the yard, leveller, bumpers, canopy | The check was right that a canopy hung too low and said it was off "into the building": a list of three directions was read from its second entry. A planted fault has to be read for what it says, not only for whether it fails |

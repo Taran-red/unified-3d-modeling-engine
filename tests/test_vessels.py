@@ -80,3 +80,9 @@ def test_legs_stand_evenly_round_the_shell():
 def test_what_can_t_be_made_is_refused(change, said):
     with pytest.raises(ValueError, match=said):
         made(**change)
+
+
+def test_a_nozzle_can_have_another_flange_than_the_rest():
+    job = {"diameter_mm": 1400, "shell_mm": 2600, "wall_mm": 10, "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 800}, "flange": "PN40", "nozzles": [
+        {"name": "N1", "size": "DN100", "on": "shell", "at_mm": 400, "angle_deg": 0, "flange": "CLASS300"}, {"name": "N2", "size": "DN80", "on": "shell", "at_mm": 1500, "angle_deg": 0}]}
+    assert [n["standard"] for n in vs.layout(**vs.read(lambda v: v, job))["nozzles"]] == ["CLASS300", "PN40"]

@@ -306,7 +306,8 @@ def test_valves_are_listed_one_by_one():
     size = pp.pipe_size("DN100")
     run = pp.valve(line(size, (0, 0, 0), (3000, 0, 0)), valve(), size, "PN16")[1]
     assert [(r["Item"], r["Size"], r["Quantity"], r["Unit"]) for r in pp.listed("P-1", size, run)][1:] == [
-        ("Flange PN16 weld neck", "DN100", 2, "pcs"), ("Valve V-1 gate PN16 190 mm", "DN100", 1, "pcs")]
+        ("Flange PN16 weld neck", "DN100", 2, "pcs"), ("Valve V-1 gate PN16 190 mm", "DN100", 1, "pcs"), ("Gasket PN16 3 mm", "DN100", 2, "pcs"),
+        ("Bolt M16 x 65", "DN100", 16, "pcs")]
 
 
 # --- diagonals

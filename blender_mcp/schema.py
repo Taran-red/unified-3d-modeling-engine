@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import loops, racklines, skill_index
+from . import loops, pipespecs, racklines, skill_index
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -560,6 +560,10 @@ def _unbuildable_pipe(f, parameters, pipes):
     apart = n(f["supports"]["spacing_mm"]) if "spacing_mm" in f.get("supports", {}) else None
     if apart is not None and not 300 <= apart <= 12000:
         return f"supports: spacing_mm must be 300 to 12000, not {apart:g}: the most pipe between two supports"
+    for v in f.get("valves", []):
+        has = v.get("flange") or f.get("flange")
+        if has and "length_mm" not in v and size["dn"] not in piping.VALVES[has][v["kind"]]:
+            return f"{v['name']}: a {size['name']} {v['kind']} valve has no {has} length in this tool's table: give its length_mm"
     if "on" in f["from"] or "on" in f["to"]:
         return None  # the nozzle is only known in the run
     ends = [f["from"], f["to"]]
@@ -580,7 +584,7 @@ def _unbuildable_pipe(f, parameters, pipes):
             if None in near or None in asked.values():
                 return
             i, new = piping.valve(run, {"name": v["name"], "kind": v["kind"], "near": near, "stem": piping.FACINGS.get(v.get("stem")), **asked}, size,
-                                  v.get("flange") or flanges[0] or flanges[1] or "PN16")
+                                  v.get("flange") or f.get("flange") or flanges[0] or flanges[1] or "PN16")
             run[i:i + 1] = new
 
 
@@ -669,6 +673,11 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         if problems:
             return expanded, problems
         expanded, looped = {**expanded, "features": features}, True
+    if expanded.get("pipe_specs"):
+        features, problems = pipespecs.fill(expanded["features"], origins, expanded["pipe_specs"], lambda v: _number(v, expanded["parameters"]))
+        if problems:
+            return expanded, problems
+        expanded = {**expanded, "features": features}
     if looped:
         return expanded, [_relabel(p, origins) for p in _rules(expanded)]
     return expanded, _rules(expanded)

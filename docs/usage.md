@@ -268,6 +268,19 @@ files in [samples/](../samples)).
 - The `line_lists` check compares every cell with the job and with the lengths, ends, valves and tags measured in the finished model, and the sheets with the lists.
 - The data is written down as given: nothing here works out a wall thickness, a pressure class or an insulation from it.
 
+### Pipe specs, gaskets and bolts
+```json
+"pipe_specs": {"B4": {"flange": "PN40", "sizes": ["DN50", "DN80", "DN100"], "wall_mm": {"DN80": 5.6}, "material": "P265GH", "valves": ["globe"],
+                      "nozzle_flanges": ["CLASS300"], "gasket": {"material": "graphite", "thickness_mm": 2}}}
+```
+- A top part of the job, next to `features`. A pipe whose `data.spec` names one gets its wall, material, flanges and gasket from it. `check_job` refuses what isn't in the spec: another size, wall, material,
+  kind of valve or flange, or a spec that isn't there. `nozzle_flanges` allows others at the ends, to fit equipment. Leave out what the spec doesn't fix. Without `pipe_specs`, `data.spec` is only a word.
+- **Flanges**: `PN10`, `PN16`, `PN40`, `CLASS150`, `CLASS300`, weld neck, DN15 to DN300. `flange` on a pipe is the line's own; an end or a valve can say its own. PN10, PN16 and PN40 have the same face in
+  small sizes, so without `flange` such a nozzle gets PN16. PN40 valves need `length_mm`, from the maker's sheet.
+- **Gaskets and bolts**: `pipes.csv` counts one gasket and one set of bolts for every joint of two flanges, with size and length: `Bolt M16 x 65`, or `Stud bolt 5/8 in x 90 with 2 nuts` for the classes.
+  Lengths are for two such flanges and a 3 mm gasket; makers' tables differ by some mm, so have them confirmed before ordering. Gaskets aren't modelled: flanges are drawn face to face.
+- The `pipes` check measures every flange (face, bolts, length) and compares wall, material, flanges and valves with the spec, and counts the joints itself. See `jobs/examples/demo-pipe-specs-r1.json`.
+
 ### Tanks, vessels and silos
 ```json
 {"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [22000, 4000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8,
@@ -280,7 +293,7 @@ files in [samples/](../samples)).
 - **Support**: `{"legs": 4, "height_mm": 900}`, `{"skirt": true, "height_mm": 2500}` (from its foot to where the shell starts), or `{"saddles": true, "height_mm": 1500}` for a lying vessel (to its middle line);
   without one it stands flat on the floor.
 - **Nozzles**: on the `shell`, `at_mm` above where it starts and `angle_deg` round it (0 = the way `direction_deg` points, 90 = to the left of that; of a lying vessel 90 is up), or on the `top` or `bottom`, `off_mm`
-  from the middle. They end `out_mm` (200) out in a PN16 or CLASS150 flange. A `pipe` starts from or ends at one like at any other equipment: `"from": {"on": "$v2", "facing": "-x"}`.
+  from the middle. They end `out_mm` (200) out in a PN16 flange, or what `flange` says for the vessel or the nozzle. A `pipe` starts from or ends at one like at any other equipment: `"from": {"on": "$v2", "facing": "-x"}`.
 - `holds_m3` is the least it has to hold, brim full; `check_job` says so before the run when the sizes give less.
 - It is named on plans and elevations and listed with the equipment. The `vessels` check sends lines through the finished solid: width, wall, the shape of both ends, what it holds, its feet, and that every nozzle is
   open, in place and has the right flange.
@@ -486,7 +499,7 @@ Everything is published to `runs/<job_id>/verified/`:
 | `quantities.csv` | `outputs.quantities` |
 | `<name>.step` | `outputs.step` |
 | `drawing-*.svg`, `drawings.png` (many large sheets go on in `drawings-2.png`, ...), `drawings.pdf`, `drawing-*.dxf` | `outputs.drawings` |
-| `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges |
+| `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges, gaskets, bolts |
 | `schedule.csv` | With drawings, when the model has doors or windows |
 | `footings.csv` | With a foundation plan: mark, sizes, top, quantity and concrete of the footings |
 | `clashes.bcf` | Any clash found (open it in a BIM tool) |

@@ -208,7 +208,8 @@ far: a typed steel column.
 - Loading docks: a leveller is a plain plate that lies level, without its lip, legs or hydraulics. No dock shelters, wheel guides, lights, or sloping yards, and a dock's canopy isn't
   on the plan. The leveller's reach is worked out from its length only.
 - Pipe racks: lines lie straight on the steel, without shoes, guides, anchors or insulation, and only on racks along X or Y. No expansion loops, no trays, and all racks have two rows of columns.
-- Line data (service, spec, pressure, insulation) is written down as given and not checked against the pipe: there are no pipe specs yet, and instruments aren't listed.
+- Line data (service, pressure, temperature, insulation) is written down as given: no wall or pressure class is worked out from it, and instruments aren't listed.
+- Pipe specs: butt welded pipe with weld neck flanges only (no socket welds, threads or olets yet). Gaskets are counted, not modelled, and bolt lengths should be confirmed before ordering.
 - Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.
   Railings and ladders keep to US rules (OSHA 1910); other countries' rules weren't checked.

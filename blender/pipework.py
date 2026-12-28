@@ -252,8 +252,8 @@ def _nozzles(ifc, el):
     return piping.outermost(found)
 
 
-def _end(ifc, res, body, e, size, floor):
-    """One end of a run: {"at", "way" (the run leaves along it), "flange", "hole", "out", "meets", "reducer"}."""
+def _end(ifc, res, body, e, size, floor, usual=None):
+    """One end of a run: {"at", "way" (the run leaves along it), "flange", "hole", "out", "meets", "reducer"}. usual: the flanges of the whole line."""
     out = {"flange": None, "hole": None, "out": num(res, e["out_mm"]) if "out_mm" in e else None, "meets": None, "reducer": None}
     spot = lambda k: np.array([num(res, c) for c in e[k]]) if k in e else None  # noqa: E731
     lift = np.array([0, 0, floor])
@@ -273,7 +273,7 @@ def _end(ifc, res, body, e, size, floor):
     way = m[:3, :3] @ ring["facing"]
     red = piping.reducer(size, ring, e["reducer"], way) if "reducer" in e else None
     return {**out, "at": m[:3, :3] @ ring["at"] + m[:3, 3] * 1000 + (red["shift"] if red else 0), "way": way, "reducer": red,
-            "flange": piping.joint(red["size"] if red else size, ring, e.get("flange")),
+            "flange": piping.joint(red["size"] if red else size, ring, e.get("flange"), usual),
             "hole": m[:3, :3] @ ring["hole"] if ring["bolts"] else None, "meets": target.GlobalId}
 
 
@@ -289,7 +289,7 @@ def pipe(ifc, res, body, f):
         ends = []
         for which in ("from", "to"):
             try:
-                ends.append(_end(ifc, res, body, f[which], size, floor))
+                ends.append(_end(ifc, res, body, f[which], size, floor, f.get("flange")))
             except ValueError as exc:
                 raise ValueError(f"{which}: {exc}") from None
         a, b = ends
@@ -309,7 +309,7 @@ def pipe(ifc, res, body, f):
         for v in f.get("valves", []):
             asked = {"name": v["name"], "kind": v["kind"], "near": _point(res, v["near_mm"]) + [0, 0, floor], "stem": piping.FACINGS.get(v.get("stem")),
                      **{k: num(res, v[f"{k}_mm"]) for k in ("length", "height") if f"{k}_mm" in v}}
-            asked["standard"] = v.get("flange") or a["flange"] or b["flange"] or "PN16"
+            asked["standard"] = v.get("flange") or f.get("flange") or a["flange"] or b["flange"] or "PN16"
             asked_valves.append(asked)
             i, new = piping.valve(parts, asked, size, asked["standard"])
             parts[i:i + 1] = new
@@ -321,7 +321,7 @@ def pipe(ifc, res, body, f):
     run = {"name": f["name"], "size": size, "container": container.GlobalId, "material": f.get("material"),
            "pieces": parts, "meets": (a["meets"], b["meets"]), "hole_margin": num(res, f["hole_margin_mm"]) if "hole_margin_mm" in f else None,
            "supports": None, "held": [], "line": line, "ends": (a, b), "hold": hold, "floor": floor,
-           "valves": [], "standard": a["flange"] or b["flange"] or "PN16", "data": f.get("data", {}), "level": floor}
+           "valves": [], "standard": f.get("flange") or a["flange"] or b["flange"] or "PN16", "gasket": f.get("gasket"), "data": f.get("data", {}), "level": floor}
     run["valves"] = asked_valves
     if "supports" in f:
         run["supports"] = (num(res, f["supports"]["spacing_mm"]) if "spacing_mm" in f["supports"] else pipesupport.SPANS[size["dn"]], f["supports"].get("from"))
@@ -690,7 +690,7 @@ def finish(ifc, free=()):
 
 def write_list(ifc, path):
     """pipes.csv: per run its metres of pipe with the cut lengths, and its fittings."""
-    rows = [r for run, _, _ in _mine(ifc) for r in piping.listed(run["name"], run["size"], run["pieces"], run["held"])]
+    rows = [r for run, _, _ in _mine(ifc) for r in piping.listed(run["name"], run["size"], run["pieces"], run["held"], run["gasket"])]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, ["Line", "Item", "Size", "Quantity", "Unit", "Cut lengths (mm)"])
         w.writeheader()

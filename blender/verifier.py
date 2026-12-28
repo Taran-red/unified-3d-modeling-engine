@@ -1850,7 +1850,7 @@ def c_vessels():
             "outlet": value(f, "outlet_mm"), "top_cone": value(f, "top_cone_deg", 15), "lying": kind == "saddles", "holds": value(f, "holds_m3"),
             "support": {"kind": kind, "count": s.get("legs"), "height": value(s, "height_mm")} if s else None,
             "nozzles": [{"name": n["name"], "size": n["size"], "on": n["on"], "at": value(n, "at_mm"), "angle": value(n, "angle_deg"), "off": value(n, "off_mm"), "out": value(n, "out_mm", 200),
-                         "flange": f.get("flange", "PN16")} for n in f.get("nozzles", [])]})
+                         "flange": n.get("flange") or f.get("flange", "PN16")} for n in f.get("nozzles", [])]})
         if "material" in f and f["material"] not in [x.Name for x in ue.get_materials(el) if x]:
             m["problems"].append(f"it isn't of {f['material']}")
         m["problems"] += run_into([el], [ifc.by_id(i) for i in scene()["mesh"] if i != el.id() and i not in piped])
@@ -2810,7 +2810,8 @@ def c_pipes():
                 neck = next((x["od"] for x in open_at[el.id()] if not x["bolts"]), od)
                 dn = min(pc.PIPES, key=lambda d: abs(pc.PIPES[d][0] - neck)) if any("reducer" in f[w] for w in ("from", "to")) else None
                 size = f"DN{dn}" if dn else f["size"]
-                got = pc.flange(*mesh, *((od, wall) if size.upper() == f["size"].upper() else pc.expected(size)), size)
+                named = [f.get("flange"), *(f[w].get("flange") for w in ("from", "to")), *(v.get("flange") for v in f.get("valves", []))]
+                got = pc.flange(*mesh, *((od, wall) if size.upper() == f["size"].upper() else pc.expected(size)), size, [n for n in named if n] if f.get("flange") else None)
                 m["flanges"] += 1
                 m["flange_sizes"].append(size)
                 faces[el.id()] = got["standard"]
@@ -2838,7 +2839,7 @@ def c_pipes():
             problems.append(f"{ifc.by_id(a).Name} and {ifc.by_id(b).Name} are connected through ports {max(far):.0f} mm apart")
     for f, system in made:
         mine, floor = runs[system.id()], placement_mm(res.element(f["container"]))[2, 3]
-        ends, held = [m for i, m in loose if i in mine], []
+        ends, held, on_nozzles = [m for i, m in loose if i in mine], [], []
         for which in ("from", "to"):
             e = f[which]
             say = f"{f['name']} ({which})"
@@ -2877,6 +2878,7 @@ def c_pipes():
                 if e["reducer"] not in near:
                     problems.append(f"{say}: has {'a reducer that is ' + str(near[0]) if near else 'no reducer'} there, expected {e['reducer']}")
                 held[-1]["reducer"] = near[0] if near else None
+            on_nozzles += hit if "on" in e else []
             ends = [m for m in ends if not any(m is h for h in hit)]
         for m in ends:
             loose_ends.append(f"{f['name']} is open at {[round(float(c)) for c in m['at']]}, where nothing joins it")
@@ -2888,8 +2890,8 @@ def c_pipes():
             if el is None:
                 problems.append(f"{f['name']} has no valve {v['name']}")
                 continue
-            measured_as = next((n for n in pc.FACES for m in open_at[el][:1] if m["bolts"] and abs(pc.FACES[n][int(f['size'].upper()[2:])][1] - m["bolts"][0]) < 1.5), None)
-            want = {"kind": v["kind"], "standard": v.get("flange") or (measured_as if measured_as in standards else min(standards)),
+            alike = [n for m in open_at[el][:1] if m["bolts"] for n in pc.standards_of(int(f["size"].upper()[2:]), m["od"], m["bolts"])]
+            want = {"kind": v["kind"], "standard": v.get("flange") or f.get("flange") or next((n for n in alike if n in standards), min(standards)),
                     **{k: value(v, f"{k}_mm") for k in ("length", "height") if f"{k}_mm" in v}}
             along = open_at[el][0]["facing"] if open_at[el] else np.eye(3)[0]
             if "stem" in v:
@@ -2915,6 +2917,18 @@ def c_pipes():
             LINES["valves"][v["name"]] = {"at": [*(got["at"] - [0, 0, floor])] if got["at"] is not None else None, "long": got["length_mm"], "flange": got["standard"]}
             measured[f["name"]]["valves"].append(f"{v['name']} {v['kind']} {got['standard']} {got['length_mm']:g} mm {f['size'].upper()}")
         problems += [f"{f['name']} has a valve {n} the job doesn't ask for" for n in mesh_of]
+        m, ends_at = measured[f["name"]], {i: [x["at"] for x in open_at[i] if x["bolts"]] for i in mine}
+        bolted = [i for i in mine if i in faces and (any(i in p and any(x["bolts"] for o in (p - {i}) & mine for x in open_at[o] if min((np.linalg.norm(x["at"] - a) for a in ends_at[i]), default=9e9) <= pc.MEET) for p in joined)
+                                                     or any(h is x for h in on_nozzles for x in [y for j, y in loose if j == i] if x["bolts"]))]
+        m["bolted"] = [(faces[i], next((f"DN{d}" for x in open_at[i] if not x["bolts"] for d in pc.PIPES if abs(pc.PIPES[d][0] - x["od"]) < 1), f["size"].upper())) for i in bolted]
+        warnings += [f"{f['name']} is bolted to {ifc.by_id(group_of).Name}: pipes.csv has no gasket and bolts for that joint" for group_of in
+                     sorted({s for s, ids in runs.items() if ids is not mine for p in joined if len(p & mine) == 1 and len(p & ids) == 1 and all(i in faces for i in p)
+                             and all(any(min((np.linalg.norm(x["at"] - y["at"]) for j in p - {i} for y in open_at[j] if y["bolts"]), default=9e9) <= pc.MEET for x in open_at[i] if x["bolts"]) for i in p)})]
+        spec = job.get("pipe_specs", {}).get(f.get("data", {}).get("spec"))
+        if spec:
+            problems += [f"{f['name']} {x}" for x in pc.spec_problems(f["data"]["spec"], spec, {
+                "size": f["size"], "wall": wall, "standards": sorted({faces[i] for i in mine if faces.get(i)}), "valves": [(v["name"], v["kind"], LINES["valves"].get(v["name"], {}).get("flange")) for v in f.get("valves", [])],
+                "materials": sorted({x.Name for i in mine for x in ue.get_materials(ifc.by_id(i)) if x})})]
         moves = [{k.removesuffix("_mm"): [float(res.value(c)) + (floor if i == 2 else 0) for i, c in enumerate(x)] if k == "at_mm"
                   else x if k == "diagonal" else float(res.value(x)) + (floor if k == "z_mm" else 0) for k, x in m.items()} for m in f.get("via", [])]
         asked = sum("reducer" in f[w] for w in ("from", "to"))

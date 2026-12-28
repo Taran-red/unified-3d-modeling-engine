@@ -277,6 +277,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
 - **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
   "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` and both as sheets. Use
   the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.
+- **Pipe specs**: a top part of the job, `"pipe_specs": {"B4": {"flange": "PN40", "sizes": ["DN50", "DN80"], "wall_mm": {"DN80": 5.6}, "material": "P265GH", "valves": ["globe"], "gasket": {"material":
+  "graphite", "thickness_mm": 2}}}`. Lines with `"spec": "B4"` in their `data` get these, and what isn't in the spec is refused before the run: don't work round that, ask which spec is meant. Flanges are PN10,
+  PN16, PN40, CLASS150 or CLASS300. `pipes.csv` counts gaskets and bolts. Never pick a pressure class from a pressure yourself: the spec is the engineer's.
 - **Tanks, vessels, silos** without a STEP file: `{"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [22000, 4000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8,
   "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 1200}, "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": 2200, "angle_deg": 180}], "as": "v2"}`. `support` is legs, a
   skirt or saddles (then it lies), or left out for a flat bottom on the floor. Put a nozzle at the height and side the pipe comes from, so that the pipe needs no extra bends; pipes join it with `{"on": "$v2",

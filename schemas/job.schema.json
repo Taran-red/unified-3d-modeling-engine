@@ -61,6 +61,84 @@
         "$ref": "#/$defs/dependency"
       }
     },
+    "pipe_specs": {
+      "type": "object",
+      "description": "Pipe specs by name. A pipe whose data.spec names one gets its wall, material, flanges and gasket from it, and check_job refuses what isn't in it (sizes, valve kinds, other flanges).",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.]{0,15}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flange": {
+            "enum": [
+              "PN10",
+              "PN16",
+              "PN40",
+              "CLASS150",
+              "CLASS300"
+            ],
+            "description": "Of its flanged joints and valves."
+          },
+          "nozzle_flanges": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "PN10",
+                "PN16",
+                "PN40",
+                "CLASS150",
+                "CLASS300"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Other standards that an end of a line may have, to fit equipment."
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/pipe_size"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "wall_mm": {
+            "type": "object",
+            "description": "By size, e.g. {\"DN100\": 6.3}; the usual wall for the others.",
+            "propertyNames": {
+              "$ref": "#/$defs/pipe_size"
+            },
+            "additionalProperties": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "valves": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "gate",
+                "globe",
+                "check",
+                "ball"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "The kinds that it has."
+          },
+          "gasket": {
+            "$ref": "#/$defs/gasket"
+          }
+        }
+      }
+    },
     "features": {
       "type": "array",
       "minItems": 1,
@@ -1826,10 +1904,13 @@
             },
             "flange": {
               "enum": [
+                "PN10",
                 "PN16",
-                "CLASS150"
+                "PN40",
+                "CLASS150",
+                "CLASS300"
               ],
-              "description": "Of its nozzles (default PN16)."
+              "description": "Of its nozzles (default PN16); a nozzle can have its own."
             },
             "nozzles": {
               "type": "array",
@@ -1872,6 +1953,16 @@
                   "wall_mm": {
                     "$ref": "#/$defs/num",
                     "description": "Of its pipe (default: the size's usual wall)."
+                  },
+                  "flange": {
+                    "enum": [
+                      "PN10",
+                      "PN16",
+                      "PN40",
+                      "CLASS150",
+                      "CLASS300"
+                    ],
+                    "description": "When it isn't the vessel's."
                   }
                 },
                 "required": [
@@ -2006,8 +2097,11 @@
                         },
                         "flange": {
                           "enum": [
+                            "PN10",
                             "PN16",
-                            "CLASS150"
+                            "PN40",
+                            "CLASS150",
+                            "CLASS300"
                           ],
                           "description": "Default: as at the run's ends, else PN16."
                         }
@@ -2036,8 +2130,11 @@
             },
             "flange": {
               "enum": [
+                "PN10",
                 "PN16",
-                "CLASS150"
+                "PN40",
+                "CLASS150",
+                "CLASS300"
               ],
               "description": "Whose flanges the lines need room for (default PN16). Two lines are half of one's flange, half the other pipe and 25 mm apart."
             },
@@ -3440,8 +3537,11 @@
                   },
                   "flange": {
                     "enum": [
+                      "PN10",
                       "PN16",
-                      "CLASS150"
+                      "PN40",
+                      "CLASS150",
+                      "CLASS300"
                     ],
                     "description": "Default: as at the run's ends, else PN16."
                   }
@@ -3475,6 +3575,19 @@
               "type": "string",
               "minLength": 1,
               "description": "Its material as the user names it, e.g. P235GH. Leave it out when they don't say."
+            },
+            "flange": {
+              "enum": [
+                "PN10",
+                "PN16",
+                "PN40",
+                "CLASS150",
+                "CLASS300"
+              ],
+              "description": "The line's own flange standard: for its valves, and where it bolts to a nozzle whose face several standards share (PN10, PN16 and PN40 do in small sizes). An end that needs another one says so itself. Default: as at its ends, else PN16."
+            },
+            "gasket": {
+              "$ref": "#/$defs/gasket"
             },
             "as": {
               "$ref": "#/$defs/alias"
@@ -4155,8 +4268,11 @@
         },
         "flange": {
           "enum": [
+            "PN10",
             "PN16",
-            "CLASS150"
+            "PN40",
+            "CLASS150",
+            "CLASS300"
           ],
           "description": "The flange standard. Left out, a flanged nozzle gets its match and a plain one is welded; give it to put a flange on an open end."
         },
@@ -4354,6 +4470,28 @@
           }
         }
       }
+    },
+    "gasket": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Of its flanged joints, for the take-off in pipes.csv (default: 3 mm). It isn't modelled: flanges are drawn face to face.",
+      "properties": {
+        "material": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^\\S(.*\\S)?$"
+        },
+        "thickness_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        }
+      }
+    },
+    "pipe_size": {
+      "type": "string",
+      "pattern": "^DN(15|20|25|32|40|50|65|80|100|125|150|200|250|300)$"
     }
   }
 }

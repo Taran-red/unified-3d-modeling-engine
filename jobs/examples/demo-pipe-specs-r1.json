@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-pipe-specs-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "Three lines between two vessels, each to its own pipe spec: cooling water in PN16, steam in PN40 with a thicker wall and graphite gaskets, and oil in class 300. The specs give the lines their walls, materials, flanges and gaskets; pipes.csv counts the gaskets and bolts. Pressures and temperatures are data: nothing is calculated from them.",
+  "parameters": {"low_z": 1200, "mid_z": 2100, "high_z": 3000},
+  "dependencies": {},
+  "pipe_specs": {
+    "A1": {"flange": "PN16", "sizes": ["DN50", "DN80", "DN100"], "material": "P235GH", "valves": ["gate", "check", "ball"]},
+    "B4": {"flange": "PN40", "sizes": ["DN50", "DN80", "DN100"], "wall_mm": {"DN50": 4.5, "DN80": 5.6}, "material": "P265GH", "valves": ["globe"], "gasket": {"material": "graphite", "thickness_mm": 2}},
+    "C3": {"flange": "CLASS300", "sizes": ["DN80", "DN100"], "material": "A106-B", "valves": ["gate", "globe"], "gasket": {"material": "spiral wound", "thickness_mm": 4.5}}
+  },
+  "outputs": {"model": "demo-pipe-specs.ifc", "quantities": true, "drawings": {"title_block": {"client": "Example client", "status": "Preliminary"}}},
+  "features": [
+    {"op": "new_project", "name": "Pipe specs", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}]},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-1500, -2000], [8500, -2000], [8500, 2000], [-1500, 2000]], "depth_mm": 250, "top_mm": 0},
+    {"op": "vessel", "name": "V-1", "kind": "vessel", "container": "$grade", "at_mm": [0, 0], "diameter_mm": 1400, "shell_mm": 2600, "wall_mm": 10, "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 800}, "material": "P265GH",
+     "nozzles": [{"name": "N1", "size": "DN100", "on": "shell", "at_mm": {"sum": [{"param": "low_z"}, -800]}, "angle_deg": 0, "flange": "PN16"},
+                 {"name": "N2", "size": "DN50", "on": "shell", "at_mm": {"sum": [{"param": "mid_z"}, -800]}, "angle_deg": 0, "flange": "PN40"},
+                 {"name": "N3", "size": "DN80", "on": "shell", "at_mm": {"sum": [{"param": "high_z"}, -800]}, "angle_deg": 0, "flange": "CLASS300"}], "as": "v1"},
+    {"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [7000, 0], "diameter_mm": 1400, "shell_mm": 2600, "wall_mm": 10, "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 800}, "material": "P265GH",
+     "nozzles": [{"name": "N1", "size": "DN100", "on": "shell", "at_mm": {"sum": [{"param": "low_z"}, -800]}, "angle_deg": 180, "flange": "PN16"},
+                 {"name": "N2", "size": "DN50", "on": "shell", "at_mm": {"sum": [{"param": "mid_z"}, -800]}, "angle_deg": 180, "flange": "PN40"},
+                 {"name": "N3", "size": "DN80", "on": "shell", "at_mm": {"sum": [{"param": "high_z"}, -800]}, "angle_deg": 180, "flange": "CLASS300"}], "as": "v2"},
+    {"op": "pipe", "name": "P-1", "container": "$grade", "size": "DN100", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "low_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "low_z"}]},
+     "valves": [{"name": "HV-1", "kind": "gate", "near_mm": [2500, 0, {"param": "low_z"}]}, {"name": "CV-1", "kind": "check", "near_mm": [4000, 0, {"param": "low_z"}]}], "data": {"service": "CW", "spec": "A1", "design_bar": 10, "design_c": 60}},
+    {"op": "pipe", "name": "P-2", "container": "$grade", "size": "DN50", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "mid_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "mid_z"}]},
+     "valves": [{"name": "HV-2", "kind": "globe", "near_mm": [3500, 0, {"param": "mid_z"}], "length_mm": 230}], "data": {"service": "ST", "spec": "B4", "design_bar": 25, "design_c": 230, "insulation": {"kind": "H", "thickness_mm": 60}}},
+    {"op": "pipe", "name": "P-3", "container": "$grade", "size": "DN80", "from": {"on": "$v1", "facing": "+x", "near_mm": [900, 0, {"param": "high_z"}]}, "to": {"on": "$v2", "facing": "-x", "near_mm": [-900, 0, {"param": "high_z"}]},
+     "valves": [{"name": "HV-3", "kind": "gate", "near_mm": [3500, 0, {"param": "high_z"}]}], "data": {"service": "OL", "spec": "C3", "design_bar": 30, "design_c": 150}}
+  ],
+  "validation": {"expect_counts": {"IfcTank": 2, "IfcDistributionSystem": 3, "IfcValve": 4}}
+}
