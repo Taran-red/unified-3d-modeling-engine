@@ -26,6 +26,12 @@ def test_the_columns_fill_the_width_of_the_other_tables():
         assert sum(w for _, _, w in ls.KINDS[kind][1]) == 176
 
 
+def test_a_line_is_shown_by_the_name_that_the_plans_give_it():
+    cells = lambda kind, rows: {t.getAttribute("data-col"): t.firstChild.data for g in sheet(kind, rows).getElementsByTagName("g") if g.getAttribute("data-item")  # noqa: E731
+                                for t in g.getElementsByTagName("text")}
+    assert cells("lines", LINES[:1])["name"] == "P-1" and cells("valves", VALVES)["line"] == "P-1, DN100-CW-101"
+
+
 def test_a_long_list_goes_over_several_pages():
     assert [len(p) for p in ls.pages(LINES, 25)] == [2, 1] and [len(p) for p in ls.pages(LINES, float("inf"))] == [3]
 

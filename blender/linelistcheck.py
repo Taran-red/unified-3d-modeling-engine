@@ -96,8 +96,8 @@ def sheet_problems(roots, lines, valves):
             r = next((r for r in rows if r[key] == n), None)
             if r is None:
                 continue
-            full = {"tag": r["Tag"] or f"{n} {r['Size']}", "from": r["From"], "to": r["To"], "design": both(r["Design_bar"], r["Design_C"]), "operating": both(r["Operating_bar"], r["Operating_C"]),
-                    "insulation": r["Insulation"]} if kind == "lines" else {"name": n, "kind": r["Kind"], "size": r["Size"], "flange": r["Flange"], "line": r["Line_tag"] or r["Line"],
+            full = {"name": n, "tag": r["Tag"] or r["Size"], "from": r["From"], "to": r["To"], "design": both(r["Design_bar"], r["Design_C"]), "operating": both(r["Operating_bar"], r["Operating_C"]),
+                    "insulation": r["Insulation"]} if kind == "lines" else {"name": n, "kind": r["Kind"], "size": r["Size"], "flange": r["Flange"], "line": r["Line"] + (f", {r['Line_tag']}" if r["Line_tag"] else ""),
                                                                            "place": f"{r['X_mm']} {r['Y_mm']} {r['Z_mm']}"}
             for cell, w in full.items():
                 has = cells.get(cell, "").replace(",", "") if cell in ("design", "operating", "place") else cells.get(cell, "")

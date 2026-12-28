@@ -2,7 +2,7 @@
 import schedule
 from equipnames import pages, tall  # noqa: F401  the same rows, the same height
 
-KINDS = {"lines": ("Line list", (("tag", "Line", 50), ("from", "From", 26), ("to", "To", 26), ("design", "Design", 24), ("operating", "Operating", 24), ("insulation", "Insulation", 26))),
+KINDS = {"lines": ("Line list", (("name", "Line", 20), ("tag", "Line number", 44), ("from", "From", 22), ("to", "To", 22), ("design", "Design", 24), ("operating", "Operating", 24), ("insulation", "Insulation", 20))),
          "valves": ("Valve list", (("name", "Valve", 24), ("kind", "Kind", 20), ("size", "Size", 16), ("flange", "Flange", 20), ("line", "In line", 54), ("place", "x, y, height", 42)))}
 NOTE = {"lines": "Design and operating data as given for the project; nothing was calculated from them.",
         "valves": "Middle of each valve in mm: x and y of the model, height above its floor."}
@@ -14,9 +14,9 @@ def _state(bar, c):
 
 def _shown(kind, r):
     if kind == "lines":
-        return {"tag": r["Tag"] or f"{r['Line']} {r['Size']}", "from": r["From"], "to": r["To"], "design": _state(r["Design_bar"], r["Design_C"]), "operating": _state(r["Operating_bar"], r["Operating_C"]),
+        return {"name": r["Line"], "tag": r["Tag"] or r["Size"], "from": r["From"], "to": r["To"], "design": _state(r["Design_bar"], r["Design_C"]), "operating": _state(r["Operating_bar"], r["Operating_C"]),
                 "insulation": r["Insulation"] or "-"}
-    return {"name": r["Valve"], "kind": r["Kind"], "size": r["Size"], "flange": r["Flange"], "line": r["Line_tag"] or r["Line"], "place": f"{r['X_mm']}, {r['Y_mm']}, {r['Z_mm']}"}
+    return {"name": r["Valve"], "kind": r["Kind"], "size": r["Size"], "flange": r["Flange"], "line": ", ".join(x for x in (r["Line"], r["Line_tag"]) if x), "place": f"{r['X_mm']}, {r['Y_mm']}, {r['Z_mm']}"}
 
 
 def table(doc, kind, page, x0, y0):
