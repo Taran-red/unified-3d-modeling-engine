@@ -908,12 +908,17 @@ def c_drawings():
         left, top, wide, _ = boxes[file]
         return lambda q: (left + (q[0] - vx) * wide / vw, top + (q[1] - vy) * wide / vw)
 
-    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], lists=[], foundations=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
+    sheets.update(pixel=pixel, gray=gray, views=[], plans=[], schedules=[], isometrics=[], lists=[], line_lists=[], foundations=[], scale=scale, expected=options.get("schedule", "plans" in wanted))
     for sheet_no, view in enumerate(views, 1):
         doc = minidom.parse(str(folder / view["file"]))
         if view["kind"] == "schedule":  # a table: c_schedule compares it with the model
             problems += titled(doc.documentElement, view, sheet_no, scaled=False)
             sheets["schedules"].append(doc.documentElement)
+            rows.append({"view": view["name"], "file": view["file"]})
+            continue
+        if view["kind"] == "list":  # a table: c_line_lists compares it with lines.csv and valves.csv
+            problems += titled(doc.documentElement, view, sheet_no, scaled=False)
+            sheets["line_lists"].append(doc.documentElement)
             rows.append({"view": view["name"], "file": view["file"]})
             continue
         if view["kind"] == "equipment":  # a table: c_equipment_names compares it with the model
@@ -1830,6 +1835,30 @@ def rack_sizes(f):
             **{k: plain_profile(f[k]) for k in ("column", "beam", "stringer", "brace")}, **({"braced": sorted(set(f["braced_bays"]))} if "braced_bays" in f else {})}
 
 
+def c_vessels():
+    """Each tank, vessel or silo as the job describes it: its width, wall and ends, what it stands on, what it holds, every nozzle open, of its size and in its
+    place, and nothing running into it."""
+    import vesselcheck as vk
+    rows, problems = [], []
+    piped = {e.id() for _, run in built("pipe") for rel in run.IsGroupedBy for e in rel.RelatedObjects}  # the pipe check measures those against everything
+    for f, el in built("vessel"):
+        s = f.get("support")
+        kind = next((k for k in ("legs", "skirt", "saddles") if s and k in s), None)
+        verts, tri = fine(el)
+        m = vk.measure(frame(f, "at_mm", "direction_deg")(verts), tri, {
+            "diameter": value(f, "diameter_mm"), "shell": value(f, "shell_mm"), "wall": value(f, "wall_mm"), "bottom": f["bottom"], "top": f["top"], "cone": value(f, "cone_deg", 60),
+            "outlet": value(f, "outlet_mm"), "top_cone": value(f, "top_cone_deg", 15), "lying": kind == "saddles", "holds": value(f, "holds_m3"),
+            "support": {"kind": kind, "count": s.get("legs"), "height": value(s, "height_mm")} if s else None,
+            "nozzles": [{"name": n["name"], "size": n["size"], "on": n["on"], "at": value(n, "at_mm"), "angle": value(n, "angle_deg"), "off": value(n, "off_mm"), "out": value(n, "out_mm", 200),
+                         "flange": f.get("flange", "PN16")} for n in f.get("nozzles", [])]})
+        if "material" in f and f["material"] not in [x.Name for x in ue.get_materials(el) if x]:
+            m["problems"].append(f"it isn't of {f['material']}")
+        m["problems"] += run_into([el], [ifc.by_id(i) for i in scene()["mesh"] if i != el.id() and i not in piped])
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"vessel": f["name"], **m})
+    return not problems, {"vessels": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: pressure and strength were not calculated"}
+
+
 def c_platforms():
     """Each platform or walkway as the job describes it: its steel, its deck, a railing of the right height all round except at its openings, ladders with even
     rungs, the right width and reach and a cage where they are high, nothing running into anything, and nothing standing where people climb."""
@@ -2438,7 +2467,7 @@ def c_dxf():
         if not file.is_file():
             problems.append(f"{view['name']} has no DXF")
             continue
-        root, flat = minidom.parse(str(folder / view["file"])).documentElement, view["kind"] in ("schedule", "isometric", "equipment")
+        root, flat = minidom.parse(str(folder / view["file"])).documentElement, view["kind"] in ("schedule", "isometric", "equipment", "list")
         if not flat and view["name"] not in placed:
             problems.append(f"{view['name']}: its place in the model isn't known, so its DXF can't be checked")
             continue
@@ -2595,9 +2624,9 @@ def machines():
     kinds, out = ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy"), {}
     if asked is False:
         return out
-    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly")]
+    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly", "vessel")]
     if len(put) != len(native.get("placed", [])):
-        raise ValueError(f"the job inserts {len(put)} thing(s), the worker recorded {len(native.get('placed', []))}")
+        raise ValueError(f"the job puts in {len(put)} thing(s), the worker recorded {len(native.get('placed', []))}")
 
     def pipework(e):
         piped = any(rel.is_a("IfcRelAssignsToGroup") and rel.RelatingGroup.is_a("IfcSystem") for rel in e.HasAssignments)
@@ -2883,6 +2912,7 @@ def c_pipes():
                 if np.linalg.norm(got["at"] - near) > nearest + 1:
                     got["problems"].append("isn't on the straight nearest to where the job puts it")
             problems += [f"{v['name']} {p}" for p in got["problems"]]
+            LINES["valves"][v["name"]] = {"at": [*(got["at"] - [0, 0, floor])] if got["at"] is not None else None, "long": got["length_mm"], "flange": got["standard"]}
             measured[f["name"]]["valves"].append(f"{v['name']} {v['kind']} {got['standard']} {got['length_mm']:g} mm {f['size'].upper()}")
         problems += [f"{f['name']} has a valve {n} the job doesn't ask for" for n in mesh_of]
         moves = [{k.removesuffix("_mm"): [float(res.value(c)) + (floor if i == 2 else 0) for i, c in enumerate(x)] if k == "at_mm"
@@ -2894,6 +2924,8 @@ def c_pipes():
         problems += [f"{f['name']} doesn't follow its move {x}" for x in missed]
         m = measured[f["name"]]
         warnings += [f"{f['name']} has a bend of {a} degrees: no standard fitting has that, so it must be cut from a 90 degree one" for a in pc.odd_bends(m["bends"])]
+        LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
+                                    "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
         rows.append({"pipe": f["name"], "size": f["size"], "pipe_m": round(sum(m["pipes"]) / 1000, 3), "bends": len(m["bends"]), "tees": m["tees"],
                      "flanges": m["flanges"], **{k: m[k] for k in ("reducers", "valves") if m[k]}, "ends": held})
     every = set().union(*runs.values())
@@ -2938,6 +2970,10 @@ def c_pipes():
             pipe = straights[got["on"]] if got["on"] is not None else None
             meets = lambda hits: {h.b.id() if h.a.id() == e.id() else h.a.id() for h in hits if e.id() in (h.a.id(), h.b.id())} - {e.id(), pipe}  # noqa: B023,E731
             touched = [ifc.by_id(i) for i in meets(near) | meets(into)]
+            if not any(t.is_a(c) for t in touched for c in ("IfcSlab", "IfcRoof", "IfcBeam", "IfcFooting", "IfcWall")):
+                own = scene()["mesh"][e.id()][0]
+                touched += [t for t in others if any(t.is_a(c) for c in ("IfcSlab", "IfcRoof", "IfcFooting", "IfcWall")) and (scene()["mesh"][t.id()][0].min(0) <= own.max(0) + 2).all()
+                            and (scene()["mesh"][t.id()][0].max(0) >= own.min(0) - 2).all() and pc.rests(own, *scene()["mesh"][t.id()])]
             kinds = {"above"} if got["over"] else {"floor", "wall"}
             holds = {"above": ("IfcSlab", "IfcRoof", "IfcBeam"), "floor": ("IfcSlab", "IfcFooting", "IfcBeam"), "wall": ("IfcWall",)}
             kind = next((k for k in ("above", "floor", "wall") if k in kinds and any(t.is_a(c) for t in touched for c in holds[k])), None)
@@ -2981,6 +3017,20 @@ def c_pipes():
     problems += pc.list_problems(pc.read_list(folder / "pipes.csv"), measured)
     problems += loose_ends  # last: mostly what follows from the faults above
     return not problems, {"pipes": rows, "joints": len(pairs), "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
+
+
+LINES = {"lines": {}, "valves": {}}  # what c_pipes measured of each line and valve, for the lists
+
+
+def c_line_lists():
+    """lines.csv and valves.csv, cell by cell: the job's data, and the lengths, ends, valves and tags measured in the finished model."""
+    import linelistcheck as lc
+    asked = [{"name": f["name"], "size": f["size"], "data": f.get("data", {}), "valves": f.get("valves", [])} for f, _ in built("pipe")]
+    lines, valves = (lc.read(folder / n) for n in ("lines.csv", "valves.csv"))
+    problems = lc.problems(asked, lines, valves, LINES["lines"], {k: v for k, v in LINES["valves"].items() if v["at"] is not None}, job["outputs"].get("lists", {}).get("first_number", 101))
+    if sheets:
+        problems += lc.sheet_problems(sheets["line_lists"], lines, valves)
+    return not problems, {"lines": len(lines), "valves": len(valves), "tags": [r["Tag"] for r in lines if r["Tag"]][:40], "problems": problems[:12], "found": len(problems)}
 
 
 def ways_round(problems):
@@ -3123,7 +3173,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("vessel", "vessels", c_vessels), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)
@@ -3158,6 +3208,8 @@ try:
             check("pipe_heights", c_pipe_heights)
         if "isometrics" in sheets and (sheets["isometrics"] or of_kind("pipe") or (native.get("drawings") or {}).get("isometrics_left_out")):
             check("isometrics", c_isometrics)
+    if of_kind("pipe") and (job["outputs"].get("lists") or any("data" in f for f in of_kind("pipe"))):
+        check("line_lists", c_line_lists)
     if of_kind("grid_lines") or sheets.get("views") and ifc.by_type("IfcGrid"):
         check("grid", c_grid)
     check("layout", c_layout)

@@ -969,6 +969,11 @@ def platform(ifc, res, body, f):
     return whole
 
 
+def vessel(ifc, res, body, f):
+    import vesselwork  # it needs this module first
+    return vesselwork.vessel(ifc, res, body, f)
+
+
 HALLS = {}  # GlobalId of a steel hall made in this job -> its halls.layout() and where it stands
 SKINS = {}  # GlobalId of a hall cladding's steel -> {"roof": GlobalId, "walls": {wall: GlobalId}}
 WALL_NAMES = {"first_line": "first line", "last_line": "last line", "start": "start gable", "end": "end gable"}

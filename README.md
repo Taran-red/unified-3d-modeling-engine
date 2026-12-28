@@ -105,6 +105,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   measures it all again: 913 m² of roof, 848 m² of walls, every column on its pad, nothing running into anything else, and the room above and behind both gates free for their tracks.
 - A warehouse with **three loading docks**, its floor 1200 mm above the yard: at each sectional gate a leveller in a pit that is open to the yard, bumpers and a canopy, and a dock wall
   with a hole for each pit. The checker finds each dock from its door and the floor's edge, measures every part and says how far the leveller reaches (312 mm up or down).
+- A **tank farm** without a single STEP file: two 45 m³ tanks in a bund that holds 50 m³ with them in it, a lying vessel, an upright one on legs and a silo on a skirt, each from its sizes in one step, with
+  flanged nozzles that three pipes join. The checker measures every shell, end and nozzle again from the finished solids, and what each holds.
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
   measures every rung, rail and joist again and makes sure that nothing stands where people climb. A mezzanine floor is the same step with more rows of columns.
 - A 36 m **pipe rack** with two levels of steel and nine lines side by side, laid in two steps; two branches rise over the side and drop to the ground.
@@ -206,6 +208,8 @@ far: a typed steel column.
 - Loading docks: a leveller is a plain plate that lies level, without its lip, legs or hydraulics. No dock shelters, wheel guides, lights, or sloping yards, and a dock's canopy isn't
   on the plan. The leveller's reach is worked out from its length only.
 - Pipe racks: lines lie straight on the steel, without shoes, guides, anchors or insulation, and only on racks along X or Y. No expansion loops, no trays, and all racks have two rows of columns.
+- Line data (service, spec, pressure, insulation) is written down as given and not checked against the pipe: there are no pipe specs yet, and instruments aren't listed.
+- Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.
   Railings and ladders keep to US rules (OSHA 1910); other countries' rules weren't checked.
 - Door swings for double or folding doors (single-swing, sectional, roller and sliding doors are drawn).

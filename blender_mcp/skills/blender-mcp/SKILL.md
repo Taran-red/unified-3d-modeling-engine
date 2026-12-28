@@ -274,6 +274,13 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   railing, toe plates and ladders; don't add `railing`s for the deck. Give it a storey at deck level (`base_mm` is then negative). A stair to it is a `stair` with two `railing`s, and an opening at its
   top; a walkway that joins needs an opening on both. Keep 0.9 m free outside a ladder. The sections are the engineer's, and which country's rules apply to ladders and cages is the owner's to say;
   if you guess, say so. Example: `jobs/examples/demo-platform-r1.json`.
+- **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
+  "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` and both as sheets. Use
+  the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.
+- **Tanks, vessels, silos** without a STEP file: `{"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [22000, 4000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8,
+  "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 1200}, "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": 2200, "angle_deg": 180}], "as": "v2"}`. `support` is legs, a
+  skirt or saddles (then it lies), or left out for a flat bottom on the floor. Put a nozzle at the height and side the pipe comes from, so that the pipe needs no extra bends; pipes join it with `{"on": "$v2",
+  "facing": "-x"}`. Give `holds_m3` when the owner named a volume. Wall thicknesses are the engineer's; if you guess, say so. Example: `jobs/examples/demo-tank-farm-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

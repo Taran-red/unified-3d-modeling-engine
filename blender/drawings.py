@@ -9,6 +9,7 @@ All views come in one SVG at the same page position, so they are split here. The
 unitless font size, which browsers ignore (16 px labels), and door paths neither fill nor line, so doors and their swings
 are invisible on plans; BLENDER_MCP_CSS fixes both, and leaves a stair that a plan cuts through white, not black.
 """
+import csv
 import json
 import math
 import re
@@ -28,6 +29,7 @@ import gridplan
 import gateplan
 import highwindows
 import isometric
+import listsheets
 import paper as papers
 import pipeplan
 import pipeviews
@@ -769,6 +771,12 @@ def foundation_view(items, standing, grid, scale, north):
     return {**lay, "doc": doc, "box": box, "arrow": arrow}
 
 
+def line_rows(folder):
+    """What the worker wrote of the job's lines and valves: [("lines", rows), ("valves", rows)], without an empty one."""
+    both = [(kind, folder / f"{kind}.csv") for kind in listsheets.KINDS]
+    return [(kind, rows) for kind, path in both if path.is_file() for rows in [list(csv.DictReader(path.open(encoding="utf-8", newline="")))] if rows]
+
+
 def isometrics(ifc, spec, sheet_size, north):
     """One sheet per line of pipe: [(line, its document, what isometric.sheet() gave)], and why others have none: {name: why}. The lines this
     job made, or every one in the model when the job asks for isometrics itself. A3 or larger, unless the job names a paper size."""
@@ -829,7 +837,8 @@ def make(ifc, folder, spec, job_id, model_name):
     if machine_rows:
         equipnames.write_csv(folder / "equipment.csv", machine_rows)
     lists = equipnames.pages(machine_rows, sheet_size[2] - 2 * (border + papers.PAD) - TITLE_H if sheet_size else math.inf) if machine_rows else []
-    total, out, used = len(found) + len(below) + len(tables) + len(lists) + len(runs), [], set()
+    line_pages = [(kind, page) for kind, rows in line_rows(folder) for page in listsheets.pages(rows, sheet_size[2] - 2 * (border + papers.PAD) - TITLE_H if sheet_size else math.inf)]
+    total, out, used = len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + len(runs), [], set()
     for sheet, ((g, (kind, name, storey), redrawn), lay) in enumerate(zip(found, laid), 1):
         file = f"drawing-{slug(name)}.svg"
         n = 2
@@ -940,6 +949,25 @@ def make(ifc, folder, spec, job_id, model_name):
         used.add(file)
         (folder / file).write_text(doc.toxml(), encoding="utf-8")
         out.append({"file": file, "kind": "equipment", "name": name, "storey": None, "elements": len(page), "paper_mm": [round(w, 1), round(h, 1)]})
+    for n, (kind, page) in enumerate(line_pages, 1):
+        alike = [i for i, (k, _) in enumerate(line_pages, 1) if k == kind]
+        name = listsheets.KINDS[kind][0] + (f" {alike.index(n) + 1}" if len(alike) > 1 else "")
+        w, h = sheet_size[1:] if sheet_size else (schedule.WIDE + 2 * (MARGIN + FRAME), listsheets.tall(page) + 2 * (MARGIN + FRAME) + TITLE_H)
+        pad = papers.PAD if sheet_size else MARGIN
+        doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
+        new = empty_sheet(doc, attributes, [], schedule.CSS, 0.0, 0.0, w, h)
+        new.appendChild(listsheets.table(doc, kind, page, border + pad, border + pad))
+        note = doc.createElement("text")
+        for k, v in (("class", "blender-mcp-note"), ("x", f"{border + 2:.3f}"), ("y", f"{h - border - TITLE_H - 1.5:.3f}")):
+            note.setAttribute(k, v)
+        note.appendChild(doc.createTextNode(listsheets.NOTE[kind]))
+        new.appendChild(note)
+        fields = [f for f in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + len(lists) + n, total) if f[0] != "scale"]
+        new.appendChild(title_block(doc, border, border, w - border, h - border, name, fields, f"{model_name}   job {job_id}", None))
+        file = f"drawing-{slug(name)}.svg"
+        used.add(file)
+        (folder / file).write_text(doc.toxml(), encoding="utf-8")
+        out.append({"file": file, "kind": "list", "name": name, "storey": None, "elements": len(page), "paper_mm": [round(w, 1), round(h, 1)]})
     for n, (line, doc, drawn) in enumerate(runs, 1):
         name, (w, h) = f"{line['name']} isometric", drawn["size"]
         new = empty_sheet(doc, attributes, [], isometric.CSS, 0.0, 0.0, w, h)
@@ -950,7 +978,7 @@ def make(ifc, folder, spec, job_id, model_name):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(drawn["note"]))
         new.appendChild(note)
-        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + len(lists) + n, total)]
+        fields = [(k, label, "Not to scale" if k == "scale" else v) for k, label, v in title_fields(ifc, spec, scale, len(found) + len(below) + len(tables) + len(lists) + len(line_pages) + n, total)]
         new.appendChild(title_block(doc, papers.BORDER, papers.BORDER, w - papers.BORDER, h - papers.BORDER, name, fields, f"{model_name}   job {job_id}", None))
         file, k = f"drawing-{slug(name)}.svg", 2
         while file in used:

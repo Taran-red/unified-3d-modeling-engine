@@ -425,7 +425,7 @@ def element_op(build):
         el = build(ifc, res, aliases["body"], f_)
         if "as" in f_:
             aliases[f_["as"]] = el
-        if f_["op"] in ("grid_lines", "steel_hall", "pipe_rack", "platform", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "slab_opening", "column", "beam", "stair", "ramp", "railing", "roof", "dormer", "roof_window", "pipe"):  # the verifier measures each of these against the job
+        if f_["op"] in ("grid_lines", "steel_hall", "pipe_rack", "platform", "vessel", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "slab_opening", "column", "beam", "stair", "ramp", "railing", "roof", "dormer", "roof_window", "pipe"):  # the verifier measures each of these against the job
             native.setdefault("built", {}).setdefault(f_["op"], []).append(el.GlobalId)
         elif f_["op"] == "wall" and "through_mm" in f_:
             native.setdefault("built", {}).setdefault("curved_wall", []).append(el.GlobalId)
@@ -449,6 +449,11 @@ def op_dormer(f_):
         native["old_quantities"] = sorted({*native.get("old_quantities", []), *moves.requantify(ifc, [slab.GlobalId])})
 
 
+def op_vessel(f_):
+    element_op(elements.vessel)(f_)
+    note_placed(ifc.by_guid(native["built"]["vessel"][-1]))
+
+
 def op_hall_cladding(f_):
     element_op(elements.hall_cladding)(f_)
     native["skins"] = elements.SKINS
@@ -457,7 +462,7 @@ def op_hall_cladding(f_):
 OPS = {"wall": element_op(elements.wall), "slab": element_op(elements.slab), "opening": element_op(elements.opening),
        "slab_opening": element_op(elements.slab_opening), "move_wall": op_move_wall, "add_storey": op_add_storey, "remove_wall": op_remove_wall, "split_room": op_split_room, "change_opening": op_change_opening, "stair": element_op(elements.stair), "ramp": element_op(elements.ramp),
        "railing": element_op(elements.railing), "roof": element_op(elements.roof), "dormer": op_dormer, "roof_window": op_dormer,
-       "grid_lines": element_op(elements.grid_lines), "steel_hall": element_op(elements.steel_hall), "pipe_rack": element_op(elements.pipe_rack), "platform": element_op(elements.platform), "rack_lines": lambda f_: None,  # its pipes follow it
+       "grid_lines": element_op(elements.grid_lines), "steel_hall": element_op(elements.steel_hall), "pipe_rack": element_op(elements.pipe_rack), "platform": element_op(elements.platform), "vessel": op_vessel, "rack_lines": lambda f_: None,  # its pipes follow it
        "hall_cladding": op_hall_cladding, "hall_foundations": element_op(elements.hall_foundations), "footing": element_op(elements.footing), "pit": element_op(elements.pit), "floor_joints": element_op(elements.floor_joints), "bund": element_op(elements.bund), "loading_dock": element_op(elements.loading_dock), "column": element_op(elements.column), "beam": element_op(elements.beam),
        "pipe": element_op(pipework.pipe),
        "new_project": op_new_project, "open_model": op_open_model, "api": op_api, "place": op_place,
@@ -476,6 +481,8 @@ try:
         ways = pipework.finish(ifc, pipework.kept_free(ifc, res, (job.get("validation") or {}).get("clearance", [])))
         native["ways_round"] = {name: pipework.say_way(name, way) for name, way in ways.items()}
         native["pipe_list_rows"] = pipework.write_list(ifc, folder / "pipes.csv")
+        if job["outputs"].get("lists") or any("data" in f for f in job["features"]):
+            pipework.write_lines(ifc, folder, job["outputs"].get("lists", {}))
     if job["outputs"].get("quantities"):
         progress("quantities", "ifc5d")
         native["quantities"] = take_quantities(job["outputs"]["quantities"])

@@ -29,6 +29,31 @@ two are equal. Sizes: S (one sitting), M (a new operation with its check), L (se
 So an industrial item goes before one about houses, new operations are tried on an industrial building first, and "large" means
 halls of 100 m and more with thousands of parts.
 
+### Plant design
+
+Asked for by the owner on 2026-12-28: everything an agent can do today inside a commercial plant design program, done here without one, in IFC and with a check behind each part. These come first, in this
+order. All of it is written from published standards. Not possible here: changing such a program's own project files, because their format is closed.
+
+| # | Item | What it has to do | Done when | Size |
+|---|---|---|---|---|
+| P1 | **Line data, tags and lists** | Every line carries its number, service, spec, design pressure and temperature, insulation; tags follow a format, are numbered by themselves and never twice; a line list, valve list and equipment list as CSV and on a sheet, with where each line starts and ends | The lists of the plant room are right to the last row and a planted wrong or double tag is named | M |
+| P2 | **Pipe specs** | A spec says which sizes, walls, flange classes, fittings and valves a line may have; PN10, PN40 and class 300; gaskets and bolts in the model's lists; socket welded and threaded small lines; olets | A valve or flange that isn't in the line's spec is refused before the run, and the take-off counts gaskets and bolts | L |
+| P3 | **P&ID sheets** | Equipment, lines, valves, instruments, signal lines and connectors to other sheets, laid out from the job, as SVG, PDF and DXF with tags | A P&ID of the plant room is drawn, reads well, and every tag and connection on it is checked | L |
+| P4 | **P&ID against the 3D model** | What is on one and not on the other: equipment, lines, valves, sizes, order along the line, direction | Six planted differences are each named | M |
+| P5 | **Control valves and instruments** | Control valves with actuator and bypass, relief valves, gauges and transmitters on their lines; another valve in the same place in one step | A control valve station is one step, joined and measured | L |
+| P6 | **Pumps, heat exchangers and columns from sizes** | Like `vessel`: a pump with motor and base plate, a shell and tube exchanger, a tall column, and equipment put together from simple shapes, all with nozzles | A unit with column, condenser, drum and two pumps needs no STEP file | L |
+| P7 | **Isometrics in full** | Gaskets and bolts, weld numbers, cut pieces with their ends, spools, flow arrows, insulation, messages, design data in the title block, revisions; a long line on several sheets | A line of 30 m with a control valve station gives sheets that a fabricator could check pipe by pipe | L |
+| P8 | **PCF files** | Lines out as PCF, the exchange format of piping programs, and in again | A line goes out and comes back the same to 1 mm | M |
+| P9 | **More ways to run pipe** | A fall (1:100), pipe bends of any radius, size changes along the run, lines from sketched paths, 45 degree branches | Each is one entry in a `pipe` step and measured like the rest | L |
+| P10 | **Pipe supports by type** | Shoes, guides, anchors, hangers, riser clamps, on steel, tagged, and steel that is missing under a support named | Every support stands on something, and the list says which type holds what | M |
+| P11 | **Steel, member by member** | Single members between any two points, trimmed, mitred and cut back to each other, plates, gratings with holes for pipes, stairs, ladders and railings on their own; every part of a structure labelled | A structure with two grated decks, two stairs and bracing, with pipes through its gratings | L |
+| P12 | **Drawings of any part of the plant** | A view of a chosen box from any side, single line or double line pipe, insulation, a list of parts on the sheet with marks | A pump corner at 1:20 with its own marked list | L |
+| P13 | **Changing a finished plant** | Another valve in a line, equipment moved with its pipes following, splitting and joining lines, lists edited in a spreadsheet and read back, two versions compared, only the changed sheets issued again with a revision | "Make the two gate valves ball valves" is one job that changes model, P&ID and isometric | L |
+| P14 | **Weights and centre of gravity** | Per line, item and structure, empty and full of water | The steel weight agrees with the profiles' tables and a planted wrong density is seen | S |
+| P15 | **Approval and read-only modes** | A setting that lets the server only read, or hold each job until the owner has said yes to that job | Both are tested over the protocol; a changed job needs a new yes | S |
+
+Already here: clash checks, clearances, quantities, DXF of every sheet, title blocks from the job, and undo by design (a job never changes the file it was given).
+
 ### Factories, warehouses and plants
 
 What works for them today: the steel frame of a hall in one step, and its skin (purlins, rails, gable posts, panels, gates, windows) in another; its pads, ground beams and a foundation plan in a third; pits, trenches, bunds with the volume they hold, and saw cuts in the floor; sectional, roller and sliding doors with the room for their tracks kept free; loading docks at a door, with pit, leveller, bumpers and canopy; pipe racks with several levels and many lines laid side by side in one step; platforms, walkways and mezzanine floors with railings and caged ladders; named grid lines (A, B, C / 1, 2, 3) to place by and on every sheet; pipe runs with valves, reducers, supports, holes and isometrics; single columns and beams (HEA, HEB, IPE or any
@@ -36,7 +61,7 @@ size), level or sloping; equipment from STEP files with nozzles, clearances, nam
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Tanks, vessels, silos and conveyors from sizes** | Every machine needs a STEP file today | Diameter, height, ends, legs or skirt and a nozzle list give a tank or vessel that pipes can join; belt and roller conveyors along a line | L |
+| 1 | **Conveyors from sizes** | A belt needs a STEP file today | Belt and roller conveyors along a line, level or rising, with legs and drives, named and listed | M |
 | 2 | **Ducts and cable trays** | Only round pipe can be run | Rectangular and round ducts and trays with bends, tees and hangers, on plans with sizes and heights, in a list, checked like pipes | L |
 | 3 | **Storage racking and aisles** | It is what a warehouse is laid out for | Rows of pallet racking from bay, level and aisle sizes, pallet places counted, aisle widths and sprinkler and door clearances checked | M |
 | 4 | **Overhead cranes** | The hook's reach decides a hall's height | Runway beams on brackets, bridge and hook, and the space they sweep kept free of everything else | M |
@@ -57,7 +82,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 
 | # | Item | Why | Done when | Size |
 |---|---|---|---|---|
-| 1 | **Sloping pipe** | Drains and condensate lines need a fall, and a run can only be level, upright or at 45 degrees | A run takes a fall (1:100), its joints still measure as tight, and drawings give the fall and the height at both ends | M |
+| 1 | **Sloping pipe** | Moved to P9 on 2026-12-28 | | |
 | 2 | **Supports on risers, and support numbers on drawings** | A tall riser hangs from its bends today, and the numbers are on isometrics only | A riser is held at the set spacing or the job says where it can't be; plans show the same numbers as the isometric | M |
 
 ## Later
@@ -154,6 +179,8 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 - Pipe racks (`blender/racks.py`, `blender_mcp/racklines.py`): two rows of columns of one section, all bays with the same width and levels; no cantilevers, single posts, fireproofing, walkways or
   trays; bolts, gussets and welds aren't there. Lines lie on the steel itself: no shoes, guides, anchors, insulation, slopes or expansion loops, one `rack_lines` per level, only on racks along X or Y
   and of the same job. The free height below isn't checked, only reported. Branches are ordinary pipes that you route yourself. Neither the steel nor the pipes' stress is calculated.
+- Tanks, vessels and silos (`blender/vessels.py`): one shell of one width; nozzles DN15 to DN300, square to the shell or straight up and down on the ends, PN16 or class 150, not on the point of a cone; two saddles, upright legs, no
+  bracing between them; no manholes, stiffeners, insulation, ladders, coils or agitators; the head for DIN 28013 follows a published paper, not the standard itself; nothing is calculated for pressure, wind or strength.
 - Platforms (`blender/platforms.py`): rectangular decks on their own columns; none hung from a tank, wall or hall frame, round, or with holes in the deck. The deck is a plain plate. No bracing, stair in
   the same step, self-closing gates, rest landings on tall ladders (the ladder just gets longer), side exits or fall arrest rails. Low things over the deck are a warning, headroom under it is only
   reported. Sizes follow OSHA 1910.23 and 1910.29; EN ISO 14122 wasn't read. Nothing is calculated for strength.

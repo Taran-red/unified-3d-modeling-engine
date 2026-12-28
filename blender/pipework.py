@@ -321,7 +321,7 @@ def pipe(ifc, res, body, f):
     run = {"name": f["name"], "size": size, "container": container.GlobalId, "material": f.get("material"),
            "pieces": parts, "meets": (a["meets"], b["meets"]), "hole_margin": num(res, f["hole_margin_mm"]) if "hole_margin_mm" in f else None,
            "supports": None, "held": [], "line": line, "ends": (a, b), "hold": hold, "floor": floor,
-           "valves": [], "standard": a["flange"] or b["flange"] or "PN16"}
+           "valves": [], "standard": a["flange"] or b["flange"] or "PN16", "data": f.get("data", {}), "level": floor}
     run["valves"] = asked_valves
     if "supports" in f:
         run["supports"] = (num(res, f["supports"]["spacing_mm"]) if "spacing_mm" in f["supports"] else pipesupport.SPANS[size["dn"]], f["supports"].get("from"))
@@ -696,3 +696,35 @@ def write_list(ifc, path):
         w.writeheader()
         w.writerows(rows)
     return len(rows)
+
+
+def write_lines(ifc, folder, asked):
+    """lines.csv and valves.csv, and each line's data and tag in the model, on its system."""
+    import linelist
+    runs = [(run, els, system) for run, els, system in _mine(ifc)]
+    lines = [{"name": run["name"], "size": run["size"]["name"], "data": run["data"]} for run, _, _ in runs]
+    tags = linelist.tags(lines, asked.get("line_tag", linelist.FORMAT), asked.get("first_number", linelist.FIRST))
+    rows, valves = [], []
+    for line, (run, _, system) in zip(lines, runs):
+        said, number = tags.get(run["name"], (None, None))
+        inside = [p for p in run["pieces"] if p["kind"] == "valve"]
+        rows.append(linelist.row(line, said, number, [_met(ifc, g) for g in run["meets"]],
+                                 sum(np.linalg.norm(p["end"] - p["start"]) for p in run["pieces"] if p["kind"] == "pipe"), [v["name"] for v in run["valves"]]))
+        for p in inside:
+            at = (p["start"] + p["end"]) / 2 - [0, 0, run["level"]]
+            valves.append(dict(zip(linelist.VALVE_HEAD, [p["name"], p["valve"], run["size"]["name"], p["standard"], f"{p['length']:g}", run["name"], said or "", *(f"{c:.0f}" for c in at)])))
+        if run["data"]:
+            row = rows[-1]
+            pset = api.pset.add_pset(ifc, product=system, name="BlenderMCP_Line")
+            api.pset.edit_pset(ifc, pset=pset, properties={k: v for k, v in row.items() if v and k in ("Tag", "Service", "Number", "Spec", "Fluid", "Design_bar", "Design_C", "Operating_bar", "Operating_C", "Insulation")})
+    linelist.write(folder / "lines.csv", linelist.LINE_HEAD, rows)
+    linelist.write(folder / "valves.csv", linelist.VALVE_HEAD, valves)
+
+
+def _met(ifc, guid):
+    """The name of what an end meets: equipment, or the line whose tee it is."""
+    if not guid:
+        return "open end"
+    el = ifc.by_guid(guid)
+    main = next((r.RelatingGroup for r in el.HasAssignments if r.is_a("IfcRelAssignsToGroup") and r.RelatingGroup.GlobalId in RUNS), None)
+    return (main or el).Name or el.is_a()

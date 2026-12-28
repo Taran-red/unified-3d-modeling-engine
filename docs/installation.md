@@ -17,6 +17,10 @@ Nothing is installed globally by the repository itself.
 ## Step by step
 
 ### 1. Blender
+**Other versions of Blender.** Nothing in the code insists on 5.2: `BLENDER_MCP_BLENDER` can point at any Blender. What it needs is the Bonsai extension with IfcOpenShell 0.9, and 5.2 LTS with Bonsai 0.9
+is the only pair that has been tested. A newer Blender should work once Bonsai 0.9 installs on it; an older one with an older Bonsai probably won't, and Blender without Bonsai can't. `python -m blender_mcp env` prints
+the versions it found. Blender always runs headless here (`-b`): no window opens, and Blender doesn't have to be running.
+
 Download Blender **5.2 LTS** from <https://www.blender.org/download/> and install it with the defaults, or run
 `winget install BlenderFoundation.Blender`. A portable copy works too: point `BLENDER_MCP_BLENDER` at its
 `blender.exe`.

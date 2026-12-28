@@ -238,6 +238,25 @@
               }
             }
           ]
+        },
+        "lists": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How lines are tagged and numbered in lines.csv, valves.csv and the model. Both lists are written whenever a pipe has data, or this is given.",
+          "properties": {
+            "line_tag": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80,
+              "description": "Made of {size}, {service}, {number}, {spec}, {insulation} and {name}; {number:4} gives four digits; what a line doesn't have is left out (default {size}-{service}-{number}-{spec}-{insulation})."
+            },
+            "first_number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999,
+              "description": "Where numbering starts in each service (default 101)."
+            }
+          }
         }
       }
     },
@@ -1672,6 +1691,223 @@
           "additionalProperties": false
         },
         {
+          "description": "A tank, vessel or silo from its sizes (one IfcTank): shell, ends, flanged nozzles that pipes can start from or end at, and legs, a skirt or saddles. Sizes only: nothing is calculated for pressure or strength.",
+          "properties": {
+            "op": {
+              "const": "vessel"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "enum": [
+                "tank",
+                "vessel",
+                "silo"
+              ],
+              "description": "tank (default) and silo: storage; vessel: a pressure vessel."
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "Its middle on plan; of a lying one, the middle line at the start of its shell."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Which way angle 0 points, or a lying vessel runs: 0 = +X (default), 90 = +Y."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Its foot above the storey (default 0)."
+            },
+            "diameter_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside, 200 or more."
+            },
+            "shell_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The straight part between its two ends."
+            },
+            "wall_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of shell and ends."
+            },
+            "bottom": {
+              "enum": [
+                "dished",
+                "elliptical",
+                "cone",
+                "flat"
+              ],
+              "description": "dished: DIN 28011; elliptical: DIN 28013; cone; flat. Of a lying vessel, the end at its start."
+            },
+            "top": {
+              "enum": [
+                "dished",
+                "elliptical",
+                "cone",
+                "flat",
+                "open"
+              ],
+              "description": "Like bottom, or open."
+            },
+            "cone_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Slope of a cone bottom from the horizontal (default 60)."
+            },
+            "outlet_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Width of the open outlet of a cone bottom (default 0: closed)."
+            },
+            "top_cone_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Slope of a cone top (default 15)."
+            },
+            "support": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "legs": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 12
+                    },
+                    "height_mm": {
+                      "$ref": "#/$defs/num",
+                      "description": "From its foot to where the shell starts."
+                    }
+                  },
+                  "required": [
+                    "legs",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "skirt": {
+                      "const": true
+                    },
+                    "height_mm": {
+                      "$ref": "#/$defs/num",
+                      "description": "From its foot to where the shell starts."
+                    }
+                  },
+                  "required": [
+                    "skirt",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "saddles": {
+                      "const": true
+                    },
+                    "height_mm": {
+                      "$ref": "#/$defs/num",
+                      "description": "From its foot to the middle line: the vessel lies, on two saddles."
+                    }
+                  },
+                  "required": [
+                    "saddles",
+                    "height_mm"
+                  ],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "What it stands on; none: flat on the floor."
+            },
+            "flange": {
+              "enum": [
+                "PN16",
+                "CLASS150"
+              ],
+              "description": "Of its nozzles (default PN16)."
+            },
+            "nozzles": {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "size": {
+                    "type": "string",
+                    "pattern": "^DN[0-9]+$",
+                    "description": "DN15 to DN300."
+                  },
+                  "on": {
+                    "enum": [
+                      "shell",
+                      "top",
+                      "bottom"
+                    ]
+                  },
+                  "at_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "On the shell: its middle above where the shell starts (lying: from the shell's start)."
+                  },
+                  "angle_deg": {
+                    "$ref": "#/$defs/num",
+                    "description": "Round the vessel: 0 = along direction_deg, 90 = to the left of it. Of a lying vessel 0 = to its left, 90 = up."
+                  },
+                  "off_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "On an end: how far from the middle line (default 0)."
+                  },
+                  "out_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "From the shell or end to the flange's face (default 200)."
+                  },
+                  "wall_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Of its pipe (default: the size's usual wall)."
+                  }
+                },
+                "required": [
+                  "name",
+                  "size",
+                  "on"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "holds_m3": {
+              "$ref": "#/$defs/num",
+              "description": "The least it has to hold; checked against the inside, brim full."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm",
+            "diameter_mm",
+            "shell_mm",
+            "wall_mm",
+            "bottom",
+            "top"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "Many straight pipes at once, side by side on one level of a pipe_rack: each lies on the beams, with room for its flanges, and becomes a pipe of its own (names, pipes.csv, isometrics). Join equipment to them with pipe steps that branch off a line's `as`.",
           "properties": {
             "op": {
@@ -1790,6 +2026,9 @@
                   "as": {
                     "$ref": "#/$defs/alias",
                     "description": "To join other pipes to it later: {\"on\": \"$p101\", ...}."
+                  },
+                  "data": {
+                    "$ref": "#/$defs/line_data"
                   }
                 }
               },
@@ -3239,6 +3478,9 @@
             },
             "as": {
               "$ref": "#/$defs/alias"
+            },
+            "data": {
+              "$ref": "#/$defs/line_data"
             }
           },
           "required": [
@@ -4046,6 +4288,72 @@
           }
         }
       ]
+    },
+    "line_data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "service"
+      ],
+      "description": "What the line carries and is made for, as the owner or engineer gives it: goes into the model, lines.csv and its tag. Nothing is calculated from it.",
+      "properties": {
+        "service": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.]{1,12}$",
+          "description": "Short code of what is in it, e.g. CW, ST, HC."
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999,
+          "description": "Its number (default: the next free one of its service)."
+        },
+        "spec": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.]{1,12}$",
+          "description": "Its pipe spec, e.g. A1."
+        },
+        "fluid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "design_bar": {
+          "type": "number",
+          "description": "Design pressure, bar gauge."
+        },
+        "design_c": {
+          "type": "number",
+          "description": "Design temperature, degrees C."
+        },
+        "operating_bar": {
+          "type": "number",
+          "description": "Operating pressure, bar gauge."
+        },
+        "operating_c": {
+          "type": "number",
+          "description": "Operating temperature, degrees C."
+        },
+        "insulation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9.]{1,12}$",
+              "description": "Its code, e.g. H (heat), C (cold), P (personnel protection)."
+            },
+            "thickness_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 500
+            }
+          }
+        }
+      }
     }
   }
 }

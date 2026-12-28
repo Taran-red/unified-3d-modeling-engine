@@ -255,6 +255,38 @@ files in [samples/](../samples)).
   free height under the lowest beam that what passes below needs.
 - Example: `jobs/examples/demo-pipe-rack-r1.json`.
 
+### Line numbers, line list and valve list
+```json
+{"op": "pipe", "name": "P-1", "size": "DN100", ..., "data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60,
+ "operating_bar": 3, "operating_c": 25, "insulation": {"kind": "H", "thickness_mm": 50}}}
+"outputs": {..., "lists": {"line_tag": "{size}-{service}-{number:4}-{spec}", "first_number": 1001}}
+```
+- `data` says what a line carries and is made for; only `service` is needed. A line without a `number` gets the next free one of its service, from 101 unless `first_number` says otherwise, and never one
+  that is taken. Its tag, such as `DN100-CW-101-A1-H50`, follows `line_tag`; what a line doesn't have is left out. Two lines with one number or one tag are refused before the run.
+- `lines.csv` lists every line of the job: tag, size, data, where it starts and ends, metres of pipe and valves; `valves.csv` lists every valve with its line and place. Drawings get both as sheets.
+  The data also goes into the model, on the line's system (`BlenderMCP_Line`). Lines of a `rack_lines` step take `data` in the same way.
+- The `line_lists` check compares every cell with the job and with the lengths, ends, valves and tags measured in the finished model, and the sheets with the lists.
+- The data is written down as given: nothing here works out a wall thickness, a pressure class or an insulation from it.
+
+### Tanks, vessels and silos
+```json
+{"op": "vessel", "name": "V-2", "kind": "vessel", "container": "$grade", "at_mm": [22000, 4000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8,
+ "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 1200}, "holds_m3": 8,
+ "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": 2200, "angle_deg": 180}, {"name": "N2", "size": "DN80", "on": "bottom"}], "as": "v2"}
+```
+- One step makes one `IfcTank` from its sizes, without a STEP file: the shell, two ends, flanged nozzles, and what it stands on. `kind` is `tank`, `vessel` (a pressure vessel) or `silo`.
+- **Ends**: `flat`, `cone` (`cone_deg` for the bottom, 60 unless given, with an `outlet_mm`; `top_cone_deg`, 15), `dished` (a [DIN 28011](https://www.juenger.com/en/kloepperboeden/) head: crown radius the
+  diameter, knuckle a tenth of it), `elliptical` (DIN 28013: 0.8 and 0.154 of the diameter); the top can also be `open`. `shell_mm` is the straight part between them.
+- **Support**: `{"legs": 4, "height_mm": 900}`, `{"skirt": true, "height_mm": 2500}` (from its foot to where the shell starts), or `{"saddles": true, "height_mm": 1500}` for a lying vessel (to its middle line);
+  without one it stands flat on the floor.
+- **Nozzles**: on the `shell`, `at_mm` above where it starts and `angle_deg` round it (0 = the way `direction_deg` points, 90 = to the left of that; of a lying vessel 90 is up), or on the `top` or `bottom`, `off_mm`
+  from the middle. They end `out_mm` (200) out in a PN16 or CLASS150 flange. A `pipe` starts from or ends at one like at any other equipment: `"from": {"on": "$v2", "facing": "-x"}`.
+- `holds_m3` is the least it has to hold, brim full; `check_job` says so before the run when the sizes give less.
+- It is named on plans and elevations and listed with the equipment. The `vessels` check sends lines through the finished solid: width, wall, the shape of both ends, what it holds, its feet, and that every nozzle is
+  open, in place and has the right flange.
+- **Sizes only**: pressure, wind and strength are not calculated, and there are no manholes, stiffeners, insulation or welds.
+- Example: `jobs/examples/demo-tank-farm-r1.json`.
+
 ### Platforms, walkways and mezzanine floors
 ```json
 {"op": "platform", "name": "PF-1", "container": "$deck", "at_mm": [0, 0], "length_mm": 8000, "width_mm": 4000, "base_mm": -3600, "top_mm": 0,

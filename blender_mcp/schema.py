@@ -231,6 +231,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
         elif f["op"] == "pipe_rack":
             made = _rack(f, parameters)
             return made if isinstance(made, str) else None
+        elif f["op"] == "vessel":
+            return _unbuildable_vessel(f, parameters)
         elif f["op"] == "platform":
             return _unbuildable_platform(f, parameters)
         elif f["op"] == "hall_cladding":
@@ -339,6 +341,22 @@ def _rack(f, parameters):
             return f"bays is a whole number from 1 to 200, not {bays[1]:g}"
         bays = [bays[0]] * int(bays[1])
     return _shapes("racks").layout(size[0], bays, levels, **made, between=size[1], plate=size[2], braced=f.get("braced_bays"))
+
+
+def _unbuildable_vessel(f, parameters):
+    """Why a tank, vessel or silo can't be built, or None."""
+    unknown = []
+
+    def n(v):
+        got = _number(v, parameters)
+        unknown.append(got is None)
+        return 1.0 if got is None else got
+    vessels, least = _shapes("vessels"), n(f.get("holds_m3", 0))
+    asked = vessels.read(n, f)
+    if any(unknown):
+        return None
+    holds = vessels.layout(**asked)["holds_m3"]
+    return f"it holds {holds:.1f} m3, not {least:g}" if holds < least else None
 
 
 def _unbuildable_platform(f, parameters):
@@ -692,6 +710,12 @@ def _rules(job) -> list[str]:
         elif deps[name]["kind"] != kind:
             problems.append(f"{where}: dependency '{name}' must be kind '{kind}', not '{deps[name]['kind']}'")
 
+    lists = job["outputs"].get("lists", {})
+    said = _shapes("linelist").problem([{"name": f["name"], "size": f["size"], "data": f.get("data", {})} for f in features if f["op"] == "pipe"],
+                                       **{k: lists[v] for k, v in (("fmt", "line_tag"), ("first", "first_number")) if v in lists})
+    if said:
+        problems.append(f"line numbers: {said}")
+
     defined, stairs, steel, skins, pipes, places = set(PREDEFINED), {}, {}, {}, {}, set(PREDEFINED)
     for i, f in enumerate(features):
         where = f"features[{i}] ({f['op']})"
@@ -835,7 +859,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "vessel", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

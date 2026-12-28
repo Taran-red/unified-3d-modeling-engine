@@ -596,3 +596,20 @@ def hole(verts, straights, od, margin):
     if np.ptp(r) > 1 or np.diff([*turn, turn[0] + 2 * np.pi]).max() > 0.6:
         return ["isn't round"]
     return [f"leaves {r.mean() - od / 2:.0f} mm round the pipe, expected {margin:g}"] if abs(r.mean() - od / 2 - margin) > 1 else []
+
+
+def rests(verts, host, faces, gap=2.0):
+    """Has a part a corner on (within `gap` mm of) a triangle of another solid? The library's own distance search overlooks a small plate that lies
+    wholly inside one large triangle of a floor."""
+    a, b, c = (np.asarray(host, float)[np.asarray(faces)[:, k]] for k in range(3))
+    n = np.cross(b - a, c - a)
+    size = np.linalg.norm(n, axis=1)
+    a, b, c, n = a[size > 1e-6], b[size > 1e-6], c[size > 1e-6], (n[size > 1e-6].T / size[size > 1e-6]).T
+    for p in np.unique(np.round(np.asarray(verts, float), 3), axis=0):
+        near = np.abs(((p - a) * n).sum(1)) <= gap
+        inside = near.copy()
+        for q, r in ((a, b), (b, c), (c, a)):
+            inside &= (np.cross(r - q, p - q) * n).sum(1) >= -1e-6 * np.linalg.norm(r - q, axis=1)
+        if inside.any():
+            return True
+    return False
