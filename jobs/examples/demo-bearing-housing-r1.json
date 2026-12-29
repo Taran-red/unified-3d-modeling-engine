@@ -16,6 +16,8 @@
     {"op": "hole", "name": "Cover screws", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "ring": {"count": 4, "diameter_mm": {"expr": "seat + wall"}, "start_deg": 0}, "thread": "M6", "thread_mm": 12, "depth_mm": 16},
     {"op": "chamfer", "name": "Lead-in", "size_mm": 1, "edges": {"circle_mm": {"param": "seat"}, "at": {"z": {"param": "high"}}}, "count": 1}
   ],
-  "outputs": {"model": "bearing-housing.step", "stl": true},
+  "outputs": {"model": "bearing-housing.step", "stl": true,
+    "drawing": {"views": ["top"], "sections": [{"name": "A", "across": "y"}], "general_tolerance": "ISO 2768-m", "edges": "Break sharp edges",
+      "tolerances": [{"of": "Seat", "fit": "H7", "ra_um": 1.6}]}},
   "validation": {"size_mm": [130, 130, 40], "holes": {"M12": 4, "M6 thread": 4}}
 }

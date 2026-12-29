@@ -38,7 +38,8 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/piping.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
-          "blender_mcp/partjob.py", "sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py"]
+          "blender_mcp/partjob.py", "sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
+          "sidecar/drawingcheck.py"]
 
 
 class Rejected(ValueError):
@@ -192,7 +193,8 @@ def declared_outputs(job):
     """Extra files a job's outputs ask for; each must exist and be non-empty to publish."""
     out = job["outputs"]
     if job["document_type"] == "part":
-        return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else [])
+        return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
+            ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
@@ -375,7 +377,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                                    creationflags=hostmod.NO_WINDOW)
                 except (OSError, subprocess.TimeoutExpired):
                     pass  # no step_readback.json: the verifier's step_export check fails and says so
-            if pinned["outputs"].get("drawings"):  # SVG -> PNG sheet + PDF in a browser, for the verifier and the user
+            if pinned["outputs"].get("drawings") or pinned["outputs"].get("drawing"):  # SVG -> PNG sheet + PDF in a browser, for the verifier and the user
                 progress(stage="render_drawings")
                 try:
                     render.render(attempt)

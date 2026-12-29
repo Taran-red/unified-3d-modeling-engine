@@ -98,6 +98,196 @@
     "stl": {
      "type": "boolean",
      "description": "Also a mesh for 3D printing."
+    },
+    "drawing": {
+     "description": "A dimensioned drawing (drawings.pdf, drawings.png, drawing-part.svg and .dxf). True: front and top views.",
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "views": {
+         "type": "array",
+         "minItems": 1,
+         "maxItems": 6,
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "front",
+           "back",
+           "left",
+           "right",
+           "top",
+           "bottom"
+          ]
+         }
+        },
+        "sections": {
+         "type": "array",
+         "maxItems": 4,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "name": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+           },
+           "across": {
+            "enum": [
+             "x",
+             "y",
+             "z"
+            ]
+           },
+           "at_mm": {
+            "$ref": "#/$defs/num"
+           }
+          },
+          "required": [
+           "name",
+           "across"
+          ]
+         }
+        },
+        "projection": {
+         "enum": [
+          "first",
+          "third"
+         ]
+        },
+        "paper": {
+         "enum": [
+          "A4",
+          "A3",
+          "A2",
+          "A1",
+          "A0"
+         ]
+        },
+        "scale": {
+         "type": "string",
+         "pattern": "^(1:(1|2|5|10|20|50|100)|(2|5|10|20|50):1)$"
+        },
+        "hidden": {
+         "type": "boolean",
+         "description": "Dashed hidden edges. Left out: only when there is no section."
+        },
+        "picture": {
+         "type": "boolean"
+        },
+        "general_tolerance": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "finish": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "edges": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "title_block": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "drawn_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "checked_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "date": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "revision": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "sheet": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          }
+         }
+        },
+        "tolerances": {
+         "type": "array",
+         "maxItems": 60,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "of": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "size": {
+            "enum": [
+             "x",
+             "y",
+             "z",
+             "diameter",
+             "hole",
+             "radius",
+             "chamfer"
+            ]
+           },
+           "fit": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{1,2}[0-9]{1,2}$"
+           },
+           "plus_mm": {
+            "$ref": "#/$defs/num"
+           },
+           "minus_mm": {
+            "$ref": "#/$defs/num"
+           },
+           "ra_um": {
+            "$ref": "#/$defs/num"
+           }
+          },
+          "required": [
+           "of"
+          ],
+          "anyOf": [
+           {
+            "required": [
+             "fit"
+            ]
+           },
+           {
+            "required": [
+             "plus_mm",
+             "minus_mm"
+            ]
+           },
+           {
+            "required": [
+             "ra_um"
+            ]
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
     }
    },
    "required": [

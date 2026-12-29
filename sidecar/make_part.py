@@ -7,7 +7,7 @@ import math
 import sys
 from pathlib import Path
 
-from build123d import Axis, Compound, Edge, Face, GeomType, Solid, Vector, Wire, export_step, export_stl
+from build123d import Axis, Compound, Edge, Face, GeomType, Solid, Vector, Wire, export_step, export_stl, import_step
 
 AXES = {"xy": (0, 1, 2), "xz": (0, 2, 1), "yz": (1, 2, 0)}  # the sketch's u and v, and the third axis
 STL_MM, STL_RAD = 0.05, 0.1
@@ -298,11 +298,27 @@ def make(job, folder):
     return {"edges": edges}
 
 
+def draw(job, folder, edges):
+    """The part's drawing, from the finished file. Returns what native.json says about it."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off sys.path
+    import partsheet  # here: only jobs with a drawing need it
+    solid = import_step(str(folder / job["outputs"]["model"])).solids()[0]
+    density = job["part"].get("material", {}).get("density_kg_m3")
+    svg, left, said = partsheet.sheet(solid, job, edges, solid.volume * density * 1e-9 if density else None)
+    (folder / "drawing-part.svg").write_text(svg, encoding="utf-8")
+    return {"views": [{"name": job["part"]["name"], "file": "drawing-part.svg", "kind": "part"}], "scale": said["scale"], "paper": said["paper"], "shows": said["views"], "sizes_left_out": left}
+
+
 def main(folder):
+    stage = "features"
     try:
-        out = {"status": "PASS", "stage": "complete", **make(json.loads((folder / "job.json").read_text(encoding="utf-8")), folder)}
+        job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+        out = {"status": "PASS", "stage": "complete", **make(job, folder)}
+        if job["outputs"].get("drawing"):
+            stage = "drawing"
+            out["drawings"] = draw(job, folder, out["edges"])
     except ValueError as exc:
-        out = {"status": "ERROR", "stage": "features", "error": str(exc)}
+        out = {"status": "ERROR", "stage": stage, "error": str(exc)}
     (folder / "native.json").write_text(json.dumps(out), encoding="utf-8")
     return 0 if out["status"] == "PASS" else 1
 

@@ -30,6 +30,8 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "blender-mcp-pid-equipment": "Equipment", "blender-mcp-pid-valve": "Valves", "blender-mcp-pid-instrument": "Instruments", "blender-mcp-pid-signal": "Signals", "blender-mcp-pid": "Pipes",
     "blender-mcp-iso": "Pipes", "blender-mcp-iso-dim": "Dimensions", "blender-mcp-iso-witness": "Dimensions", "blender-mcp-iso-list": "Parts list",
     "blender-mcp-iso-balloon": "Part numbers", "blender-mcp-iso-note": "Notes", "blender-mcp-iso-at": "Notes", "blender-mcp-iso-weld": "Welds",
+    "blender-mcp-part-lines": "Outlines", "blender-mcp-part-hidden": "Hidden edges", "blender-mcp-part-thread": "Threads", "blender-mcp-part-centre": "Centre lines",
+    "blender-mcp-part-hatch": "Hatching", "blender-mcp-part-dims": "Dimensions", "blender-mcp-part-notes": "Notes", "blender-mcp-part-cut": "Section lines", "blender-mcp-part-names": "Section lines",
     "blender-mcp-iso-support": "Supports", "blender-mcp-iso-north": "North arrow"}
 ON_THE_SHEET = ("blender-mcp-title", "blender-mcp-note", "blender-mcp-north")  # drawn on the layout, not in the model
 WEIGHTS = (5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100)  # hundredths of a mm: those a DXF knows

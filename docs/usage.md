@@ -361,6 +361,10 @@ measured against the job by separate maths: every face, every hole and every rou
 features and checks, is in the [machine-parts skill](../blender_mcp/skills/machine-parts/SKILL.md). A finished part can go into a building or plant as a dependency:
 `{"kind": "step", "job": "demo-bearing-housing-r1"}`.
 
+With `"drawing": true` in its outputs, a part also gets a dimensioned drawing: views in first or third angle, sections with hatching, centre lines, hole notes, fits, plus-minus tolerances,
+surface finish and a title block, as PDF, PNG, SVG and DXF. A second program reads the finished sheet and compares every line and number with the solid; a size that is missing, given twice or
+wrong fails the job. The skill lists the options.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

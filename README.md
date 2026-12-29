@@ -157,6 +157,7 @@ at the nozzles, flanged valves (gate, globe, ball, check), round holes through t
 
 **New: machine parts** from sketches and features (extrude, revolve, sweep, loft, holes, rounded and cut-off edges, shells, mirrors), driven by parameters, out as an exact STEP file
 and STL. The check knows the job's own maths and measures the finished file with it: about a hundred random parts were made and checked, and 105 of 106 numbers changed on purpose were noticed.
+Each can come with its **dimensioned workshop drawing** (views, sections, hole notes, fits, title block; PDF, SVG and DXF), read back and measured on the solid: of 62 fresh random parts 57 got a right sheet and the check stopped the other five.
 
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong
@@ -199,7 +200,7 @@ far: a typed steel column.
   have them). Pipes from another tool's file are drawn, but not named.
 - Drawings come as DXF for CAD, not DWG. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions; curves are short straight
   pieces, there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
-- Machine parts: one part per job, no assemblies and no dimensioned part drawings yet. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
+- Machine parts: one part per job, and no assemblies yet. Drawings give all sizes of extruded shapes, turned shapes, holes, rounded and cut-off edges; for lofts, sweeps, arcs in a path and corners that later cuts leave, the sheet says that sizes are left out. No detail views, no form and position tolerances. On a few odd parts, where shapes poke through each other, the CAD kernel draws a hidden line as visible: the check then stops the job. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
   a rounding has one radius, a loft is straight between two shapes, a sweep is a round bar. How deep an edge is cut that an earlier rounding made can't be measured, and the result says so. Under the rim
   of a shell that opens through a slanting face the wall may be thicker than asked for. Strength isn't calculated.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, and relief valves, control stations and

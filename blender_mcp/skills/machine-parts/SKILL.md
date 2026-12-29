@@ -1,6 +1,6 @@
 ---
 name: machine-parts
-description: Make a machine part (housing, bracket, shaft, flange, pipe bend, cover) from sketches and features as an exact STEP file, with every face, hole and rounded edge measured against the job.
+description: Make a machine part (housing, bracket, shaft, flange, pipe bend, cover) from sketches and features as an exact STEP file, with every face, hole and rounded edge measured against the job, and its dimensioned workshop drawing.
 ---
 
 # Machine parts from sketches and features
@@ -60,6 +60,24 @@ The finished file is compared with the job by maths of its own, not by the progr
 
 Then look at `preview.png` (front right, back left, front, above). `measured` in the result has size, volume, area, mass and centre of gravity; `holes.csv` lists every hole.
 
+## The drawing
+`"drawing": true` in `outputs` adds a dimensioned sheet: `drawings.pdf`, `drawings.png`, `drawing-part.svg` and `drawing-part.dxf` (real size, layers by kind of line).
+The sizes come from the features, so give each feature the numbers you want to read on the sheet. Instead of `true`, an object with any of:
+```json
+"drawing": {"views": ["front", "top"], "sections": [{"name": "A", "across": "y", "at_mm": 0}], "projection": "first", "paper": "A3", "scale": "1:1",
+  "general_tolerance": "ISO 2768-m", "finish": "Ra 3.2", "edges": "Break sharp edges", "title_block": {"drawn_by": "...", "revision": "A"},
+  "tolerances": [{"of": "Seat", "fit": "H7", "ra_um": 1.6}, {"of": "Plate", "size": "z", "plus_mm": 0.1, "minus_mm": 0.1}]}
+```
+- `views`: front, back, left, right, top, bottom. One view and a section often say it all: a turned part needs its section along the axis.
+- `tolerances`: `of` names a feature, `size` says which of its sizes (x, y, z, diameter, hole, radius, chamfer) when it has several. They are the user's to decide: never make up a fit.
+- `paper` and `scale` are chosen when left out. `hidden` draws dashed edges (on by itself when there is no section), `picture` false leaves out the small 3D view.
+- A size that no chosen view can show stops the job and says which view or section to add. A section that runs exactly along a flat face is refused: move it a little.
+
+Checks: `drawing` (every line lies on an edge in sight and every edge in sight has its line, hatching only in cut material, every number measured on the solid, every place, round shape, hole and
+rounding given once and none twice, nothing overlaps), `drawing_picture` and `drawing_dxf` (what is in the SVG is in them). When the sheet can't give all sizes of a feature
+(a loft, a sweep, a path with arcs, corners that later features cut) it says so in words, and the result has it under `warnings`: tell the user.
+
 ## Limits
+Drawings have one sheet per part, no detail views, no form and position tolerances (flatness, true position) and no welding symbols.
 Threads are data and a drilled hole, not a modelled helix. No free-form surfaces, drafts, ribs as a step of their own (extrude them), gear teeth or text. Fillets have one radius
 along an edge. A loft is straight and between like shapes. Sweeps are round bars and tubes. One part per job.

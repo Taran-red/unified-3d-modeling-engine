@@ -30,7 +30,7 @@ So an industrial item goes before one about houses, new operations are tried on 
 halls of 100 m and more with thousands of parts.
 
 **The goal** (owner, 2026-12-28): an agent with free tools (Blender, Bonsai and the open CAD kernel that is already installed) does the work that today needs paid programs for drafting, plant
-design, mechanical parts and engineering diagrams. The order: P2 and P3 below, then M2 and M3 (*Mechanical parts and assemblies*), then the rest of the plant list with the
+design, mechanical parts and engineering diagrams. The order: M3 (*Mechanical parts and assemblies*), then the rest of the plant list with the
 diagrams, then buildings and warehouses.
 
 ### Plant design
@@ -61,9 +61,12 @@ Already here: clash checks, clearances, quantities, DXF of every sheet, title bl
 Parts from sketches and features are done (M1). Left of it: threads as a helix, free-form surfaces, drafts, gear teeth, lettering, several radii in one rounding, sweeps of other shapes than a round bar, and
 measuring an edge that an earlier rounding made.
 
+Part drawings are done (M2). Left of it: sizes of lofts, sweeps, arcs in a path, tapered turned shapes and slots at an angle (the sheet and the result say that they are left out); form and position tolerances with
+their frames and datums; detail views, broken views and half sections; welding symbols; more than one sheet per part; dimensions that a CAD program can edit as dimensions; and hidden lines that the CAD kernel
+takes for visible where shapes poke through each other by a hair (the check stops such a job; drawing the views from our own hidden lines, as buildings do, would end it).
+
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
-| M2 | **Part drawings** | Front, top, side and section views in first or third angle, hidden and centre lines, dimensions, hole notes, tolerances, surface finish and form tolerances, on a sheet with a title block, as SVG, PDF and DXF | A workshop could make the housing from its sheet: every feature has a size, none twice, and each is checked against the solid | L |
 | M3 | **Assemblies** | Parts placed by mates (faces flush, axes in line, distances), standard bolts, nuts, washers and bearings, clashes and gaps, a parts list with balloons, an exploded view, mass and centre of gravity | A gearbox on a base frame with its motor and coupling: all mates measured, no clash, list equal to the parts | L |
 | M4 | **Welded frames and sheet metal** | Frames from profiles with mitres, gussets and a cut list; bent plate with its flat pattern as DXF for cutting | A machine frame with cut list; a bracket whose flat pattern folds back to the part | L |
 | M5 | **Changing a part from a STEP file** | Holes, pockets, bosses and fillets added to or taken from a file that has no history | A hole moved and a boss added on a supplier's part, all else the same to 0.01 mm | M |
@@ -262,6 +265,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-29 | Dimensioned part drawings (M2): `outputs.drawing` | The sheets of three hand-made parts were right long before the random ones were. On fresh random parts about half the sheets were right at first, 54 of 62 at the end and 57 after the last fixes; the check stopped the others. The checker was wrong about as often as the drawing: it couldn't see the bottom of a steep groove, which any real part may have. When a check and a drawing disagree, measure the place before changing either |
 | 2026-12-28 | Machine parts from sketches and features (M1): `document_type: "part"` | The hand-made tests passed, then 100 random parts found about ten faults in the check, and jobs that should have been refused: a wall felt for in too few directions, a corner where two roundings meet, a spline whose curvature can't be read at its joints, a kernel that answers wrong beside a spline face. Random parts and planted wrong numbers come first from now on |
 | 2026-12-28 | P&ID against the 3D model (P4): `validation.pid` | Eight planted differences were each named. The first real sheet showed what no check looked for: a line of the symbol list ran over the frame. It is checked now |
 | 2026-12-28 | Outlines of equipment on drawings up to 8 times faster | Joining 25,000 triangles took seconds for each view; only the lines without a triangle on both sides can be on the edge. The quick way failed on the first real vessel: slivers a few thousandths of a mm wide. Try such things on a real model before calling them done |

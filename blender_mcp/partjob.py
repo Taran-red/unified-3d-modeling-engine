@@ -39,6 +39,10 @@ def _said(err):
             ops = ", ".join(b["properties"]["op"]["const"] for b in err.validator_value)
             return [f"{'/'.join(map(str, err.absolute_path))}: unknown op {err.instance['op']!r} (ops: {ops})"]
         return [f"{'/'.join(map(str, err.absolute_path))}: a number, {{\"param\": name}} or {{\"expr\": \"...\"}} belongs here"]
+    if err.validator == "anyOf" and isinstance(err.instance, dict):  # true or an object: what is wrong with the object
+        inner = [w for s in err.context if s.validator != "type" or s.absolute_path != err.absolute_path for w in _said(s)]
+        if inner:
+            return inner
     return [f"{'/'.join(map(str, err.absolute_path)) or '(root)'}: {err.message[:300]}"]
 
 
@@ -249,7 +253,7 @@ def prepare(job):
     for name, value in job.get("parameters", {}).items():
         env[name] = _numbers(value, env, f"parameters/{name}", problems)
     out = {**json.loads(json.dumps(job)), "parameters": env}
-    for key in ("part", "features", "validation"):
+    for key in ("part", "features", "outputs", "validation"):
         if key in out:
             out[key] = _numbers(out[key], env, key, problems)
     if problems:
@@ -260,4 +264,9 @@ def prepare(job):
         problems.append(f"{names[0]}: the first feature must add something to begin with: an extrude, revolve, loft or sweep")
     for f in out["features"]:
         problems += _feature(f, f["name"])
+    asked = out["outputs"].get("drawing")
+    if isinstance(asked, dict):
+        problems += [f"outputs/drawing/tolerances: there is no feature {t['of']!r}" for t in asked.get("tolerances", []) if t["of"] not in names]
+        cuts = [s["name"] for s in asked.get("sections", [])]
+        problems += [f"outputs/drawing/sections: two are called {n}" for n in dict.fromkeys(cuts) if cuts.count(n) > 1]
     return out, problems
