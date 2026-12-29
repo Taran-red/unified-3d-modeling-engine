@@ -46,6 +46,35 @@ def test_a_pump_that_does_not_fit_together_is_refused(change, says):
         pump(**change)
 
 
+def test_a_relief_valve_of_an_orifice_letter_has_the_published_sizes():
+    r = mc.relief(orifice="H")
+    i, o = nozzle(r, "Inlet"), nozzle(r, "Outlet")
+    assert i["face"].tolist() == [0, 0, 0] and i["facing"].tolist() == [0, 0, -1] and i["size"]["dn"] == 40 and i["standard"] == "CLASS150"
+    assert o["face"].tolist() == [124, 0, 130] and o["facing"].tolist() == [1, 0, 0] and o["size"]["dn"] == 80 and o["standard"] == "CLASS150"
+    assert max(s["end"][2] for s in r["solids"]) == 521
+
+
+@pytest.mark.parametrize("letter", "DEFGHJKLMNP")
+@pytest.mark.parametrize("inlet_flange", ["CLASS150", "CLASS300"])
+def test_every_orifice_letter_can_be_built_in_one_piece(letter, inlet_flange):
+    r = mc.relief(orifice=letter, inlet_flange=inlet_flange)
+    assert mc.loose(r["solids"]) == [] and nozzle(r, "Inlet")["standard"] == inlet_flange
+
+
+def test_a_relief_valve_from_its_data_sheet():
+    r = mc.relief(inlet="DN50", outlet="DN80", centre=150, outlet_face=160, height=600, inlet_flange="PN40", outlet_flange="PN16")
+    assert nozzle(r, "Outlet")["face"].tolist() == [160, 0, 150] and [n["standard"] for n in r["nozzles"]] == ["PN40", "PN16"]
+
+
+@pytest.mark.parametrize("asked, says", [
+    ({"orifice": "H", "inlet_flange": "PN16"}, "CLASS"), ({"orifice": "Z"}, "orifice"), ({"orifice": "H", "centre": 200}, "orifice"), ({"inlet": "DN50", "outlet": "DN80"}, "centre"),
+    ({"inlet": "DN50", "outlet": "DN80", "centre": 80, "outlet_face": 160, "height": 600}, "centre"), ({"inlet": "DN50", "outlet": "DN80", "centre": 150, "outlet_face": 80, "height": 600}, "outlet"),
+    ({"inlet": "DN50", "outlet": "DN80", "centre": 150, "outlet_face": 160, "height": 200}, "high")])
+def test_a_relief_valve_that_does_not_fit_together_is_refused(asked, says):
+    with pytest.raises(ValueError, match=says):
+        mc.relief(**asked)
+
+
 BOX = {"box": (1000, 600, 800), "at": (0, 0, 0)}
 DRUM = {"cylinder": (500, 900), "along": "z", "at": (0, 0, 800)}
 

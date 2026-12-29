@@ -108,8 +108,8 @@ def _meets(s, p, way):
     return min(found, default=None)
 
 
-def nozzle(solids, name, size, face, facing, flange, wall=None):
-    """A flanged pipe from its face straight back into the body, as far as its whole width needs."""
+def nozzle(solids, name, size, face, facing, flange, wall=None, room=10):
+    """A flanged pipe from its face straight back into the body, as far as its whole width needs. room: how much of it shows behind the flange's neck."""
     size, face, facing = piping.pipe_size(size, wall), np.array(face, float), np.array(WAYS[facing], float)
     neck = piping.FLANGES[flange][size["dn"]][5]
     if any(inside(s, face + facing * 0.01) for s in solids):
@@ -123,8 +123,8 @@ def nozzle(solids, name, size, face, facing, flange, wall=None):
         if not hits:
             raise ValueError(f"nozzle {name}: its pipe, {size['od']:g} mm wide, goes back beside the body instead of into it")
         far.append(min(hits))
-    if min(far) < neck + 10:
-        raise ValueError(f"nozzle {name}: its face is {min(far):.0f} mm from the body, and flange and neck need {neck + 10:g} mm")
+    if min(far) < neck + room:
+        raise ValueError(f"nozzle {name}: its face is {min(far):.0f} mm from the body, and flange and neck need {neck + room:g} mm")
     return {"name": name, "size": size, "standard": flange, "facing": facing, "face": face, "start": face - facing * (max(far) + 1.0), "neck": neck}
 
 
@@ -226,6 +226,44 @@ def exchanger(shell, length, centre, channel, shell_in, shell_out, tube_in, tube
                                           at("Tube in", tube_in, -channel / 2, False), at("Tube out", tube_out, -channel / 2, True)]}
 
 
+RELIEF = {  # flanged relief valves of API 526, class 150 or 300 in and 150 out, from a maker's table: inlet, outlet, centre to inlet face, centre to outlet face, about how high
+    "D": ("DN25", "DN50", 105, 114, 426), "E": ("DN25", "DN50", 105, 114, 426), "F": ("DN40", "DN50", 124, 121, 515), "G": ("DN40", "DN80", 124, 121, 515),
+    "H": ("DN40", "DN80", 130, 124, 521), "J": ("DN50", "DN80", 137, 124, 527), "K": ("DN80", "DN100", 156, 162, 661), "L": ("DN80", "DN100", 156, 165, 769),
+    "M": ("DN100", "DN150", 178, 184, 756), "N": ("DN100", "DN150", 197, 210, 959), "P": ("DN100", "DN150", 181, 229, 940)}
+
+
+def relief(orifice=None, inlet=None, outlet=None, centre=None, outlet_face=None, height=None, inlet_flange="CLASS150", outlet_flange="CLASS150"):
+    """An angle relief valve, standing on its inlet: 0, 0, 0 is the middle of the inlet's face, the outlet faces +x. By its orifice's letter, or by its own sizes:
+    centre: from the inlet's face to the outlet's middle line; outlet_face: from the valve's middle line to the outlet's face; height: over all."""
+    own = {"inlet": inlet, "outlet": outlet, "centre_mm": centre, "outlet_mm": outlet_face, "height_mm": height}
+    if orifice is not None:
+        if orifice not in RELIEF:
+            raise ValueError(f"there is no orifice {orifice} in this tool's table: {', '.join(RELIEF)}, or give the valve's own sizes")
+        if any(v is not None for v in own.values()):
+            raise ValueError("a relief valve is given by its orifice or by its own sizes, not both")
+        if inlet_flange not in ("CLASS150", "CLASS300") or outlet_flange != "CLASS150":
+            raise ValueError("the sizes by orifice are for a CLASS150 or CLASS300 inlet and a CLASS150 outlet: give the valve's own sizes for other flanges")
+        inlet, outlet, centre, outlet_face, height = RELIEF[orifice]
+    elif any(v is None for v in own.values()):
+        raise ValueError("a relief valve needs its orifice, or all of its own sizes: " + ", ".join(k for k, v in own.items() if v is None) + " missing")
+    i, o = piping.pipe_size(inlet), piping.pipe_size(outlet)
+    (across_i, _, _, _, _, neck_i, _), (across_o, thick_o, _, _, _, neck_o, _) = piping.FLANGES[inlet_flange][i["dn"]], piping.FLANGES[outlet_flange][o["dn"]]
+    half, r = o["od"] / 2 + 2, max(o["od"], i["od"]) / 2 + 2  # of the body: how high and how wide around the outlet
+    if centre - half < neck_i + 1:
+        raise ValueError(f"centre_mm {centre:g} leaves no room for the inlet's flange under the body: {neck_i + 1 + half:.0f} mm or more is needed")
+    if outlet_face - r < neck_o + 1:
+        raise ValueError(f"outlet_mm {outlet_face:g} leaves no room for the outlet's flange beside the body: {neck_o + 1 + r:.0f} mm or more is needed")
+    if centre - across_o / 2 < piping.FLANGES[inlet_flange][i["dn"]][1] and outlet_face - thick_o < across_i / 2:
+        raise ValueError(f"with centre_mm {centre:g} and outlet_mm {outlet_face:g} its two flanges run into each other")
+    top = centre + half
+    if height < top + 100:
+        raise ValueError(f"a relief valve {height:g} mm high has no room for its spring: {top + 100:.0f} mm or more is needed")
+    on = lambda z: (0.0, 0.0, z)  # noqa: E731
+    seat, cap = top + min(30.0, 0.1 * (height - top)), height - 0.22 * (height - top)
+    solids = [rod("body", on(centre - half), on(top), 2 * r), rod("bonnet flange", on(top), on(seat), 2.3 * r), rod("bonnet", on(seat), on(cap), 1.5 * r), rod("cap", on(cap), on(height), 0.8 * r)]
+    return {"solids": solids, "nozzles": [nozzle(solids, "Inlet", inlet, on(0), "-z", inlet_flange, room=1), nozzle(solids, "Outlet", outlet, (outlet_face, 0, centre), "+x", outlet_flange, room=1)]}
+
+
 def layout(value, f):
     """The solids and nozzles of a job's step. value: turns a job's number into a float."""
     many, flange = lambda v: tuple(value(x) for x in v), f.get("flange", "PN16")  # noqa: E731
@@ -233,6 +271,14 @@ def layout(value, f):
         p = f["pump"]
         return pump(p["suction"], p["discharge"], *(value(p[k]) for k in ("shaft_mm", "suction_face_mm", "discharge_face_mm")), many(p["base_mm"]), many(p["motor_mm"]),
                     value(p["casing_mm"]) if "casing_mm" in p else None, flange)
+    if "relief" in f:
+        v = f["relief"]
+        if "flange" in f:
+            raise ValueError("a relief valve has two flanges: say inlet_flange and outlet_flange in relief instead of flange")
+        sizes = {"centre_mm": "centre", "outlet_mm": "outlet_face", "height_mm": "height"}
+        if "set_barg" in v and value(v["set_barg"]) <= 0:
+            raise ValueError("set_barg has to be more than 0")
+        return relief(**{k: v[k] for k in ("orifice", "inlet", "outlet", "inlet_flange", "outlet_flange") if k in v}, **{b: value(v[a]) for a, b in sizes.items() if a in v})
     if "exchanger" in f:
         x = f["exchanger"]
         return exchanger(*(value(x[k]) for k in ("shell_mm", "length_mm", "centre_mm", "channel_mm")), *(x[k] for k in ("shell_in", "shell_out", "tube_in", "tube_out")), value(x["face_mm"]), flange)

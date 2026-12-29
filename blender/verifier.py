@@ -3114,7 +3114,7 @@ def c_pid():
     if wrong:
         return False, {"problems": [wrong]}
     kinds = {el.Name: "silo" if f.get("kind") == "silo" else "drum" if "saddles" in f.get("support", {}) else f.get("kind", "tank") for f, el in built("vessel")}
-    kinds |= {el.Name: next((k for k in ("pump", "exchanger") if k in f), {"machine": "box"}.get(f.get("kind", "machine"), f.get("kind"))) for f, el in built("equipment")}
+    kinds |= {el.Name: next((k for k in ("pump", "exchanger", "relief") if k in f), {"machine": "box"}.get(f.get("kind", "machine"), f.get("kind"))) for f, el in built("equipment")}
     want = pidcheck.from_model(lines, job["outputs"]["drawings"]["pid"], kinds)
     problems = pidcheck.problems(sheet["root"], want)
     if sheet["px"]:

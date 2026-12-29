@@ -15,6 +15,7 @@ def netlist(runs, asked, name_of, kind_of):
               for r in runs for el, end in zip(r["meets"], ("from", "to")) if el in tees}
     looks = {t: {"kind": v} if isinstance(v, str) else v for t, v in asked.get("equipment", {}).items()}
     control, equipment, lines = set(asked.get("control_valves", [])), {}, []
+    gauges = []  # instruments that are in the model, on their pipes
     for r in runs:
         ends = []
         for el, side in zip(r["meets"], r.get("sides", (None, None))):
@@ -33,12 +34,17 @@ def netlist(runs, asked, name_of, kind_of):
                 parts.append({"kind": "control" if p["name"] in control else p["valve"], "tag": p["name"]})
             elif p["kind"] == "tee" and p["el"] in branch:
                 parts.append(dict(branch[p["el"]]))
+            elif p["kind"] == "gauge":
+                parts.append({"kind": "tap", "tag": p["name"]})
+                gauges.append({"tag": p["name"], "place": "field"})
             elif p["kind"] == "reducer":
                 parts.append({"kind": "reducer", "tag": " x ".join(s["name"] for s in sorted(p["sizes"], key=lambda s: -s["dn"]))})
         lines.append({"name": r["name"], "tag": r["tag"] or "", "from": ends[0], "to": ends[1], "parts": parts})
     for t in [*looks, *(i["on"] for i in asked.get("instruments", []) if "on" in i)]:
         if t not in equipment:
             raise ValueError(f"P&ID: no line of this job meets equipment called {t}; the lines meet {', '.join(equipment) or 'none'}")
+    if twice := {g["tag"] for g in gauges} & {i["tag"] for i in asked.get("instruments", [])}:
+        raise ValueError(f"P&ID: {', '.join(sorted(twice))} sits on its pipe in the model and is shown from there: leave it out of instruments")
     of = {ln["name"]: ln for ln in lines}
     put = {}  # how many instruments already follow the same thing
     for i in asked.get("instruments", []):
@@ -52,5 +58,5 @@ def netlist(runs, asked, name_of, kind_of):
             put[(i["line"], after)] = n + 1
     return {"equipment": [{"tag": t, "kind": looks.get(t, {}).get("kind") or kind_of(el) or "box", "name": looks.get(t, {}).get("name", "")} for t, el in equipment.items()],
             "lines": lines,
-            "instruments": [{"tag": i["tag"], "place": i.get("place", "field"), **({"on": i["on"]} if "on" in i else {})} for i in asked.get("instruments", [])],
+            "instruments": gauges + [{"tag": i["tag"], "place": i.get("place", "field"), **({"on": i["on"]} if "on" in i else {})} for i in asked.get("instruments", [])],
             "signals": [{"from": s["from"], "to": s["to"], "kind": s.get("kind", "electric")} for s in asked.get("signals", [])]}

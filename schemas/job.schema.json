@@ -282,6 +282,7 @@
                                   "pump",
                                   "compressor",
                                   "exchanger",
+                                  "relief",
                                   "filter",
                                   "box"
                                 ]
@@ -303,6 +304,7 @@
                                       "pump",
                                       "compressor",
                                       "exchanger",
+                                      "relief",
                                       "filter",
                                       "box"
                                     ]
@@ -2158,7 +2160,7 @@
           "additionalProperties": false
         },
         {
-          "description": "A pump, a shell and tube exchanger, or another machine put together from simple shapes, with flanged nozzles that pipes can start from or end at. From the sizes on its data sheet, so no STEP file is needed. Sizes only: nothing is calculated.",
+          "description": "A pump, a shell and tube exchanger, a relief valve, or another machine put together from simple shapes, with flanged nozzles that pipes can start from or end at. From the sizes on its data sheet, so no STEP file is needed. Sizes only: nothing is calculated.",
           "properties": {
             "op": {
               "const": "equipment"
@@ -2298,6 +2300,75 @@
                 "tube_out",
                 "face_mm"
               ],
+              "additionalProperties": false
+            },
+            "relief": {
+              "type": "object",
+              "description": "A flanged angle relief (safety) valve standing on its inlet: at_mm and base_mm are the middle of its inlet's face, the outlet faces along direction_deg. By its orifice's letter, or by its own sizes. Neither its size nor its set pressure is worked out or checked.",
+              "properties": {
+                "orifice": {
+                  "enum": [
+                    "D",
+                    "E",
+                    "F",
+                    "G",
+                    "H",
+                    "J",
+                    "K",
+                    "L",
+                    "M",
+                    "N",
+                    "P"
+                  ],
+                  "description": "The API 526 letter from its data sheet: gives all sizes for a CLASS150 or CLASS300 inlet and a CLASS150 outlet."
+                },
+                "inlet": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Without orifice: size of the inlet."
+                },
+                "outlet": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Without orifice: size of the outlet."
+                },
+                "centre_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Without orifice: from the inlet's face up to the outlet's middle line."
+                },
+                "outlet_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Without orifice: from the valve's middle line to the outlet's face."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Without orifice: over all, from the inlet's face."
+                },
+                "inlet_flange": {
+                  "enum": [
+                    "PN10",
+                    "PN16",
+                    "PN40",
+                    "CLASS150",
+                    "CLASS300"
+                  ],
+                  "description": "Default CLASS150."
+                },
+                "outlet_flange": {
+                  "enum": [
+                    "PN10",
+                    "PN16",
+                    "PN40",
+                    "CLASS150",
+                    "CLASS300"
+                  ],
+                  "description": "Default CLASS150."
+                },
+                "set_barg": {
+                  "$ref": "#/$defs/num",
+                  "description": "Its set pressure in bar gauge, from the data sheet: written into the model."
+                }
+              },
               "additionalProperties": false
             },
             "kind": {
@@ -2515,6 +2586,11 @@
             },
             {
               "required": [
+                "relief"
+              ]
+            },
+            {
+              "required": [
                 "shapes"
               ]
             }
@@ -2542,6 +2618,18 @@
               {
                 "required": [
                   "exchanger",
+                  "nozzles"
+                ]
+              },
+              {
+                "required": [
+                  "relief",
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "relief",
                   "nozzles"
                 ]
               }

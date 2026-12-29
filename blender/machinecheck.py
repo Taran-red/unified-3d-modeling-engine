@@ -8,6 +8,9 @@ import pipecheck as pc
 from vesselcheck import Solid
 
 IN, OUT = 4.0, 5.0  # mm inside and outside a surface that are looked at
+# relief valves by orifice letter, read from the maker's table a second time: inlet, outlet, inlet face to outlet's middle line, valve's middle line to outlet face, height
+VALVES = {"D": (25, 50, 105, 114, 426), "E": (25, 50, 105, 114, 426), "F": (40, 50, 124, 121, 515), "G": (40, 80, 124, 121, 515), "H": (40, 80, 130, 124, 521), "J": (50, 80, 137, 124, 527),
+          "K": (80, 100, 156, 162, 661), "L": (80, 100, 156, 165, 769), "M": (100, 150, 178, 184, 756), "N": (100, 150, 197, 210, 959), "P": (100, 150, 181, 229, 940)}
 AXES = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}
 
 
@@ -29,6 +32,15 @@ def asked(value, f):
         return {"exchanger": {"shell": value(x["shell_mm"]), "long": long, "high": high, "channel": channel},
                 "nozzles": [hole("Shell in", x["shell_in"], (0, 0, 1), (0, 0, high + face), (long / 2, long)), hole("Shell out", x["shell_out"], (0, 0, -1), (0, 0, high - face), (0, long / 2)),
                             hole("Tube in", x["tube_in"], (0, 0, -1), (0, 0, high - face), (-channel, 0)), hole("Tube out", x["tube_out"], (0, 0, 1), (0, 0, high + face), (-channel, 0))]}
+    if "relief" in f:
+        v = f["relief"]
+        if "orifice" in v:
+            a, b, high, out, tall = VALVES[v["orifice"]]
+            a, b = f"DN{a}", f"DN{b}"
+        else:
+            a, b, high, out, tall = v["inlet"], v["outlet"], *(value(v[k]) for k in ("centre_mm", "outlet_mm", "height_mm"))
+        return {"relief": {"centre": high, "height": tall}, "nozzles": [hole("Inlet", a, (0, 0, -1), (0, 0, 0), None, v.get("inlet_flange", "CLASS150")),
+                                                                        hole("Outlet", b, (1, 0, 0), (out, 0, high), None, v.get("outlet_flange", "CLASS150"))]}
     made = []
     for s in f["shapes"]:
         at = np.array(many(s["at_mm"]))
@@ -125,6 +137,8 @@ def measure(verts, faces, want):
         _pump(v, want["pump"], look, problems)
     elif "exchanger" in want:
         _exchanger(want["exchanger"], look)
+    elif "relief" in want:
+        _relief(v, want, look, problems)
     else:
         _shapes(v, want, look, problems)
     return {"problems": problems, "over_all_mm": [round(float(x), 1) for x in np.ptp(v, axis=0)], "nozzles": seen}
@@ -170,6 +184,16 @@ def _pump(v, p, look, problems):
     sides = lambda xs, r: [(x, side * r, p["shaft"] + 2) for x in xs for side in (-1, 1)]  # noqa: E731
     along = np.linspace(end - deep_ + IN, end - IN, 7)
     look("motor", sides(along, d / 2 - IN), [*sides(along, d / 2 + OUT), *sides([end - deep_ - OUT], 0.46 * d)])
+
+
+def _relief(v, want, look, problems):
+    r = want["relief"]
+    if abs(v[:, 2].max() - r["height"]) > 1:
+        problems.append(f"it is {v[:, 2].max():.0f} mm high, not {r['height']:g}")
+    look("bonnet", [(3, 2, z) for z in np.linspace(r["centre"] + 60, v[:, 2].max() - IN, 9)], [])
+    wide = max(pc.FACES[n["flange"]][int(n["size"][2:])][0] for n in want["nozzles"]) / 2
+    if abs(v[:, 1]).max() > wide + 1 or v[:, 0].min() < -wide - 1 or v[:, 0].max() > want["nozzles"][1]["at"][0] + 1:
+        problems.append("something sticks out beside its flanges")
 
 
 def _exchanger(x, look):

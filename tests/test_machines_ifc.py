@@ -18,7 +18,8 @@ PUMP = {"pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400, "suct
 EXCHANGER = {"exchanger": {"shell_mm": 600, "length_mm": 3000, "centre_mm": 1100, "channel_mm": 500, "shell_in": "DN150", "shell_out": "DN100", "tube_in": "DN100", "tube_out": "DN100", "face_mm": 550}}
 FILTER = {"kind": "filter", "shapes": [{"box_mm": [900, 900, 200], "at_mm": [0, 0, 0]}, {"cylinder_mm": [700, 1200], "at_mm": [0, 0, 200]}, {"cone_mm": [700, 300, 250], "at_mm": [0, 0, 1400]}],
           "nozzles": [{"name": "In", "size": "DN80", "at_mm": [-600, 0, 1100], "facing": "-x"}, {"name": "Out", "size": "DN80", "at_mm": [0, 600, 500], "facing": "+y"}]}
-ALL = {"pump": PUMP, "exchanger": EXCHANGER, "filter": FILTER}
+RELIEF = {"relief": {"orifice": "H", "set_barg": 10}}
+ALL = {"pump": PUMP, "exchanger": EXCHANGER, "filter": FILTER, "relief": RELIEF}
 MADE = {}
 
 
@@ -51,7 +52,7 @@ def test_a_turned_pump_in_an_old_file_in_metres_measures_the_same():
     assert problems("pump", version="IFC2X3", prefix=None, turn=35) == []
 
 
-@pytest.mark.parametrize("which, cls, old", [("pump", "IfcPump", "IfcFlowMovingDevice"), ("exchanger", "IfcHeatExchanger", "IfcEnergyConversionDevice"), ("filter", "IfcFilter", "IfcFlowTreatmentDevice")])
+@pytest.mark.parametrize("which, cls, old", [("pump", "IfcPump", "IfcFlowMovingDevice"), ("exchanger", "IfcHeatExchanger", "IfcEnergyConversionDevice"), ("filter", "IfcFilter", "IfcFlowTreatmentDevice"), ("relief", "IfcValve", "IfcFlowController")])
 def test_equipment_is_what_ifc_calls_it(which, cls, old):
     assert built(which)[2].is_a() == cls
     assert built(which, version="IFC2X3")[2].is_a() == old
@@ -75,6 +76,7 @@ def step(which, path, v):
     ("pump", ("pump", "base_mm", 0), 1500, "base"), ("pump", ("pump", "base_mm", 2), 140, "base"), ("pump", ("pump", "motor_mm", 0), 280, "motor"), ("pump", ("pump", "motor_mm", 1), 420, "motor"),
     ("exchanger", ("exchanger", "shell_mm"), 560, "shell"), ("exchanger", ("exchanger", "length_mm"), 3100, "shell"), ("exchanger", ("exchanger", "tube_out"), "DN80", "Tube out"),
     ("exchanger", ("exchanger", "channel_mm"), 600, "channel"),
+    ("relief", ("relief", "orifice"), "J", "Inlet"), ("relief", ("relief", "orifice"), "G", "high"), ("relief", ("relief", "inlet_flange"), "CLASS300", "Inlet"),
     ("filter", ("shapes", 1, "cylinder_mm", 0), 650, "shape 2"), ("filter", ("shapes", 2, "cone_mm", 1), 400, "shape 3"), ("filter", ("shapes", 0, "box_mm", 1), 800, "shape 1"),
     ("filter", ("nozzles", 1, "facing"), "-y", "Out"), ("filter", ("nozzles", 0, "at_mm", 2), 1000, "In")])
 def test_the_check_sees_what_is_not_as_asked(which, path, v, says):

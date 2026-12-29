@@ -331,6 +331,58 @@ def test_lines_on_the_wrong_side_of_an_exchanger_are_seen():
     assert "P-202 meets the tube side of E-101 on the sheet" not in said and "P-202 meets the shell side of E-101 on the sheet, not its tube side" in said
 
 
+def test_a_gauge_of_the_model_is_a_tap_on_its_line_in_its_place():
+    import pidmodel
+    pipe = {"kind": "pipe", "el": "a"}
+    runs = [{"name": "P-1", "tag": "DN80-1", "meets": ("v", None), "pieces": [pipe, {"kind": "gauge", "el": "g", "name": "PI-101", "place": "field"}, {"kind": "valve", "el": "b", "valve": "gate", "name": "HV-1"},
+                                                                              {"kind": "gauge", "el": "h", "name": "PT-102", "place": "field"}]}]
+    want = pidmodel.netlist(runs, {"signals": [{"from": "PT-102", "to": "PIC-102"}], "instruments": [{"tag": "PIC-102", "place": "dcs"}]}, lambda e: "V-1", lambda e: "vessel")
+    assert [p["tag"] for p in want["lines"][0]["parts"]] == ["PI-101", "HV-1", "PT-102"] and [i["tag"] for i in want["instruments"]] == ["PI-101", "PT-102", "PIC-102"]
+    assert pidcheck.problems(sheet(want)[0].documentElement, want) == []
+    lines = [{"name": "P-1", "tag": "DN80-1", "ends": [("equipment", "V-1"), ("open", None)], "pieces": [("gauge", "PI-101"), ("gate", "HV-1"), ("gauge", "PT-102")]}]
+    assert pidcheck.from_model(lines, {"signals": want["signals"], "instruments": [{"tag": "PIC-102", "place": "dcs"}]}, {"V-1": "vessel"}) == want
+
+
+def test_a_gauge_can_be_shown_on_the_panel_too():
+    import pidmodel
+    runs = [{"name": "P-1", "tag": "", "meets": ("v", None), "pieces": [{"kind": "gauge", "el": "g", "name": "PI-101"}]}]
+    with pytest.raises(ValueError, match="PI-101"):
+        pidmodel.netlist(runs, {"instruments": [{"tag": "PI-101", "line": "P-1"}]}, lambda e: "V-1", lambda e: "vessel")
+
+
+def relieved():
+    """A vessel with a relief valve on top, which blows off to a flare."""
+    return {"equipment": kinds(V_1="vessel", PSV_1="relief", V_2="vessel"), "instruments": [], "signals": [],
+            "lines": [line("P-1", "V-1", "V-2", "HV-1"), line("P-2", "V-1", "PSV-1"), line("P-3", "PSV-1", {"sheet": "To flare"})]}
+
+
+def test_a_relief_valve_is_entered_from_below_and_left_to_the_side():
+    want = relieved()
+    doc, drawn = sheet(want)
+    assert pidcheck.problems(doc.documentElement, want) == []
+    (x0, y0), (x1, y1) = drawn["runs"]["P-2"][-2:]
+    assert x0 == x1 and y1 < y0, "the line comes up into it"
+    (x0, y0), (x1, y1) = drawn["runs"]["P-3"][:2]
+    assert y0 == y1 and x1 > x0
+
+
+def test_a_relief_valve_the_wrong_way_round_is_seen():
+    want = relieved()
+    root = sheet(want)[0].documentElement
+    want["lines"][1]["to"], want["lines"][2]["from"] = want["lines"][2]["to"], want["lines"][1]["from"]
+    assert pidcheck.problems(root, want) != []
+    want = relieved()
+    want["equipment"][1]["kind"] = "filter"
+    assert any("PSV-1" in p for p in pidcheck.problems(root, want))
+
+
+def test_two_lines_into_a_relief_valve_are_refused():
+    want = relieved()
+    want["lines"].append(line("P-4", "V-2", "PSV-1"))
+    with pytest.raises(ValueError, match="PSV-1"):
+        sheet(want)
+
+
 def test_four_lines_without_their_sides_are_refused():
     want = distillation()
     for ln in want["lines"]:

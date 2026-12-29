@@ -16,11 +16,12 @@ from vesselwork import MADE, bolt_way, flange_on
 
 KINDS = {  # (IFC4 class, its PredefinedType, IFC2X3 class)
     "pump": ("IfcPump", "ENDSUCTION", "IfcFlowMovingDevice"), "exchanger": ("IfcHeatExchanger", "SHELLANDTUBE", "IfcEnergyConversionDevice"),
+    "relief": ("IfcValve", "PRESSURERELIEF", "IfcFlowController"),
     "compressor": ("IfcCompressor", None, "IfcFlowMovingDevice"), "filter": ("IfcFilter", None, "IfcFlowTreatmentDevice"), "machine": ("IfcBuildingElementProxy", None, "IfcBuildingElementProxy")}
 
 
 def kind_of(f):
-    return next((k for k in ("pump", "exchanger") if k in f), f.get("kind", "machine"))
+    return next((k for k in ("pump", "exchanger", "relief") if k in f), f.get("kind", "machine"))
 
 
 def side_of(ifc, guid, at):
@@ -73,5 +74,5 @@ def equipment(ifc, res, body, f):
         api.material.assign_material(ifc, products=[el], type="IfcMaterial", material=material_named(ifc, f["material"]))
     MADE[el.GlobalId] = "box" if kind == "machine" else kind  # what a P&ID draws it as
     pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Equipment")
-    api.pset.edit_pset(ifc, pset=pset, properties={"Kind": kind, **({"Nozzles": "; ".join(f"{n['name']} {n['size']['name']} {n['standard']}" for n in r["nozzles"])} if r["nozzles"] else {})})
+    api.pset.edit_pset(ifc, pset=pset, properties={"Kind": "relief valve" if kind == "relief" else kind, **{k: v for k, v in (("Orifice", f.get("relief", {}).get("orifice")), ("SetPressureBarg", num(res, f["relief"]["set_barg"]) if "set_barg" in f.get("relief", {}) else None)) if v is not None}, **({"Nozzles": "; ".join(f"{n['name']} {n['size']['name']} {n['standard']}" for n in r["nozzles"])} if r["nozzles"] else {})})
     return el

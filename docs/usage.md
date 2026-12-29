@@ -305,7 +305,7 @@ files in [samples/](../samples)).
   open, in place and has the right flange.
 - **Sizes only**: pressure, wind and strength are not calculated, and there are no manholes, stiffeners, insulation or welds.
 
-### Pumps, heat exchangers and other equipment
+### Pumps, heat exchangers, relief valves and other equipment
 ```json
 {"op": "equipment", "name": "P-101", "container": "$grade", "at_mm": [6500, 7500], "as": "p101",
  "pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400, "suction_face_mm": 250, "discharge_face_mm": 350, "base_mm": [1400, 550, 120], "motor_mm": [320, 480]}}
@@ -314,12 +314,17 @@ files in [samples/](../samples)).
 {"op": "equipment", "name": "F-101", "container": "$grade", "at_mm": [9000, 5000], "kind": "filter",
  "shapes": [{"cylinder_mm": [700, 1200], "at_mm": [0, 0, 0]}, {"cone_mm": [700, 300, 250], "at_mm": [0, 0, 1200]}],
  "nozzles": [{"name": "In", "size": "DN80", "at_mm": [-600, 0, 900], "facing": "-x"}]}
+{"op": "equipment", "name": "PSV-301", "container": "$grade", "at_mm": [0, 0], "base_mm": 4300, "relief": {"orifice": "H", "set_barg": 10}, "as": "psv"}
 ```
-- One step makes one piece of equipment from the sizes on its data sheet, without a STEP file. Give exactly one of `pump`, `exchanger` or `shapes`.
+- One step makes one piece of equipment from the sizes on its data sheet, without a STEP file. Give exactly one of `pump`, `exchanger`, `relief` or `shapes`.
 - **Pump**: a horizontal end suction pump on a base with its motor. `at_mm` is under the middle of the discharge, which faces up; the suction faces against `direction_deg` and the motor stands along it. The nozzles, the
   shaft's height, the base and the motor are as given; casing, bearing bracket and coupling guard are plain shapes of a likely size (give `casing_mm` when you know it).
 - **Exchanger**: shell and tube, lying on two saddles. `at_mm` is under its tubesheet; the shell runs along `direction_deg`, the channel the other way. `face_mm` is from the middle line to every nozzle's face: Shell in on top at
   the far end, Shell out below near the tubesheet, Tube in below and Tube out on top of the channel.
+- **Relief valve**: a flanged angle valve standing on its inlet. `at_mm` and `base_mm` are the middle of the inlet's face, the outlet faces along `direction_deg`. `orifice` is the API 526 letter (D to P) and gives all sizes, from a
+  maker's published table, for a `CLASS150` or `CLASS300` inlet (`inlet_flange`) and a `CLASS150` outlet; for any other valve give `inlet`, `outlet`, `centre_mm`, `outlet_mm` and `height_mm` instead, and its flanges. The nozzle
+  it stands on needs the same flange. Bonnet and cap are plain shapes, and heights are the table's approximate ones. `set_barg` is written into the model. **The orifice and the set pressure are the engineer's**: nothing here
+  works out what has to be relieved. Pipes go to it with `"facing": "-z"` and from it with `"+x"`, in its own axes. Example: `jobs/examples/demo-relief-valve-r1.json`.
 - **Shapes**: any other machine from boxes, cylinders and cones that touch each other, with nozzles at any point that face along an axis. `kind` says what it is: `compressor`, `filter` or `machine`.
 - A tall column is a `vessel` of `kind: "column"` on a skirt. Its bottom nozzle would sit inside the skirt, so take the bottoms from the shell, low down.
 - Pipes start from and end at the nozzles as at any other equipment, with `facing` and `near_mm` in the equipment's own axes. It is named on the drawings, listed, and drawn with its own symbol on a P&ID.

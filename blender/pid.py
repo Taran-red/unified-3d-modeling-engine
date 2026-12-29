@@ -13,7 +13,7 @@ LEGEND_ROW = 9.0
 WAYS = {"right": (1, 0), "down": (0, 1), "left": (-1, 0), "up": (0, -1)}
 SIZES = {  # equipment: its width and height in grid steps, and whether it is round, with one place for a line on each side
     "vessel": (4, 8, False), "silo": (4, 8, False), "column": (4, 14, False), "drum": (8, 4, False), "tank": (6, 6, False), "pump": (4, 4, True), "compressor": (4, 4, True),
-    "exchanger": (4, 4, True), "filter": (4, 4, False), "box": (6, 4, False)}
+    "exchanger": (4, 4, True), "relief": (4, 4, True), "filter": (4, 4, False), "box": (6, 4, False)}
 VALVES = {"gate": "Gate valve", "globe": "Globe valve", "ball": "Ball valve", "check": "Check valve", "control": "Control valve"}
 ON_LINE = {**VALVES, "reducer": "Reducer"}
 PLACES = {"field": "Instrument, in the field", "panel": "Instrument, on the panel", "dcs": "Instrument, on the control system's screen"}
@@ -126,6 +126,11 @@ class Place:
     def spread(self, order):
         """Give each line that ends here a place on a side: what leaves on the right, what comes in on the left. order: how high its other end is."""
         sides = {"left": sorted((e for e in self.ends if e[1] == "to"), key=order), "right": sorted((e for e in self.ends if e[1] == "from"), key=order)}
+        if self.kind == "relief":  # an angle valve: in from below, out to the side
+            if any(len(v) > 1 for v in sides.values()):
+                raise ValueError(f"{self.tag} is a relief valve with {len(self.ends)} lines: one comes in and one goes out")
+            self.at = {e: ((self.w // 2, self.h), "down") if e[1] == "to" else ((self.w, self.h // 2), "right") for e in self.ends}
+            return
         if self.round and self.side:  # the tubes across, as its zigzag goes, and the shell from top to bottom
             self.at = {e: {("tube", "to"): ((0, self.h // 2), "left"), ("tube", "from"): ((self.w, self.h // 2), "right"),
                            ("shell", "to"): ((self.w // 2, 0), "up"), ("shell", "from"): ((self.w // 2, self.h), "down")}[self.side[e], e[1]] for e in self.ends}
@@ -707,6 +712,9 @@ def _equipment(doc, kind, x, y, w, h):
     elif kind == "silo":
         path("shell", _d([(x, y), (x + w, y), (x + w, y + h - 2 * G), (cx + 1.5, y + h), (cx - 1.5, y + h), (x, y + h - 2 * G)], True))
         path("inner", _d([(x, y + h - 2 * G), (x + w, y + h - 2 * G)]))
+    elif kind == "relief":  # two triangles at right angles, and a spring
+        path("shell", _d([(cx, cy), (cx - 4, y + h), (cx + 4, y + h), (cx, cy), (x + w, cy + 4), (x + w, cy - 4)], True))
+        path("inner", _d([(cx, cy), (cx, cy - 2), (cx - 2, cy - 3), (cx + 2, cy - 4.5), (cx - 2, cy - 6), (cx + 2, cy - 7.5), (cx, cy - 8.5), (cx, y)]))
     elif kind in ("pump", "compressor", "exchanger"):
         g.appendChild(_el(doc, "circle", "shell", cx=float(cx), cy=float(cy), r=float(r)))
         if kind == "pump":

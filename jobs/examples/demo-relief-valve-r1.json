@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-relief-valve-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "An air receiver with its relief valve: the valve comes from its API 526 orifice letter, stands on a short riser from the vessel's top and blows off upwards. An example; neither the valve's size nor its set pressure was worked out.",
+  "parameters": {},
+  "dependencies": {},
+  "outputs": {"model": "demo-relief-valve.ifc", "quantities": true, "drawings": {"title_block": {"client": "Example client", "status": "Preliminary"},
+    "pid": {"open_ends": {"Air in": "From compressor", "Air out": "To plant", "Relief outlet": "To atmosphere"}}}},
+  "features": [
+    {"op": "new_project", "name": "Air receiver", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}]},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-3000, -2000], [3000, -2000], [3000, 2000], [-3000, 2000]], "depth_mm": 250, "top_mm": 0},
+    {"op": "vessel", "name": "V-301", "kind": "vessel", "container": "$grade", "at_mm": [0, 0], "diameter_mm": 1200, "shell_mm": 2500, "wall_mm": 10, "bottom": "dished", "top": "dished", "support": {"skirt": true, "height_mm": 900}, "material": "P265GH",
+     "nozzles": [{"name": "In", "size": "DN80", "on": "shell", "at_mm": 400, "angle_deg": 180}, {"name": "Out", "size": "DN80", "on": "shell", "at_mm": 2100, "angle_deg": 0}, {"name": "Relief", "size": "DN40", "on": "top", "flange": "CLASS150"}], "as": "receiver"},
+    {"op": "equipment", "name": "PSV-301", "container": "$grade", "at_mm": [0, 0], "base_mm": 4300, "relief": {"orifice": "H", "set_barg": 10}, "material": "WCB", "as": "psv"},
+    {"op": "pipe", "name": "Air in", "container": "$grade", "size": "DN80", "from": {"at_mm": [-2500, 0, 1300], "facing": "-x"}, "to": {"on": "$receiver", "facing": "-x"},
+     "valves": [{"name": "CV-1", "kind": "check", "near_mm": [-1600, 0, 1300]}]},
+    {"op": "pipe", "name": "Air out", "container": "$grade", "size": "DN80", "from": {"on": "$receiver", "facing": "+x"}, "to": {"at_mm": [2500, 0, 3000], "facing": "+x"},
+     "valves": [{"name": "HV-1", "kind": "ball", "near_mm": [1600, 0, 3000]}]},
+    {"op": "pipe", "name": "Relief inlet", "container": "$grade", "size": "DN40", "from": {"on": "$receiver", "facing": "+z"}, "to": {"on": "$psv", "facing": "-z"}},
+    {"op": "pipe", "name": "Relief outlet", "container": "$grade", "size": "DN80", "from": {"on": "$psv", "facing": "+x"}, "via": [{"x_mm": 500}], "to": {"at_mm": [500, 0, 6000], "facing": "+z"}}
+  ],
+  "validation": {"expect_counts": {"IfcTank": 1, "IfcValve": 3}}
+}

@@ -123,6 +123,9 @@ def equipment_kind(s):
         return "drum" if w > h and not inner else "column" if len(level) >= 3 else "vessel" if not inner else None
     if curves:
         return None
+    if len(inner) == 1 and len(inner[0]) == 8 and len({(round(x, 1), round(y, 1)) for x, y in pts}) == 5:  # two triangles from one point, and a zigzag over it
+        c = inner[0][0]
+        return "relief" if sum(math.dist(p, c) < NEAR for p in pts) >= 2 and abs(inner[0][-1][0] - c[0]) < NEAR and inner[0][-1][1] < c[1] else None
     if len(pts) == 5 and abs(min(pts, key=lambda p: p[1])[0] - (x0 + x1) / 2) < 0.2:
         return "tank"
     if len(pts) == 6 and max(p[1] for p in pts) == y1 and sum(abs(p[1] - y1) < NEAR for p in pts) == 2 and max(abs(p[0] - s.mid[0]) for p in pts if abs(p[1] - y1) < NEAR) < w / 4:
@@ -338,6 +341,10 @@ def problems(root, want):
             is_ = ends_at(p, n)
             if is_ != _end(ln[way]):
                 out.append(f"{n} {'starts at' if way == 'from' else 'ends at'} {is_}, not {_end(ln[way])}")
+            elif "equipment" in ln[way] and any(e.tag == is_ and equipment_kind(e) == "relief" for e in s.equipment):
+                e = next(e for e in s.equipment if e.tag == is_)
+                if (abs(p[1] - e.box[3]) < NEAR) != (way == "to"):
+                    out.append(f"{n} {'leaves' if way == 'from' else 'enters'} {is_} on the wrong side: a relief valve is entered from below")
             elif ln[way].get("side") in ("tube", "shell"):  # an exchanger's zigzag, across it, is its tubes
                 (cx, cy), *_ = next(e for e in s.equipment if e.tag == is_).rings[0]
                 drawn = "tube" if abs(p[0] - cx) > abs(p[1] - cy) else "shell"
@@ -436,11 +443,16 @@ def from_model(lines, asked, kinds):
         out["instruments"].append({"tag": i["tag"], "place": i.get("place", "field")} | ({"on": i["on"]} if i.get("on") else {}))
         if i.get("line"):
             taps.setdefault((i["line"], i.get("after")), []).append({"kind": "tap", "tag": i["tag"]})
+    on_pipes = []
     met, round_ = [], {ln["name"] for ln in lines if ln["ends"][0][0] == "line" and ln["ends"][0][:2] == ln["ends"][1][:2]}  # both ends on one line
     for ln in lines:
         met += [name for kind, name, *_ in ln["ends"] if kind == "equipment" and name not in met]
         parts = list(taps.get((ln["name"], None), []))
         for kind, what, *which in ln["pieces"]:
+            if kind == "gauge":  # an instrument of the model itself
+                parts.append({"kind": "tap", "tag": what})
+                on_pipes.append({"tag": what, "place": "field"})
+                continue
             if kind == "reducer":
                 parts.append({"kind": kind, "tag": " x ".join(sorted(what, key=lambda s: -int(re.sub(r"\D", "", s) or 0)))})
                 continue
@@ -452,6 +464,7 @@ def from_model(lines, asked, kinds):
         said = more.get("equipment", {}).get(t, {})
         said = said if isinstance(said, dict) else {"kind": said}
         out["equipment"].append({"tag": t, "kind": said.get("kind", kinds.get(t, "box")), "name": said.get("name", "")})
+    out["instruments"] = on_pipes + out["instruments"]
     out["signals"] = [{"from": q["from"], "to": q["to"], "kind": q.get("kind", "electric")} for q in more.get("signals", [])]
     return out
 
