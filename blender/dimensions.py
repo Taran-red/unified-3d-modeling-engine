@@ -9,6 +9,7 @@ import math
 import re
 
 import angled
+import equipment
 import rooms
 
 TEXT = 2.2  # mm of paper: size of a dimension's number
@@ -355,6 +356,9 @@ class Model:
             s = ifcopenshell.geom.settings()
             s.set("use-world-coords", True)
             s.set("mesher-angular-deflection", 0.05)
+            if equipment.is_equipment(el):  # no arc of it is measured, and round vessels and flanges are many times as many triangles so
+                s.set("mesher-angular-deflection", 0.2)
+                s.set("mesher-linear-deflection", 0.0003)
             try:
                 g = ifcopenshell.geom.create_shape(s, el).geometry
                 verts, faces = g.verts, g.faces  # each read copies the whole list, so read them once

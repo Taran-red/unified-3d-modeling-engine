@@ -3,7 +3,7 @@
 
 def netlist(runs, asked, name_of, kind_of):
     """{"equipment", "lines", "instruments", "signals"} as pid.sheet() takes it. runs: [{"name", "tag", "meets": what both ends meet (an element, a tee's
-    element, or None), "pieces": [{"kind", "el", ...}] in order}]; name_of, kind_of: an element's name, and what a P&ID draws it as (None: a box)."""
+    element, or None), "sides": which side of an exchanger they meet ("tube", "shell") where it is known, "pieces": [{"kind", "el", ...}] in order}]; name_of, kind_of: an element's name, and what a P&ID draws it as (None: a box)."""
     asked = asked if isinstance(asked, dict) else {}
     tees = {p["el"]: r["name"] for r in runs for p in r["pieces"] if p["kind"] == "tee"}
     branch = {el: r["name"] for r in runs for el in r["meets"] if el in tees}
@@ -11,7 +11,7 @@ def netlist(runs, asked, name_of, kind_of):
     control, equipment, lines = set(asked.get("control_valves", [])), {}, []
     for r in runs:
         ends = []
-        for el in r["meets"]:
+        for el, side in zip(r["meets"], r.get("sides", (None, None))):
             if el is None:
                 ends.append({"sheet": asked.get("open_ends", {}).get(r["name"], "Open end")})
             elif el in tees:
@@ -20,7 +20,7 @@ def netlist(runs, asked, name_of, kind_of):
                 tag = name_of(el)
                 if equipment.setdefault(tag, el) != el:
                     raise ValueError(f"P&ID: two pieces of equipment are called {tag}: give each its own name")
-                ends.append({"equipment": tag})
+                ends.append({"equipment": tag, **({"side": side} if side else {})})
         parts = []
         for p in r["pieces"]:
             if p["kind"] == "valve":

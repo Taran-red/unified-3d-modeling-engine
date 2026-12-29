@@ -57,6 +57,14 @@ def test_the_diagram_of_a_model_without_more_words():
     assert want["instruments"] == want["signals"] == []
 
 
+def test_both_ends_at_an_exchanger_say_which_side_they_meet():
+    runs = [{**RUNS[0], "sides": ("shell", None)}, {**RUNS[1], "sides": (None, None)}]
+    want = pidmodel.netlist(runs, {}, NAMES.get, KINDS.get)
+    assert want["lines"][0]["from"] == {"equipment": "T-1", "side": "shell"} and want["lines"][0]["to"] == {"equipment": "P-9"}
+    measured = [{**MEASURED[0], "ends": [(*MEASURED[0]["ends"][0], "shell"), *MEASURED[0]["ends"][1:]]}, *MEASURED[1:]]
+    assert pidcheck.from_model(measured, {}, {"T-1": "tank"}) == want
+
+
 def test_what_the_job_adds_lands_in_its_place():
     want = pidmodel.netlist(RUNS, FULL, NAMES.get, KINDS.get)
     assert want["equipment"][1] == {"tag": "P-9", "kind": "pump", "name": "Feed pump"}

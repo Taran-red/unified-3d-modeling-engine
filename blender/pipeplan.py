@@ -127,9 +127,32 @@ def piece(verts, faces, lo, hi):
     return shapely.union_all([shapely.Polygon(p.exterior) for p in shapely.get_parts(shape) if not p.is_empty])
 
 
+def outline(line, lo, hi):
+    """What a line of pipe (one of collect()) covers between two heights. Each part is worked out once for all plans and scales that show the same of it."""
+    done = line.setdefault("outlines", {})
+    shapes = []
+    for n, (v, f, *_) in enumerate(line["parts"]):
+        a, b = np.min(v[:, 2]), np.max(v[:, 2])
+        key = (n, max(lo, a), min(hi, b))
+        if key not in done:
+            done[key] = piece(v, f, lo, hi)
+        shapes.append(done[key])
+    return union(shapes)
+
+
+def _looking_up(tri):
+    """The triangles of a closed solid that look up: whatever stands over a spot ends in one of them. All of them where the solid isn't closed."""
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    flat = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    volume = np.einsum("ij,ij->i", a - tri[0, 0], np.cross(b - tri[0, 0], c - tri[0, 0])).sum()
+    return tri[flat > 0] if volume > 0 and abs(flat.sum()) < 1e-3 * np.abs(flat).sum() else tri
+
+
 def overhead(verts, faces, lo, hi):
     """What a solid between two heights covers, seen from above (a shapely shape, world mm)."""
     tri = np.asarray(verts, float)[np.asarray(faces, int)]
+    if len(tri) and tri[:, :, 2].max() <= hi:
+        tri = _looking_up(tri)
     tri = _above(_above(tri[tri[:, :, 2].max(1) > lo], lo, 1), hi, -1)[:, :, :2]
     (x1, y1), (x2, y2) = (tri[:, 1] - tri[:, 0]).T, (tri[:, 2] - tri[:, 0]).T
     tri = tri[np.abs(x1 * y2 - x2 * y1) > 1e-3]
@@ -141,7 +164,7 @@ def overhead(verts, faces, lo, hi):
 def _whole(shapes):
     seam = 0.05  # mm: closes the hairlines between triangles
     # corners a rounding error apart, in parts that are turned, make GEOS lose an outline when it shrinks it: they become one on a fine grid
-    whole = shapely.union_all(shapely.buffer(shapes, seam, join_style="mitre"), grid_size=0.001).buffer(-seam, join_style="mitre").simplify(0.5)  # and the spikes that leaves
+    whole = shapely.union_all(shapes, grid_size=0.01).buffer(seam, join_style="mitre").buffer(-seam, join_style="mitre").simplify(0.5)  # and the spikes that leaves
     parts = [shapely.Polygon(p.exterior, [r for r in p.interiors if _open(r)]) for p in shapely.get_parts(whole) if not p.is_empty and _open(p.exterior)]
     return shapely.union_all(parts)
 

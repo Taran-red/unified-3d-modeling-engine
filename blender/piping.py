@@ -221,6 +221,9 @@ def ring_text(r):
     return f"{spot(r['at'])} facing {way_name(r['facing'])}, {r['od']:.1f} mm across with a {r['bore']:.1f} mm bore{bolts}"
 
 
+WIDEST = 600.0  # mm: more than any flange up to DN300
+
+
 def pick_ring(found, facing, near):
     """The one nozzle a job means: facing "+x" ... "-z" (or None) and near a point (or None), in the part's own axes."""
     fits = [r for r in found if facing is None or r["facing"] @ FACINGS[facing] > 0.999]
@@ -230,6 +233,7 @@ def pick_ring(found, facing, near):
                          + (f"it has: {there}" if found else "it has none at all: give the end as at_mm and facing without `on`"))
     fits.sort(key=lambda r: [round(float(c), 1) for c in r["at"]])
     if near is None:
+        fits = [r for r in fits if r["od"] < WIDEST] or fits  # the foot of a skirt is a ring too
         if len(fits) > 1:
             raise ValueError(f"{len(fits)} nozzles{f' facing {facing}' if facing else ''}: say which with "
                              f"{'near_mm' if facing else 'facing or near_mm'}, in the part's own axes: " + "; ".join(ring_text(r) for r in fits[:12]))

@@ -1,4 +1,5 @@
 """P&ID sheets (blender/pid.py): made-up plants laid out, routed and drawn, and read back with the verifier's own code (blender/pidcheck.py)."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -273,3 +274,40 @@ def test_a_small_plant_with_a_way_back_and_a_control_valve_on_a_branch():
             "lines": [line("P-1", "E-0", "E-1", tee("P-4")), line("P-2", "E-0", "E-2", "CV-1", tee("P-3"), tap("PI-3"), "BV-2"),
                       line("P-3", {"line": "P-2"}, "E-0", tap("FT-5"), "CV-4"), line("P-4", {"line": "P-1"}, {"sheet": "Storage, sheet 2"}, tap("PI-7"), "FV-6")]}
     assert pidcheck.problems(sheet(want)[0].documentElement, want) == []
+
+
+def distillation():
+    """A column with its condenser, drum and two pumps; the condenser takes four lines, two on its tube side and two on its shell side."""
+    open_, tube, shell = {"sheet": "Open end"}, {"equipment": "E-101", "side": "tube"}, {"equipment": "E-101", "side": "shell"}
+    return {"equipment": kinds(C_101="column", E_101="exchanger", V_101="drum", P_101="pump", P_102="pump"), "instruments": [], "signals": [],
+            "lines": [line("P-201", open_, "C-101", "HV-1"), line("P-202", "C-101", shell), line("P-203", shell, "V-101"), line("P-204", "V-101", "P-101", "HV-2"),
+                      line("P-205", "P-101", "C-101", "CV-1", "HV-3"), line("P-206", "C-101", "P-102"), line("P-207", "P-102", open_, "CV-2"),
+                      line("P-208", {"sheet": "Cooling water in"}, tube), line("P-209", tube, {"sheet": "Cooling water out"})]}
+
+
+@pytest.mark.parametrize("tag, name", [("E-101", ""), ("HX-1001AB", "Overhead condenser")])
+def test_an_exchanger_takes_four_lines_the_tubes_across_and_the_shell_from_top_to_bottom(tag, name):
+    want = json.loads(json.dumps(distillation()).replace("E-101", tag))
+    next(e for e in want["equipment"] if e["tag"] == tag)["name"] = name
+    doc, _ = sheet(want)
+    assert pidcheck.problems(doc.documentElement, want) == []
+
+
+def test_lines_on_the_wrong_side_of_an_exchanger_are_seen():
+    want = json.loads(json.dumps(distillation()))  # no two lines share an end
+    doc, _ = sheet(want)
+    for ln in want["lines"]:
+        for way in ("from", "to"):
+            if "side" in ln[way]:
+                ln[way]["side"] = {"tube": "shell", "shell": "tube"}[ln[way]["side"]]
+    said = " ".join(pidcheck.problems(doc.documentElement, want))
+    assert "P-202 meets the tube side of E-101 on the sheet" not in said and "P-202 meets the shell side of E-101 on the sheet, not its tube side" in said
+
+
+def test_four_lines_without_their_sides_are_refused():
+    want = distillation()
+    for ln in want["lines"]:
+        for way in ("from", "to"):
+            ln[way].pop("side", None)
+    with pytest.raises(ValueError, match="E-101 has 4 lines"):
+        sheet(want)

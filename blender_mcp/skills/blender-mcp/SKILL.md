@@ -286,6 +286,10 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 1200}, "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": 2200, "angle_deg": 180}], "as": "v2"}`. `support` is legs, a
   skirt or saddles (then it lies), or left out for a flat bottom on the floor. Put a nozzle at the height and side the pipe comes from, so that the pipe needs no extra bends; pipes join it with `{"on": "$v2",
   "facing": "-x"}`. Give `holds_m3` when the owner named a volume. Wall thicknesses are the engineer's; if you guess, say so. Example: `jobs/examples/demo-tank-farm-r1.json`.
+  A tall column is `"kind": "column"` on a skirt; take its bottoms from a low nozzle on the shell, not from inside the skirt.
+- **Pumps, heat exchangers, other machines** without a STEP file: `{"op": "equipment", "name": "P-101", "container": "$grade", "at_mm": [6500, 7500], "pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400,
+  "suction_face_mm": 250, "discharge_face_mm": 350, "base_mm": [1400, 550, 120], "motor_mm": [320, 480]}, "as": "p101"}`. Instead of `pump`: `exchanger` (shell and tube, with four nozzles) or `shapes` (boxes, cylinders and
+  cones, with `nozzles` of its own). Take the sizes from the data sheet or ask for it; if you guess, say so. A real STEP file from the maker is better when there is one. Example: `jobs/examples/demo-distillation-r1.json`.
 - **Loops** (`repeat`, `grid`) write repeated elements once. They are expanded into ordinary features before the job
   is checked and hashed, so the worker and verifier only see the expanded job. `check_job` reports
   `features_after_expansion`; `show_expanded: true` returns exactly what will be built. Example:

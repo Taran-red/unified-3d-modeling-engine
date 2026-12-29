@@ -109,6 +109,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   with a hole for each pit. The checker finds each dock from its door and the floor's edge, measures every part and says how far the leveller reaches (312 mm up or down).
 - A **tank farm** without a single STEP file: two 45 m³ tanks in a bund that holds 50 m³ with them in it, a lying vessel, an upright one on legs and a silo on a skirt, each from its sizes in one step, with
   flanged nozzles that three pipes join. The checker measures every shell, end and nozzle again from the finished solids, and what each holds.
+- A small **distillation unit** without a STEP file: column, condenser, reflux drum and two pumps from the sizes on their data sheets, nine pipes and their valves, and the P&ID read back from the model. The
+  checker looks for metal where each size says there is some, and for none beside it, and measures every nozzle.
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
   measures every rung, rail and joist again and makes sure that nothing stands where people climb. A mezzanine floor is the same step with more rows of columns.
 - A 36 m **pipe rack** with two levels of steel and nine lines side by side, laid in two steps; two branches rise over the side and drop to the ground.
@@ -161,7 +163,7 @@ Each can come with its **dimensioned workshop drawing** (views, sections, hole n
 
 **New: assemblies.** Machine parts, STEP files, standard bolts, nuts, washers and ball bearings are put together by how they fit (faces touching, axes in line, bolts through a hole pattern) into one STEP file. A second
 program measures every mate in that file, looks for clashes, and checks that every screw sits far enough in its thread or nut. The sheet has views, sections, the items drawn apart with numbers, and a parts list; it is
-read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on __N__ random ones.
+read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on about 100 random ones.
 
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong
@@ -231,6 +233,8 @@ far: a typed steel column.
 - Line data (service, pressure, temperature, insulation) is written down as given: no wall or pressure class is worked out from it, and instruments aren't listed.
 - Pipe specs: butt welded pipe with weld neck flanges only (no socket welds, threads or olets yet). Gaskets are counted, not modelled, and bolt lengths should be confirmed before ordering.
 - Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
+- Pumps, exchangers and other equipment from sizes are plain shapes: right in their nozzles, base, motor and outside sizes, not in how they look. End suction pumps and shell and tube exchangers with one arrangement of
+  nozzles have their own step; everything else is put together from boxes, cylinders and cones.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.
   Railings and ladders keep to US rules (OSHA 1910); other countries' rules weren't checked.
 - Door swings for double or folding doors (single-swing, sectional, roller and sliding doors are drawn).

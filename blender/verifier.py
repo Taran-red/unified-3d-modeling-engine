@@ -1864,6 +1864,23 @@ def c_vessels():
     return not problems, {"vessels": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: pressure and strength were not calculated"}
 
 
+def c_equipment_shapes():
+    """Each pump, exchanger or machine as the job describes it: metal where its sizes say so and none beside it, every nozzle open, of its size and in its place,
+    and nothing running into it."""
+    import machinecheck as mk
+    rows, problems = [], []
+    piped = {e.id() for _, run in built("pipe") for rel in run.IsGroupedBy for e in rel.RelatedObjects}  # the pipe check measures those against everything
+    for f, el in built("equipment"):
+        verts, tri = fine(el)
+        m = mk.measure(frame(f, "at_mm", "direction_deg")(verts), tri, mk.asked(lambda v: value({"v": v}, "v"), f))
+        if "material" in f and f["material"] not in [x.Name for x in ue.get_materials(el) if x]:
+            m["problems"].append(f"it isn't of {f['material']}")
+        m["problems"] += run_into([el], [ifc.by_id(i) for i in scene()["mesh"] if i != el.id() and i not in piped])
+        problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
+        rows.append({"equipment": f["name"], **m})
+    return not problems, {"equipment": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: pressure, flow and strength were not calculated"}
+
+
 def c_platforms():
     """Each platform or walkway as the job describes it: its steel, its deck, a railing of the right height all round except at its openings, ladders with even
     rungs, the right width and reach and a cage where they are high, nothing running into anything, and nothing standing where people climb."""
@@ -2629,7 +2646,7 @@ def machines():
     kinds, out = ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy"), {}
     if asked is False:
         return out
-    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly", "vessel")]
+    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly", "vessel", "equipment")]
     if len(put) != len(native.get("placed", [])):
         raise ValueError(f"the job puts in {len(put)} thing(s), the worker recorded {len(native.get('placed', []))}")
 
@@ -2951,7 +2968,13 @@ def c_pipes():
         if way and (f["name"], "from") in begins and np.linalg.norm(way[-1][3] - begins[f["name"], "from"]) < np.linalg.norm(way[0][2] - begins[f["name"], "from"]):
             way = way[::-1]
         kinds = {v["name"]: v["kind"] for v in f.get("valves", [])}
-        LINES["order"][f["name"]] = {"ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name) for w in ("from", "to")],
+        sides = {}  # of an exchanger from the job: its channel, with the tubes' nozzles, lies on the -x side of its own axes
+        for w, p in (("from", way[0][2]), ("to", way[-1][3])) if way else ():
+            on = next((el for q, el in built("equipment") if "exchanger" in q and "on" in f[w] and el == res.element(f[w]["on"])), None)
+            if on:
+                m = placement_mm(on)
+                sides[w] = "tube" if float((np.asarray(p) - m[:3, 3]) @ m[:3, 0]) < 0 else "shell"
+        LINES["order"][f["name"]] = {"ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name, sides.get(w)) for w in ("from", "to")],
                                      "pieces": {**{i: ("reducer", narrows[i]) for i in mine if i in narrows}, **{i: (kinds.get(ifc.by_id(i).Name), ifc.by_id(i).Name) for i in mine if i in valves}}}
         LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
                                     "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
@@ -3070,7 +3093,7 @@ def c_pid_match():
     if wrong:
         return False, {"problems": [wrong]}
     met = [name for ln in lines for kind, name in ln["ends"] if kind == "equipment"]
-    problems = pidcheck.differences(lines, job["validation"]["pid"], list(dict.fromkeys([*met, *(el.Name for _, el in built("vessel"))])))
+    problems = pidcheck.differences(lines, job["validation"]["pid"], list(dict.fromkeys([*met, *(el.Name for op in ("vessel", "equipment") for _, el in built(op))])))
     return not problems, {"lines": len(lines), "problems": problems[:40], "found": len(problems)}
 
 
@@ -3085,6 +3108,7 @@ def c_pid():
     if wrong:
         return False, {"problems": [wrong]}
     kinds = {el.Name: "silo" if f.get("kind") == "silo" else "drum" if "saddles" in f.get("support", {}) else f.get("kind", "tank") for f, el in built("vessel")}
+    kinds |= {el.Name: next((k for k in ("pump", "exchanger") if k in f), {"machine": "box"}.get(f.get("kind", "machine"), f.get("kind"))) for f, el in built("equipment")}
     want = pidcheck.from_model(lines, job["outputs"]["drawings"]["pid"], kinds)
     problems = pidcheck.problems(sheet["root"], want)
     if sheet["px"]:
@@ -3245,7 +3269,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("vessel", "vessels", c_vessels), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("vessel", "vessels", c_vessels), ("equipment", "equipment_shapes", c_equipment_shapes), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

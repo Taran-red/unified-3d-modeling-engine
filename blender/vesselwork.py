@@ -13,7 +13,7 @@ import vessels
 from elements import contain, material_named, model_units, num, set_kind, world_si
 from pipework import _axes, _disc, _flat, _outline, _push, _turn
 
-KINDS = {"tank": "STORAGE", "vessel": "PRESSUREVESSEL", "silo": "STORAGE"}
+KINDS = {"tank": "STORAGE", "vessel": "PRESSUREVESSEL", "silo": "STORAGE", "column": "PRESSUREVESSEL"}
 
 
 def _curve(ifc, r, inside):
@@ -49,6 +49,24 @@ def _curve(ifc, r, inside):
     return ifc.createIfcArbitraryClosedProfileDef("AREA", None, ifc.createIfcCompositeCurve(pieces, False))
 
 
+def bolt_way(n):
+    """The way from a nozzle's middle to one of its bolt holes: holes on both sides of the middle line, as pipes expect."""
+    way, count = n["facing"], piping.FLANGES[n["standard"]][n["size"]["dn"]][3]
+    up = np.array([0, 0, 1.0]) if abs(way[2]) < 0.9 else np.array([1.0, 0, 0])
+    return up * math.cos(math.pi / count) + np.cross(way, up) * math.sin(math.pi / count)
+
+
+def flange_on(ifc, n):
+    """A nozzle's flange with its neck."""
+    size, way, hole = n["size"], n["facing"], bolt_way(n)
+    bore = size["od"] - 2 * size["wall"]
+    _, thick, _, _, _, reach, wide = piping.FLANGES[n["standard"]][size["dn"]]
+    end = 0.15 * reach
+    outline = [(bore / 2, thick), (wide / 2, thick), (size["od"] / 2, reach - end), (size["od"] / 2, reach), (bore / 2, reach)]
+    return [_disc(ifc, {"standard": n["standard"]}, size, at=n["face"], axis=-way, ref=hole),
+            _turn(ifc, _outline(ifc, outline), 2 * math.pi, at=n["face"], axis=np.cross(hole, -way), ref=hole)]
+
+
 def _solids(ifc, r):
     """Every solid of the vessel, in the job's axes."""
     u = lambda v: float(model_units(ifc, v))  # noqa: E731
@@ -63,17 +81,10 @@ def _solids(ifc, r):
     for n in r["nozzles"]:
         size, way, neck = n["size"], n["facing"], n["neck"]
         bore, long = size["od"] - 2 * size["wall"], float(np.linalg.norm(n["face"] - n["start"]))
-        count = piping.FLANGES[n["standard"]][size["dn"]][3]
-        up = np.array([0, 0, 1.0]) if abs(way[2]) < 0.9 else np.array([1.0, 0, 0])
-        side = np.cross(way, up)
-        hole = up * math.cos(math.pi / count) + side * math.sin(math.pi / count)  # bolt holes on both sides of the middle line, as pipes expect
+        hole = bolt_way(n)
         items.append(whole(less(_push(ifc, tube(size["od"], size["wall"]), long - neck, at=n["start"], axis=way, ref=hole), body(False))))
         shell = less(shell, _push(ifc, rod(bore), long, at=n["start"], axis=way, ref=hole))
-        _, thick, _, _, _, reach, wide = piping.FLANGES[n["standard"]][size["dn"]]
-        end = 0.15 * reach
-        outline = [(bore / 2, thick), (wide / 2, thick), (size["od"] / 2, reach - end), (size["od"] / 2, reach), (bore / 2, reach)]
-        items += [_disc(ifc, {"standard": n["standard"]}, size, at=n["face"], axis=-way, ref=hole),
-                  _turn(ifc, _outline(ifc, outline), 2 * math.pi, at=n["face"], axis=np.cross(hole, -way), ref=hole)]
+        items += flange_on(ifc, n)
     s = r["support"]
     box = lambda a, b: ifc.createIfcRectangleProfileDef("AREA", None, _flat(ifc), u(a), u(b))  # noqa: E731
     if s and s["kind"] == "legs":

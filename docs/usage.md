@@ -287,7 +287,7 @@ files in [samples/](../samples)).
  "bottom": "dished", "top": "dished", "support": {"legs": 4, "height_mm": 1200}, "holds_m3": 8,
  "nozzles": [{"name": "N1", "size": "DN80", "on": "shell", "at_mm": 2200, "angle_deg": 180}, {"name": "N2", "size": "DN80", "on": "bottom"}], "as": "v2"}
 ```
-- One step makes one `IfcTank` from its sizes, without a STEP file: the shell, two ends, flanged nozzles, and what it stands on. `kind` is `tank`, `vessel` (a pressure vessel) or `silo`.
+- One step makes one `IfcTank` from its sizes, without a STEP file: the shell, two ends, flanged nozzles, and what it stands on. `kind` is `tank`, `vessel` (a pressure vessel), `silo` or `column`.
 - **Ends**: `flat`, `cone` (`cone_deg` for the bottom, 60 unless given, with an `outlet_mm`; `top_cone_deg`, 15), `dished` (a [DIN 28011](https://www.juenger.com/en/kloepperboeden/) head: crown radius the
   diameter, knuckle a tenth of it), `elliptical` (DIN 28013: 0.8 and 0.154 of the diameter); the top can also be `open`. `shell_mm` is the straight part between them.
 - **Support**: `{"legs": 4, "height_mm": 900}`, `{"skirt": true, "height_mm": 2500}` (from its foot to where the shell starts), or `{"saddles": true, "height_mm": 1500}` for a lying vessel (to its middle line);
@@ -298,6 +298,27 @@ files in [samples/](../samples)).
 - It is named on plans and elevations and listed with the equipment. The `vessels` check sends lines through the finished solid: width, wall, the shape of both ends, what it holds, its feet, and that every nozzle is
   open, in place and has the right flange.
 - **Sizes only**: pressure, wind and strength are not calculated, and there are no manholes, stiffeners, insulation or welds.
+
+### Pumps, heat exchangers and other equipment
+```json
+{"op": "equipment", "name": "P-101", "container": "$grade", "at_mm": [6500, 7500], "as": "p101",
+ "pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400, "suction_face_mm": 250, "discharge_face_mm": 350, "base_mm": [1400, 550, 120], "motor_mm": [320, 480]}}
+{"op": "equipment", "name": "E-101", "container": "$grade", "at_mm": [3000, 5000], "as": "e101",
+ "exchanger": {"shell_mm": 600, "length_mm": 3000, "centre_mm": 1100, "channel_mm": 500, "shell_in": "DN150", "shell_out": "DN100", "tube_in": "DN100", "tube_out": "DN100", "face_mm": 550}}
+{"op": "equipment", "name": "F-101", "container": "$grade", "at_mm": [9000, 5000], "kind": "filter",
+ "shapes": [{"cylinder_mm": [700, 1200], "at_mm": [0, 0, 0]}, {"cone_mm": [700, 300, 250], "at_mm": [0, 0, 1200]}],
+ "nozzles": [{"name": "In", "size": "DN80", "at_mm": [-600, 0, 900], "facing": "-x"}]}
+```
+- One step makes one piece of equipment from the sizes on its data sheet, without a STEP file. Give exactly one of `pump`, `exchanger` or `shapes`.
+- **Pump**: a horizontal end suction pump on a base with its motor. `at_mm` is under the middle of the discharge, which faces up; the suction faces against `direction_deg` and the motor stands along it. The nozzles, the
+  shaft's height, the base and the motor are as given; casing, bearing bracket and coupling guard are plain shapes of a likely size (give `casing_mm` when you know it).
+- **Exchanger**: shell and tube, lying on two saddles. `at_mm` is under its tubesheet; the shell runs along `direction_deg`, the channel the other way. `face_mm` is from the middle line to every nozzle's face: Shell in on top at
+  the far end, Shell out below near the tubesheet, Tube in below and Tube out on top of the channel.
+- **Shapes**: any other machine from boxes, cylinders and cones that touch each other, with nozzles at any point that face along an axis. `kind` says what it is: `compressor`, `filter` or `machine`.
+- A tall column is a `vessel` of `kind: "column"` on a skirt. Its bottom nozzle would sit inside the skirt, so take the bottoms from the shell, low down.
+- Pipes start from and end at the nozzles as at any other equipment, with `facing` and `near_mm` in the equipment's own axes. It is named on the drawings, listed, and drawn with its own symbol on a P&ID.
+- The `equipment_shapes` check looks for metal in the finished solid where the sizes say there is some and beside it where there should be none, and measures every nozzle. **Sizes only**: no flow, heat, pressure or strength is
+  calculated. Example: `jobs/examples/demo-distillation-r1.json`.
 - Example: `jobs/examples/demo-tank-farm-r1.json`.
 
 ### Platforms, walkways and mezzanine floors
@@ -523,7 +544,8 @@ near the building? By default it only warns (`warnings` in the result, and the p
   ```
 
   `equipment` says how things are drawn: `vessel`, `column`, `drum` (lying), `silo`, `tank`, `pump`, `compressor`, `exchanger`, `filter` or `box`. What the `vessel` feature
-  made has its symbol already; STEP parts are boxes until you say what they are. An instrument is on a `line` (at its start, or `after` a valve or
+  made has its symbol already, and so has what the `equipment` step made; STEP parts are boxes until you say what they are. An exchanger from the
+  `equipment` step takes all four of its lines: the tube side's left and right, the shell side's above and below. An instrument is on a `line` (at its start, or `after` a valve or
   branch), `on` equipment, or only wired; `place` is `field`, `panel` or `dcs`. The layout is found for you and can't be set by hand. A diagram with too
   much on it for one A0 sheet is refused with advice to split it. It isn't to scale and says nothing about where things stand.
 - **A P&ID that exists already** is compared with the model when you write it out in `validation.pid`:

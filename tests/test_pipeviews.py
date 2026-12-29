@@ -1,6 +1,7 @@
 """Names of pipes and valves on elevations and sections: what a view shows of them (pipeviews.py), where the names go, and the verifier's
 own picture of the view (pipeplancheck.py). Plain geometry, no Blender. A view looks down its third axis: right, up, towards the viewer."""
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -293,3 +294,16 @@ def test_one_height_beside_two_pipes_of_that_height_belongs_to_the_one_that_need
     assert pk.label_problems([said("CL 5450", 140, 70, leader=dot)], runs, None, None, None, []) == []
     runs["front"]["text"] = "CL 5451"
     assert len(pk.label_problems([said("CL 5452", 140, 70, leader=dot)], runs, None, None, None, [])) == 2
+
+
+def test_what_hides_a_pipe_is_found_quickly_among_many_finely_meshed_parts():  # 0.4 s for one call before whole parts were left out first
+    v, f = tube((0, 0, 0), (0, 0, 1), 900, 500, 400)
+    parts = [(str(n), v + (n % 40 * 1000.0, n // 40 * 1000.0, 0), f) for n in range(1600)]
+    blockers = pv.Blockers(parts)
+    points = np.array([(x, 225.0, -500.0) for x in np.linspace(-400, 400, 41)])
+    start = time.perf_counter()
+    for _ in range(50):
+        got = blockers.hidden(points, {"1"}, np.inf)
+    assert time.perf_counter() - start < 3
+    assert got.tolist() == [abs(x) < np.sqrt(250**2 - 225**2) for x in points[:, 0]]
+    assert not blockers.hidden(points, {"0"}, np.inf).any()

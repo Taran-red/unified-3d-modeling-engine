@@ -1209,3 +1209,8 @@ def sloped_quantities(ifc, slab):
             "perimeter": float(np.linalg.norm(after - pts, axis=1).sum()),
             "length": float(np.ptp(pts[:, 0])), "width": float(np.ptp(pts[:, 1])),
             "thickness": float(solid.Depth * k * up[2] / np.linalg.norm(up))}
+
+
+def equipment(ifc, res, body, f):
+    import machinework  # it needs this module first
+    return machinework.equipment(ifc, res, body, f)

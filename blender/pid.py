@@ -121,10 +121,17 @@ class Place:
         self.ends = []  # (line's name, "from" or "to")
         self.roomy = set()  # lines with something beside them: an instrument, an actuator, a branch
         self.at, self.x, self.y, self.column = {}, 0, 0, 0
+        self.side = {}  # of an exchanger, where it is known: {end: "tube" or "shell"}
 
     def spread(self, order):
         """Give each line that ends here a place on a side: what leaves on the right, what comes in on the left. order: how high its other end is."""
         sides = {"left": sorted((e for e in self.ends if e[1] == "to"), key=order), "right": sorted((e for e in self.ends if e[1] == "from"), key=order)}
+        if self.round and self.side:  # the tubes across, as its zigzag goes, and the shell from top to bottom
+            self.at = {e: {("tube", "to"): ((0, self.h // 2), "left"), ("tube", "from"): ((self.w, self.h // 2), "right"),
+                           ("shell", "to"): ((self.w // 2, 0), "up"), ("shell", "from"): ((self.w // 2, self.h), "down")}[self.side[e], e[1]] for e in self.ends}
+            if len({at for at, _ in self.at.values()}) < len(self.ends):
+                raise ValueError(f"{self.tag} has two lines that flow into, or out of, the same side of it. Say what it is with kind box")
+            return
         if self.round:
             if len(self.ends) > 3 or max(len(v) for v in sides.values()) > 2:
                 raise ValueError(f"{self.tag} has {len(self.ends)} lines: a {self.kind} is drawn with three at most, two on one side of the flow. Say what it is with kind box")
@@ -142,6 +149,10 @@ class Place:
             first = (self.h - sum(steps[side])) // 2
             for n, e in enumerate(ends):
                 self.at[e] = ((0 if side == "left" else self.w, first + sum(steps[side][:n])), side)
+
+    def label(self, half):
+        """The middle of its name in grid steps, half as long as `half`: right below it, or beside the line that leaves there."""
+        return self.x + self.w / 2 - (half + 0.3 if any(way == "down" for _, way in self.at.values()) else 0)
 
     def port(self, end):
         (dx, dy), way = self.at[end]
@@ -389,10 +400,15 @@ def lay_out(want, stretch, longer=()):
                 p = places[(ln["name"], way)] = Place((ln["name"], way), "flag", said, wide=math.ceil((_wide(said, TEXT) + 7) / G))
                 p.ends.append((ln["name"], way))
             elif "equipment" in ln[way]:
-                places[ln[way]["equipment"]].ends.append((ln["name"], way))
+                p = places[ln[way]["equipment"]]
+                p.ends.append((ln["name"], way))
+                if ln[way].get("side"):
+                    p.side[ln["name"], way] = ln[way]["side"]
     roomy = {ln["name"] for ln in want["lines"] if any(p["kind"] in ("tap", "tee", "control") for p in ln["parts"])}
     for p in places.values():
         p.roomy = roomy
+        if len(p.side) != len(p.ends):
+            p.side = {}
     stand(want, places, stretch, dict(longer))
     xs, ys = [p.x for p in places.values()] + [p.x + p.w for p in places.values()], [p.y for p in places.values()] + [p.y + p.h for p in places.values()]
     tracks = Tracks((min(xs) - 12, min(ys) - 16, max(xs) + 12, max(ys) + 18))
@@ -400,7 +416,7 @@ def lay_out(want, stretch, longer=()):
         tracks.close(p.x - 1, p.y - 1, p.x + p.w + 1, p.y + p.h + 1)
         if p.kind != "flag":
             half = max(_wide(p.tag, TAG), _wide(p.name, SMALL)) / 2 / G
-            mid = p.x + p.w / 2
+            mid = p.label(half)
             tracks.close(math.floor(mid - half), p.y + p.h, math.ceil(mid + half), p.y + p.h + (2 if p.name else 1))
         for e in p.ends:
             at, d = p.port(e)
@@ -532,9 +548,10 @@ def write(want, laid):
         if p.kind == "flag":
             out.append((p.name, (p.x + p.w / 2) * G, (p.y + p.h / 2) * G, False, ""))
             continue
-        x, y = (p.x + p.w / 2) * G, (p.y + p.h) * G
+        y = (p.y + p.h) * G
         for said, size, cls, down in ((p.tag, TAG, "tag", 3.0), (p.name, SMALL, "small", 6.6)):
             if said:
+                x = p.label(_wide(said, size) / 2 / G) * G
                 out.append((said, x, y + down, False, cls))
                 ink.add(x - _wide(said, size) / 2, y + down - size / 2, x + _wide(said, size) / 2, y + down + size / 2)
     for path in [*laid["runs"].values(), *laid["signals"]]:

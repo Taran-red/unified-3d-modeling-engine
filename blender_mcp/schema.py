@@ -233,6 +233,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return made if isinstance(made, str) else None
         elif f["op"] == "vessel":
             return _unbuildable_vessel(f, parameters)
+        elif f["op"] == "equipment":
+            return _unbuildable_equipment(f, parameters)
         elif f["op"] == "platform":
             return _unbuildable_platform(f, parameters)
         elif f["op"] == "hall_cladding":
@@ -357,6 +359,23 @@ def _unbuildable_vessel(f, parameters):
         return None
     holds = vessels.layout(**asked)["holds_m3"]
     return f"it holds {holds:.1f} m3, not {least:g}" if holds < least else None
+
+
+def _unbuildable_equipment(f, parameters):
+    """Why a pump, an exchanger or another machine can't be built, or None."""
+    unknown = []
+
+    def n(v):
+        got = _number(v, parameters)
+        unknown.append(got is None)
+        return 1.0 if got is None else got
+    machines = _shapes("machines")
+    try:
+        machines.layout(n, f)
+    except ValueError:
+        if not any(unknown):
+            raise
+    return None
 
 
 def _unbuildable_platform(f, parameters):
@@ -876,7 +895,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "vessel", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

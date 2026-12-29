@@ -6,6 +6,7 @@ from xml.dom import minidom
 
 import numpy as np
 import pytest
+import shapely
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -232,3 +233,41 @@ def test_no_outline_is_lost_or_worn_away_however_a_wedge_is_turned():
             if abs(area - 1800 * 180) > 100:  # 0.05 mm along its long side; the outline is smoothed to 0.5 mm
                 wrong[turn, x] = round(area)
     assert not wrong, wrong
+
+
+def _ball(r, at, around=96, up=49):
+    turn, rise = np.linspace(0, 2 * np.pi, around, endpoint=False), np.linspace(-np.pi / 2, np.pi / 2, up)
+    v = np.array([(r * np.cos(b) * np.cos(a), r * np.cos(b) * np.sin(a), r * np.sin(b)) for b in rise for a in turn]) + at
+    quads = [(i * around + j, i * around + (j + 1) % around, (i + 1) * around + (j + 1) % around, (i + 1) * around + j) for i in range(up - 1) for j in range(around)]
+    return v, np.array([t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))])
+
+
+def test_the_outline_of_a_line_is_worked_out_once_for_all_scales(monkeypatch):
+    done = []
+    was = pp.piece
+    monkeypatch.setattr(pp, "piece", lambda *a: done.append(a[2:]) or was(*a))
+    line = {"parts": [(*_ball(100, (0, 0, 1000)), False), (*_ball(100, (500, 0, 2000)), False)]}
+    first = pp.outline(line, 0, 2050)
+    assert pp.outline(line, 0, 2050).equals(first) and len(done) == 2
+    pp.outline(line, 0, 2500)  # another floor's plan: the first ball lies wholly in both, the second did not
+    assert len(done) == 3
+    assert first.covers(shapely.Point(0, 90)) and first.covers(shapely.Point(500, 90))
+
+
+@pytest.mark.parametrize("lo, hi, r", [(-9e9, 9e9, 800.0), (1500.0, 9e9, 800.0), (1700.0, 9e9, np.sqrt(800**2 - 200**2)), (-9e9, 1300.0, np.sqrt(800**2 - 200**2))])
+def test_the_outline_of_a_big_round_part_is_its_circle(lo, hi, r):
+    v, f = _ball(800, (3000.123, 2000.77, 1500))
+    ring = pp.overhead(v, f, lo, hi)
+    assert ring.geom_type == "Polygon" and not ring.interiors
+    off = [np.hypot(x - 3000.123, y - 2000.77) - r for x, y in ring.exterior.coords]
+    assert -2 < min(off) and max(off) < 1.5
+
+
+@pytest.mark.parametrize("lo, hi", [(-9e9, 9e9), (950.0, 9e9), (-9e9, 1050.0)])
+def test_only_faces_that_look_up_are_joined_when_they_are_enough(monkeypatch, lo, hi):
+    joined = []
+    was = pp._whole
+    monkeypatch.setattr(pp, "_whole", lambda s: joined.append(len(s)) or was(s))
+    v, f = _ball(100, (0, 0, 1000))
+    pp.overhead(v, f, lo, hi)
+    assert (joined[0] <= len(f) / 2) == (hi > 1100)  # cut off above, the faces that look down are all there is of its middle

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
+import equipment  # noqa: E402
 import seen  # noqa: E402
 
 SOUTH = [[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]]  # stands at y = 0 and looks along +y: x to the right, z up
@@ -239,3 +240,15 @@ def test_a_section_steps_off_a_joint_and_off_the_face_of_a_wall():
     assert engine.off_faces([3000, 1900], [box(0, 2990), box(3010, 6000)])[0] == 3000  # a gap wide enough to show is one
     row = [box(3000 + d, 3100 + d) for d in range(-400, 400, 1)]  # a face everywhere: the middle is as good as any
     assert engine.off_faces([3000, 1900], row)[0] == 3000
+
+
+def test_the_edges_of_a_part_are_found_once_for_all_views(monkeypatch):
+    done = []
+    was = equipment.edges
+    monkeypatch.setattr(equipment, "edges", lambda *a, **k: done.append(1) or was(*a, **k))
+    beyond = object.__new__(seen.Beyond)
+    v, f = box((0, 100, -500), (100, 200, -400))
+    beyond.parts, beyond.views, beyond.edges = [(v, f, []), (np.array(v) + (300, 0, 0), f, [])], {}, {}
+    first = beyond.lines(SOUTH, 50)
+    second = beyond.lines(DOWN, 50)
+    assert len(done) == 2 and len(first) == len(second) == 8

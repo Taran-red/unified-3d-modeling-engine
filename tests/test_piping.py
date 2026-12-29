@@ -344,3 +344,10 @@ def test_a_diagonal_can_come_first_or_out_of_a_turned_nozzle():
 def test_a_diagonal_that_makes_no_sense_is_refused(moves, says):
     with pytest.raises(ValueError, match=says):
         pp.route((0, 0, 0), X, (6000, 500, 500), -X, moves, 152)
+
+
+def test_the_foot_of_a_skirt_is_no_nozzle():
+    foot = {"at": np.array([0, 0, 20.0]), "facing": np.array([0, 0, 1.0]), "od": 1160.0, "bore": 840.0, "bolts": None}
+    top = {"at": np.array([0, 0, 11400.0]), "facing": np.array([0, 0, 1.0]), "od": 285.0, "bore": 159.3, "bolts": None}
+    assert pp.pick_ring([foot, top], "+z", None) is top
+    assert pp.pick_ring([foot], "+z", None) is foot

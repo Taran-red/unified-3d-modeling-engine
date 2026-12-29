@@ -30,6 +30,10 @@ class Blockers:
         self.tri = np.concatenate([v[f] for _, v, f in parts]) if parts else np.zeros((0, 3, 3))
         self.key = np.concatenate([np.full(len(f), k, object) for k, _, f in parts]) if parts else np.zeros(0, object)
         self.lo, self.hi = self.tri.min(1), self.tri.max(1)
+        self.keys = [k for k, _, _ in parts]
+        self.ends = np.cumsum([0, *(len(f) for _, _, f in parts)])  # where each part's triangles begin
+        self.low = np.array([v[f].min((0, 1)) for _, v, f in parts]).reshape(-1, 3)
+        self.high = np.array([v[f].max((0, 1)) for _, v, f in parts]).reshape(-1, 3)
 
     def hidden(self, points, own, hi):
         """Does anything but its own parts stand in front of each point, behind the plane at height hi?"""
@@ -37,9 +41,13 @@ class Blockers:
         out = np.zeros(len(points), bool)
         if not len(points) or not len(self.tri):
             return out
-        near = (self.lo[:, :2] <= points[:, :2].max(0)).all(1) & (self.hi[:, :2] >= points[:, :2].min(0)).all(1) & (self.hi[:, 2] > points[:, 2].min() + 1)
-        near &= (self.lo[:, 2] < hi) & ~np.isin(self.key, list(own))
-        a, b, c = (self.tri[near, i] for i in range(3))
+        here = lambda lo, hi_: (lo[:, :2] <= points[:, :2].max(0)).all(1) & (hi_[:, :2] >= points[:, :2].min(0)).all(1) & (hi_[:, 2] > points[:, 2].min() + 1) & (lo[:, 2] < hi)  # noqa: E731
+        near = [np.zeros(0, int)]  # whole parts first: a plant has a few million triangles and few of them near a pipe
+        for n in np.flatnonzero(here(self.low, self.high)):
+            if self.keys[n] not in own:
+                i, j = self.ends[n], self.ends[n + 1]
+                near.append(i + np.flatnonzero(here(self.lo[i:j], self.hi[i:j])))
+        a, b, c = self.tri[np.concatenate(near)].transpose(1, 0, 2)
         d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
         a, b, c, d = (x[np.abs(d) > 1e-6] for x in (a, b, c, d))
         for i in range(0, len(points), 50):

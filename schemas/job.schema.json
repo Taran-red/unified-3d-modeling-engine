@@ -1939,9 +1939,10 @@
               "enum": [
                 "tank",
                 "vessel",
-                "silo"
+                "silo",
+                "column"
               ],
-              "description": "tank (default) and silo: storage; vessel: a pressure vessel."
+              "description": "tank (default) and silo: storage; vessel: a pressure vessel; column: a tall one, for distillation or washing."
             },
             "container": {
               "$ref": "#/$defs/ref"
@@ -2153,6 +2154,398 @@
             "bottom",
             "top"
           ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A pump, a shell and tube exchanger, or another machine put together from simple shapes, with flanged nozzles that pipes can start from or end at. From the sizes on its data sheet, so no STEP file is needed. Sizes only: nothing is calculated.",
+          "properties": {
+            "op": {
+              "const": "equipment"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "Its middle on plan; of a lying one, the middle line at the start of its shell."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "Which way angle 0 points, or a lying vessel runs: 0 = +X (default), 90 = +Y."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Its foot above the storey (default 0)."
+            },
+            "pump": {
+              "type": "object",
+              "description": "A horizontal end suction pump on a base with its motor. 0, 0 of the step is under the middle of the discharge, the suction faces against direction_deg and the motor stands along it. The other sizes are plain shapes of a likely size.",
+              "properties": {
+                "suction": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the suction nozzle."
+                },
+                "discharge": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the discharge nozzle, facing up."
+                },
+                "shaft_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Height of the shaft above the underside of the base."
+                },
+                "suction_face_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "From the discharge's middle line to the suction's face."
+                },
+                "discharge_face_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "From the shaft up to the discharge's face."
+                },
+                "base_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "The base: long, wide, high."
+                },
+                "motor_mm": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/num"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "The motor: across, long."
+                },
+                "casing_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "The casing across, when known."
+                }
+              },
+              "required": [
+                "suction",
+                "discharge",
+                "shaft_mm",
+                "suction_face_mm",
+                "discharge_face_mm",
+                "base_mm",
+                "motor_mm"
+              ],
+              "additionalProperties": false
+            },
+            "exchanger": {
+              "type": "object",
+              "description": "A shell and tube exchanger lying on two saddles. 0, 0 of the step is under its tubesheet, the shell runs along direction_deg and the channel the other way. Shell in is on top at the far end, Shell out below near the tubesheet, Tube in below and Tube out on top of the channel.",
+              "properties": {
+                "shell_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "The shell across, outside."
+                },
+                "length_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "The shell's length."
+                },
+                "centre_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Height of its middle line above the saddles' underside."
+                },
+                "channel_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "The channel's length."
+                },
+                "shell_in": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the nozzle."
+                },
+                "shell_out": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the nozzle."
+                },
+                "tube_in": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the nozzle."
+                },
+                "tube_out": {
+                  "type": "string",
+                  "pattern": "^DN[0-9]+$",
+                  "description": "Size of the nozzle."
+                },
+                "face_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "From the middle line to the face of every nozzle."
+                }
+              },
+              "required": [
+                "shell_mm",
+                "length_mm",
+                "centre_mm",
+                "channel_mm",
+                "shell_in",
+                "shell_out",
+                "tube_in",
+                "tube_out",
+                "face_mm"
+              ],
+              "additionalProperties": false
+            },
+            "kind": {
+              "enum": [
+                "compressor",
+                "filter",
+                "machine"
+              ],
+              "description": "What the shapes are (default machine)."
+            },
+            "shapes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 60,
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "box_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Along x, y and z."
+                      },
+                      "at_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Of a box: the middle of its underside. Of a cylinder or cone: where its middle line starts. In the step's own axes, x along direction_deg."
+                      }
+                    },
+                    "required": [
+                      "box_mm",
+                      "at_mm"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "cylinder_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "Across, long."
+                      },
+                      "along": {
+                        "enum": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "description": "Which way it runs (default z)."
+                      },
+                      "at_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Of a box: the middle of its underside. Of a cylinder or cone: where its middle line starts. In the step's own axes, x along direction_deg."
+                      }
+                    },
+                    "required": [
+                      "cylinder_mm",
+                      "at_mm"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "cone_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Across at its start, across at its end, long."
+                      },
+                      "along": {
+                        "enum": [
+                          "x",
+                          "y",
+                          "z"
+                        ],
+                        "description": "Which way it runs (default z)."
+                      },
+                      "at_mm": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/num"
+                        },
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "Of a box: the middle of its underside. Of a cylinder or cone: where its middle line starts. In the step's own axes, x along direction_deg."
+                      }
+                    },
+                    "required": [
+                      "cone_mm",
+                      "at_mm"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "description": "Any other machine, from boxes, cylinders and cones that touch each other; one of them stands at height 0."
+            },
+            "nozzles": {
+              "type": "array",
+              "maxItems": 60,
+              "items": {
+                "type": "object",
+                "description": "A flanged pipe that runs straight back into the body.",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "size": {
+                    "type": "string",
+                    "pattern": "^DN[0-9]+$",
+                    "description": "DN15 to DN300."
+                  },
+                  "at_mm": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/num"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "The middle of its face, in the step's own axes."
+                  },
+                  "facing": {
+                    "enum": [
+                      "+x",
+                      "-x",
+                      "+y",
+                      "-y",
+                      "+z",
+                      "-z"
+                    ]
+                  },
+                  "wall_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Of its pipe (default: the size's usual wall)."
+                  },
+                  "flange": {
+                    "enum": [
+                      "PN10",
+                      "PN16",
+                      "PN40",
+                      "CLASS150",
+                      "CLASS300"
+                    ],
+                    "description": "When it isn't the vessel's."
+                  }
+                },
+                "required": [
+                  "name",
+                  "size",
+                  "at_mm",
+                  "facing"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Of the shapes."
+            },
+            "flange": {
+              "enum": [
+                "PN10",
+                "PN16",
+                "PN40",
+                "CLASS150",
+                "CLASS300"
+              ],
+              "description": "Of its nozzles (default PN16); a nozzle can have its own."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "pump"
+              ]
+            },
+            {
+              "required": [
+                "exchanger"
+              ]
+            },
+            {
+              "required": [
+                "shapes"
+              ]
+            }
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "pump",
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "pump",
+                  "nozzles"
+                ]
+              },
+              {
+                "required": [
+                  "exchanger",
+                  "kind"
+                ]
+              },
+              {
+                "required": [
+                  "exchanger",
+                  "nozzles"
+                ]
+              }
+            ]
+          },
           "additionalProperties": false
         },
         {

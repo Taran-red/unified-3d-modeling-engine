@@ -239,8 +239,9 @@ def problems(root, want):
     # equipment: named by the bold word right below it
     for w in s.words:
         if w["kind"] == "tag":
-            near = min(s.equipment, key=lambda e: e.off(w["at"]), default=None)
-            if near is None or near.off(w["at"]) > 5:
+            off = lambda e: min(e.off((x, w["at"][1])) for x in (w["box"][0], w["at"][0], w["box"][2]))  # noqa: E731, B023  a line may leave where its middle would be
+            near = min(s.equipment, key=off, default=None)
+            if near is None or off(near) > 5:
                 out.append(f"{w['said']} stands beside no equipment")
             elif near.tag:
                 out.append(f"{near.tag} and {w['said']} name the same equipment")
@@ -335,6 +336,11 @@ def problems(root, want):
             is_ = ends_at(p, n)
             if is_ != _end(ln[way]):
                 out.append(f"{n} {'starts at' if way == 'from' else 'ends at'} {is_}, not {_end(ln[way])}")
+            elif ln[way].get("side") in ("tube", "shell"):  # an exchanger's zigzag, across it, is its tubes
+                (cx, cy), *_ = next(e for e in s.equipment if e.tag == is_).rings[0]
+                drawn = "tube" if abs(p[0] - cx) > abs(p[1] - cy) else "shell"
+                if drawn != ln[way]["side"]:
+                    out.append(f"{n} meets the {drawn} side of {is_} on the sheet, not its {ln[way]['side']} side")
         has = [(k, t) for _, k, t in sorted(where.get(n, []), key=lambda w: w[0])]
         should = [(p["kind"], p["line"] if p["kind"] == "tee" else p["tag"]) for p in ln["parts"]]
         if has != should:
@@ -430,7 +436,7 @@ def from_model(lines, asked, kinds):
             taps.setdefault((i["line"], i.get("after")), []).append({"kind": "tap", "tag": i["tag"]})
     met = []
     for ln in lines:
-        met += [name for kind, name in ln["ends"] if kind == "equipment" and name not in met]
+        met += [name for kind, name, *_ in ln["ends"] if kind == "equipment" and name not in met]
         parts = list(taps.get((ln["name"], None), []))
         for kind, what in ln["pieces"]:
             if kind == "reducer":
@@ -438,7 +444,7 @@ def from_model(lines, asked, kinds):
                 continue
             parts.append({"kind": "tee", "line": what} if kind == "tee" else {"kind": "control" if what in more.get("control_valves", []) else kind, "tag": what})
             parts += taps.get((ln["name"], what), [])
-        ends = [{"sheet": more.get("open_ends", {}).get(ln["name"], "Open end")} if kind == "open" else {kind: name} for kind, name in ln["ends"]]
+        ends = [{"sheet": more.get("open_ends", {}).get(ln["name"], "Open end")} if kind == "open" else {kind: name, **({"side": side[0]} if side and side[0] else {})} for kind, name, *side in ln["ends"]]
         out["lines"].append({"name": ln["name"], "tag": ln["tag"] or "", "from": ends[0], "to": ends[1], "parts": parts})
     for t in met:
         said = more.get("equipment", {}).get(t, {})

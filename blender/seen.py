@@ -27,7 +27,7 @@ class Beyond:
 
     def __init__(self, ifc):
         import ifcopenshell.geom
-        self.parts, self.views = [], {}
+        self.parts, self.views, self.edges = [], {}, {}
         settings = solids_only(ifcopenshell.geom.settings(), ifc)
         settings.set("use-world-coords", True)
         settings.set("mesher-angular-deflection", 0.1)
@@ -44,7 +44,7 @@ class Beyond:
         plane, page = json.loads(group.getAttribute("ifc:plane")), json.loads(group.getAttribute("ifc:matrix3"))
         key = tuple(round(x, 5) for row in plane for x in row)
         if key not in self.views:
-            self.views[key] = lines(self.parts, plane, [[0, 0, 0], [0, 0, 0]], scale) * scale
+            self.views[key] = self.lines(plane, scale) * scale
         doc = group.ownerDocument
         own = doc.createElement("g")
         own.setAttribute("class", "projection")
@@ -55,19 +55,27 @@ class Beyond:
         group.insertBefore(own, group.firstChild)
 
 
-def lines(parts, plane, page, scale):
+    def lines(self, plane, scale):
+        return lines(self.parts, plane, [[0, 0, 0], [0, 0, 0]], scale, self.edges)
+
+
+def lines(parts, plane, page, scale, known=None):
     """The lines [n, 2, 2] (mm of paper) of everything beyond a view's plane that can be seen, each stretch once.
-    parts: [(verts in world mm, faces, and what meets() finds in them, if wanted)]; plane and page: the view's ifc:plane and ifc:matrix3."""
+    parts: [(verts in world mm, faces, and what meets() finds in them, if wanted)]; plane and page: the view's ifc:plane and ifc:matrix3.
+    known: keeps the edges of the parts from one view to the next, which takes as long as the rest of a view."""
+    known = {} if known is None else known
     plane = np.asarray(plane, float)
     u, w, towards, origin = plane[:3, 0], plane[:3, 1], plane[:3, 2], plane[:3, 3] * 1000
     see = lambda p: np.stack([page[0][2] + (p - origin) @ u / scale, page[1][2] - (p - origin) @ w / scale, (p - origin) @ towards], -1)  # noqa: E731
     drawn, covers, caps = [], [], []
-    for verts, faces, *joints in parts:
+    for n, (verts, faces, *joints) in enumerate(parts):
         verts, faces = np.asarray(verts, float).reshape(-1, 3), np.asarray(faces, int).reshape(-1, 3)
         depth = (verts - origin) @ towards
         if not len(faces) or depth.min() >= -0.02:
             continue
-        ends, normals, soft, faint, beside = equipment.edges(verts, faces, faint=True)
+        if n not in known:
+            known[n] = equipment.edges(verts, faces, faint=True)
+        ends, normals, soft, faint, beside = known[n]
         flat = verts[faces]
         across = np.cross(flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0])
         size = np.linalg.norm(across, axis=1)

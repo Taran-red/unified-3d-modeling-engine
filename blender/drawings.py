@@ -511,7 +511,7 @@ def show_pipes(g, storey, lines, model, scale):
             solids.append(edges)
         elif not what.startswith("IfcSpace"):
             others += edges
-    shapes = {ln["guid"]: pipeplan.union([pipeplan.piece(v, f, cut, top) for v, f, _ in ln["parts"]]) for ln in lines}
+    shapes = {ln["guid"]: pipeplan.outline(ln, cut, top) for ln in lines}
     dashed = pipeplan.drawn(doc, shapes, spot)
     others += [e for p in dashed.getElementsByTagName("path") for e in pieces_of(p.getAttribute("d"))]
     named = []
@@ -783,9 +783,11 @@ def process_diagram(ifc, folder, spec):
     """The P&ID of the job's lines: (its document, what pid.sheet() gave), or None when the job doesn't ask for one."""
     if not spec.get("pid"):
         return None
+    import machinework
     import vesselwork
     tags = {r["Line"]: r["Tag"] for kind, rows in line_rows(folder) if kind == "lines" for r in rows}
-    runs = [{"name": run["name"], "tag": tags.get(run["name"]), "meets": run["meets"], "pieces": [{**p, "el": g} for p, g in zip(run["pieces"], run["els"])]}
+    runs = [{"name": run["name"], "tag": tags.get(run["name"]), "meets": run["meets"],
+             "sides": [machinework.side_of(ifc, g, end["at"]) if g else None for g, end in zip(run["meets"], run["ends"])], "pieces": [{**p, "el": g} for p, g in zip(run["pieces"], run["els"])]}
             for run in pipework.RUNS.values()]
     want = pidmodel.netlist(runs, spec["pid"], lambda g: ifc.by_guid(g).Name or ifc.by_guid(g).is_a(), vesselwork.MADE.get)
     doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
