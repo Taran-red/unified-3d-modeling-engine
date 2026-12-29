@@ -15,6 +15,7 @@ import make_part  # noqa: E402
 from blender_mcp import partjob  # noqa: E402
 
 HOUSING = json.loads((ROOT / "jobs/examples/demo-bearing-housing-r1.json").read_text(encoding="utf-8"))
+del HOUSING["outputs"]["drawing"]  # here only the solid is made and measured, no sheet is rendered: see test_parts_job.py and test_partdrawing.py
 BLOCK = {"op": "extrude", "name": "Block", "on": "xy", "from_mm": 0, "to_mm": 20, "shapes": [{"rect_mm": [100, 60]}]}
 
 
