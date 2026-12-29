@@ -242,7 +242,7 @@ def place_of(port):
 
 
 @pytest.mark.parametrize("version,prefix", KINDS)
-@pytest.mark.parametrize("kind,what", [("gate", "ISOLATING"), ("globe", "REGULATING"), ("ball", "ISOLATING"), ("check", "CHECK")])
+@pytest.mark.parametrize("kind,what", [("gate", "ISOLATING"), ("globe", "REGULATING"), ("ball", "ISOLATING"), ("check", "CHECK"), ("control", "REGULATING")])
 def test_a_valve_in_a_run(version, prefix, kind, what):
     p = Plant(version, prefix)
     run = p.pipe("p", material="P235GH", valves=[{"name": "V-7", "kind": kind, "near_mm": [1500, 0, 1000]}],

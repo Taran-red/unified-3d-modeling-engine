@@ -34,7 +34,7 @@ def problems(asked, features):
             out.append(f"instrument {t} comes after {i['after']}, which is no valve or branch of {i['line']}")
         elif "line" not in i and "on" not in i and not any(t in (s["from"], s["to"]) for s in asked.get("signals", [])) and i.get("place", "field") == "field":
             out.append(f"instrument {t} is on no line, on no equipment and wired to nothing")
-    known = tags | set(asked.get("control_valves", []))
+    known = tags | set(asked.get("control_valves", [])) | {v["name"] for f in pipes.values() for v in f.get("valves", []) if v["kind"] == "control"}
     for s in asked.get("signals", []):
-        out += [f"a signal goes to or from {t}, which is neither an instrument nor one of the control_valves" for t in (s["from"], s["to"]) if t not in known]
+        out += [f"a signal goes to or from {t}, which is neither an instrument nor a control valve" for t in (s["from"], s["to"]) if t not in known]
     return out

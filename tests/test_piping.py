@@ -302,6 +302,21 @@ def test_a_valve_needs_room_and_a_known_length():
         pp.valve(line(big, (0, 0, 0), (3000, 0, 0)), valve(kind="ball"), big, "CLASS150")
 
 
+def test_a_control_valve_has_an_actuator_wider_than_its_flanges():
+    size = pp.pipe_size("DN50")
+    run = line(size, (0, 0, 0), (3000, 0, 0))
+    v = pp.valve(run, valve(kind="control"), size, "PN16")[1][2]
+    assert (v["length"], v["height"], v["actuator"]) == (230, 660, 330)
+    assert pp.valve(run, valve(kind="control", actuator=280, height=700), size, "PN16")[1][2]["actuator"] == 280
+    assert "actuator" not in pp.valve(run, valve(), size, "PN16")[1][2]
+    with pytest.raises(ValueError, match="V-1.*150 mm.*flanges"):
+        pp.valve(run, valve(kind="control", actuator=150), size, "PN16")
+    with pytest.raises(ValueError, match="V-1.*actuator.*high"):
+        pp.valve(run, valve(kind="control", height=200), size, "PN16")
+    with pytest.raises(ValueError, match="V-1.*gate.*actuator"):
+        pp.valve(run, valve(actuator=280), size, "PN16")
+
+
 def test_valves_are_listed_one_by_one():
     size = pp.pipe_size("DN100")
     run = pp.valve(line(size, (0, 0, 0), (3000, 0, 0)), valve(), size, "PN16")[1]

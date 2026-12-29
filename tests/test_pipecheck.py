@@ -317,7 +317,33 @@ def test_valve_lengths_are_the_published_ones():
                  "CLASS150": {"gate": inch, "globe": lift, "check": [330 if d == 125 else 356 if d == 150 else v for d, v in zip(dns, lift)],
                               "ball": [None if d == 125 else v for d, v in zip(dns, inch)]}}
     for table in (pc.VALVES, piping.VALVES):
-        assert {s: {k: [t.get(d) for d in dns] for k, t in kinds.items()} for s, kinds in table.items() if s in published} == published
+        assert {s: {k: [t.get(d) for d in dns] for k, t in kinds.items() if k != "control"} for s, kinds in table.items() if s in published} == published
+
+
+def test_control_valve_lengths_are_the_published_ones():
+    """Globe control valves, face to face, table 25 of https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/
+    d100022x012-bulletin-et-eat-and-etr-sliding-stem-control-valves-fisher.pdf"""
+    import piping
+    published = {"PN16": {25: 160, 40: 200, 50: 230, 65: 290, 80: 310, 100: 350, 150: 480, 200: 600},
+                 "CLASS150": {25: 184, 40: 222, 50: 254, 65: 276, 80: 298, 100: 353, 150: 451, 200: 543},
+                 "CLASS300": {25: 197, 40: 235, 50: 267, 65: 292, 80: 317, 100: 368, 150: 473, 200: 568}}
+    published["PN40"] = published["PN10"] = published["PN16"]
+    for table in (pc.VALVES, piping.VALVES):
+        assert {s: {d: v for d, v in kinds["control"].items() if v} for s, kinds in table.items()} == published
+
+
+def control_mesh(across=440, high=880, long=350):
+    from pipemesh import tube as disc
+    return joined(valve_mesh(long, (0, 0, high)), disc((long / 2, 0, high - 60), Z, 60, across, 1))
+
+
+def test_a_control_valve_is_told_by_its_actuator():
+    want = {**WANT, "kind": "control"}
+    assert pc.valve(*control_mesh(), OD, WALL, "DN100", want)["problems"] == []
+    assert pc.valve(*control_mesh(), OD, WALL, "DN100", {**want, "actuator": 440, "height": 880})["problems"] == []
+    assert "no actuator" in " ".join(pc.valve(*valve_mesh(350, (0, 0, 880)), OD, WALL, "DN100", want)["problems"])
+    assert "440 mm wide, expected 300" in " ".join(pc.valve(*control_mesh(), OD, WALL, "DN100", {**want, "actuator": 300})["problems"])
+    assert "an actuator" in " ".join(pc.valve(*control_mesh(), OD, WALL, "DN100", {**WANT, "kind": "globe"})["problems"])
 
 
 # --- holes

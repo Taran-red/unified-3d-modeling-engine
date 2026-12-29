@@ -318,11 +318,13 @@ def problems(root, want):
         where.setdefault(on, []).append((station, kind, v.tag))
         if kind == "control":
             controls[v.tag] = v
+    round_ = {p["line"] for ln in want["lines"] for p in ln["parts"] if "end" in p}  # bypasses: which of their ends is where counts
+    which = lambda m, end: f"{m} ({'its start' if end == 'from' else 'its end'})" if m in round_ else m  # noqa: E731
     for n, r in runs.items():
         for m, q in runs.items():
-            for p in (q[0], q[-1]) if m != n else ():
+            for p, end in ((q[0], "from"), (q[-1], "to")) if m != n else ():
                 if _along(r, p)[1] < NEAR:
-                    where.setdefault(n, []).append((_along(r, p)[0], "tee", m))
+                    where.setdefault(n, []).append((_along(r, p)[0], "tee", which(m, end)))
         for foot in s.leaders:
             if _along(r, foot[0])[1] < NEAR:
                 b = next((b for b in s.bubbles if b.off(foot[-1]) == 0), None)
@@ -342,7 +344,7 @@ def problems(root, want):
                 if drawn != ln[way]["side"]:
                     out.append(f"{n} meets the {drawn} side of {is_} on the sheet, not its {ln[way]['side']} side")
         has = [(k, t) for _, k, t in sorted(where.get(n, []), key=lambda w: w[0])]
-        should = [(p["kind"], p["line"] if p["kind"] == "tee" else p["tag"]) for p in ln["parts"]]
+        should = [(p["kind"], which(p["line"], p.get("end")) if p["kind"] == "tee" else p["tag"]) for p in ln["parts"]]
         if has != should:
             tell = lambda v: ", ".join(f"{k or 'unknown'} {t or 'without a name'}" for k, t in v) or "nothing"  # noqa: E731
             out.append(f"{n} carries {tell(has)}; asked was {tell(should)}")
@@ -425,7 +427,7 @@ def problems(root, want):
 
 def from_model(lines, asked, kinds):
     """What the sheet should show, as problems() takes it: from the lines measured in the finished model and the job's own words. lines: [{"name", "tag",
-    "ends": [("equipment" | "line", name) or ("open", None)], "pieces": [(a valve's kind, name) | ("tee", the branch) | ("reducer", its sizes)] from its
+    "ends": [("equipment" | "line", name) or ("open", None)], "pieces": [(a valve's kind, name) | ("tee", the branch, and which end of it) | ("reducer", its sizes)] from its
     start to its end}]; kinds: {equipment: what the job made it}."""
     more = asked if isinstance(asked, dict) else {}
     out = {"equipment": [], "lines": [], "instruments": [], "signals": []}
@@ -434,16 +436,16 @@ def from_model(lines, asked, kinds):
         out["instruments"].append({"tag": i["tag"], "place": i.get("place", "field")} | ({"on": i["on"]} if i.get("on") else {}))
         if i.get("line"):
             taps.setdefault((i["line"], i.get("after")), []).append({"kind": "tap", "tag": i["tag"]})
-    met = []
+    met, round_ = [], {ln["name"] for ln in lines if ln["ends"][0][0] == "line" and ln["ends"][0][:2] == ln["ends"][1][:2]}  # both ends on one line
     for ln in lines:
         met += [name for kind, name, *_ in ln["ends"] if kind == "equipment" and name not in met]
         parts = list(taps.get((ln["name"], None), []))
-        for kind, what in ln["pieces"]:
+        for kind, what, *which in ln["pieces"]:
             if kind == "reducer":
                 parts.append({"kind": kind, "tag": " x ".join(sorted(what, key=lambda s: -int(re.sub(r"\D", "", s) or 0)))})
                 continue
-            parts.append({"kind": "tee", "line": what} if kind == "tee" else {"kind": "control" if what in more.get("control_valves", []) else kind, "tag": what})
-            parts += taps.get((ln["name"], what), [])
+            parts.append({"kind": "tee", "line": what, **({"end": which[0]} if what in round_ else {})} if kind == "tee" else {"kind": "control" if what in more.get("control_valves", []) else kind, "tag": what})
+            parts += taps.pop((ln["name"], what), [])
         ends = [{"sheet": more.get("open_ends", {}).get(ln["name"], "Open end")} if kind == "open" else {kind: name, **({"side": side[0]} if side and side[0] else {})} for kind, name, *side in ln["ends"]]
         out["lines"].append({"name": ln["name"], "tag": ln["tag"] or "", "from": ends[0], "to": ends[1], "parts": parts})
     for t in met:
@@ -460,6 +462,7 @@ def unseen(root, ink, word_ink):
     for what, paths, least in (("a line", s.runs, 0.8), ("a signal", [p for p, _ in s.signals], 0.4)):
         for pts in paths:
             on = [(a[0] + (b[0] - a[0]) * k / 10, a[1] + (b[1] - a[1]) * k / 10) for a, b in zip(pts, pts[1:]) for k in range(1, 10)]
+            on = [p for p in on if not any(v.box[0] <= p[0] <= v.box[2] and v.box[1] <= p[1] <= v.box[3] for v in s.parts)]  # a valve stands in its line: looked for below
             if on and ink(on) < least:
                 out.append(f"{what} from {pts[0][0]:.0f}, {pts[0][1]:.0f} mm is in the file but not visible on the rendered sheet")
     for w in s.words:
@@ -490,7 +493,7 @@ def differences(lines, said, equipment):
         n, real = ln["line"], model[ln["line"]]
         if ln.get("size", real["size"]).upper() != real["size"].upper():
             out.append(f"{n} is {ln['size']} on the diagram, {real['size']} in the model")
-        ends = [name or "open end" for _, name in real["ends"]]
+        ends = [name or "open end" for _, name, *_ in real["ends"]]
         asked = [ln["from"], ln["to"]]
         back = asked != ends and asked == ends[::-1]
         if back:
@@ -499,8 +502,8 @@ def differences(lines, said, equipment):
             out += [f"{n} {verb} {a} on the diagram, {word} {b} in the model" for a, b, verb, word in zip(asked, ends, ("comes from", "goes to"), ("from", "to")) if a != b]
         if "has" not in ln:
             continue
-        kinds = {what: kind for kind, what in real["pieces"] if kind not in ("tee", "reducer")}
-        has = ["reducer" if kind == "reducer" else what for kind, what in real["pieces"]]
+        kinds = {what: kind for kind, what, *_ in real["pieces"] if kind not in ("tee", "reducer")}
+        has = ["reducer" if kind == "reducer" else what for kind, what, *_ in real["pieces"]]
         wanted = [h if isinstance(h, str) else h["tag"] for h in ln["has"]]
         lost, more = list(wanted), list(has)
         for h in has:

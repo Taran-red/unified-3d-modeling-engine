@@ -330,6 +330,23 @@ def beside(path, i, side, part):
     return [(path[i][0] + k * side[0], path[i][1]) for k in range(1, math.ceil(wide + 0.8) + 1)]
 
 
+def around(tracks, path, a, b, held):
+    """A bypass's way from node a to node b of its own line's path, when both are on one straight: square off it, along it and back, four steps away or more, so
+    that names, valves and what is on the bypass have room. Not on the side of an actuator, held: [(node's place on the path, side)]. None: no such way."""
+    lo, hi = sorted((a, b))
+    if len({n[0] for n in path[lo:hi + 1]}) > 1 and len({n[1] for n in path[lo:hi + 1]}) > 1:
+        return None
+    busy = {s for i, s in held if lo < i < hi}
+    for d in sorted(across(path, a), key=lambda s: s in busy):
+        for far in range(5 if d in busy else 4, 14):
+            off = lambda n, k: (n[0] + k * d[0], n[1] + k * d[1])  # noqa: E731,B023
+            step = 1 if b > a else -1
+            way = [*(off(path[a], k) for k in range(far)), *(off(path[i], far) for i in range(a, b + step, step)), *(off(path[b], k) for k in range(far - 1, -1, -1))]
+            if all(tracks.free(*n, *n) for n in way[1:-1]):
+                return way
+    return None
+
+
 def stations(name, path, parts, tracks, room=()):
     """Where along its path each part of a line sits, in order and spread out: [(index, side)]: the side its bubble, its actuator or its name is on.
     room: {branch: (how much it needs, whether it leaves here)}: a branch leaves early enough, and joins late enough, for what it carries."""
@@ -373,6 +390,8 @@ def stations(name, path, parts, tracks, room=()):
     for k, p in enumerate(parts):
         if p["kind"] == "tee" and p["line"] in room:
             need, leaves = room[p["line"]]
+            if "end" in p:  # a bypass: room between its two tees, whichever comes first
+                leaves = any(q.get("line") == p["line"] for q in parts[k + 1:])
             share[k + 1 if leaves else k] += need
     aim = [last * sum(share[:k + 1]) / sum(share) for k in range(n)]
     best = {i: (abs(i - aim[0]), (i,)) for i in can[0]}
@@ -448,23 +467,26 @@ def lay_out(want, stretch, longer=()):
         if ln is None:
             raise ValueError(f"{', '.join(q['name'] for q in todo)}: each branches off the other")
         todo.remove(ln)
-        name, ends = ln["name"], {}
+        name, ends, tees = ln["name"], {}, {}
         for way in ("from", "to"):
             if "line" in ln[way]:
                 mother = ln[way]["line"]
-                node, i = next((node, i) for p, node, i, _ in parts[mother] if p["kind"] == "tee" and p["line"] == name)
+                node, i = next((node, i) for p, node, i, _ in parts[mother] if p["kind"] == "tee" and p["line"] == name and p.get("end", way) == way)
+                tees[way] = i
                 sides = across(runs[mother], i)
                 ends[way] = [(node, d) for d in sides] if way == "from" else [(node, (-d[0], -d[1])) for d in sides]
             else:
                 at, d = places[ln[way].get("equipment") or (name, way)].port((name, way))
                 ends[way] = [(at, d if way == "from" else (-d[0], -d[1]))]
-        path = tracks.way(name, ends["from"], ends["to"])
-        before = dict(tracks.on)
+        path = None
+        if len(tees) == 2 and ln["from"]["line"] == ln["to"]["line"]:
+            mother = ln["from"]["line"]
+            path = around(tracks, runs[mother], tees["from"], tees["to"], [(i, side) for p, _, i, side in parts[mother] if p["kind"] == "control"])
+        path = path or tracks.way(name, ends["from"], ends["to"])
         tracks.lay(path)
         for way, n in (("from", path[0]), ("to", path[-1])):
             if "line" in ln[way]:
                 tracks.on[n] = "x"
-        del before
         runs[name], parts[name] = path, []
         for p, (i, side) in zip(ln["parts"], stations(name, path, ln["parts"], tracks, room)):
             parts[name].append((p, path[i], i, side))

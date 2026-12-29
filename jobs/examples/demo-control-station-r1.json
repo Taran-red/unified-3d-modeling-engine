@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-control-station-r1",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "A feed drum, a pump and a second vessel, with a flow control station in the discharge line: control valve, two block valves and a bypass, all from one field. The P&ID shows the station with its instruments. An example; no flow was calculated.",
+  "parameters": {"level": 1000},
+  "dependencies": {},
+  "outputs": {"model": "demo-control-station.ifc", "quantities": true, "drawings": {"title_block": {"client": "Example client", "status": "Preliminary"},
+    "pid": {"instruments": [{"tag": "FT-201", "line": "Feed", "after": "CV-1"}, {"tag": "FIC-201", "place": "dcs"}],
+            "signals": [{"from": "FT-201", "to": "FIC-201"}, {"from": "FIC-201", "to": "FV-201", "kind": "pneumatic"}]}}},
+  "features": [
+    {"op": "new_project", "name": "Feed station", "storeys": [{"name": "Grade", "elevation_mm": 0, "as": "grade"}]},
+    {"op": "slab", "name": "Paving", "container": "$grade", "outline_mm": [[-1500, -4000], [11500, -4000], [11500, 1500], [-1500, 1500]], "depth_mm": 250, "top_mm": 0},
+    {"op": "vessel", "name": "V-201", "kind": "vessel", "container": "$grade", "at_mm": [0, 0], "diameter_mm": 1200, "shell_mm": 2500, "wall_mm": 8, "bottom": "dished", "top": "dished", "support": {"skirt": true, "height_mm": 1000}, "material": "P265GH",
+     "nozzles": [{"name": "Out", "size": "DN100", "on": "shell", "at_mm": 300, "angle_deg": 0}], "as": "drum"},
+    {"op": "vessel", "name": "V-202", "kind": "vessel", "container": "$grade", "at_mm": [9500, -2000], "diameter_mm": 1600, "shell_mm": 3500, "wall_mm": 10, "bottom": "dished", "top": "dished", "support": {"skirt": true, "height_mm": 1000}, "material": "P265GH",
+     "nozzles": [{"name": "Feed", "size": "DN80", "on": "shell", "at_mm": 2500, "angle_deg": 180}], "as": "receiver"},
+    {"op": "equipment", "name": "P-201", "container": "$grade", "at_mm": [2500, 0], "as": "pump",
+     "pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400, "suction_face_mm": 250, "discharge_face_mm": 350, "base_mm": [1400, 550, 120], "motor_mm": [320, 480]}},
+    {"op": "pipe", "name": "Suction", "container": "$grade", "size": "DN100", "from": {"on": "$drum", "facing": "+x"}, "via": [{"x_mm": 1300}, {"z_mm": 400}], "to": {"on": "$pump", "facing": "-x"},
+     "valves": [{"name": "HV-1", "kind": "gate", "near_mm": [1850, 0, 400]}]},
+    {"op": "pipe", "name": "Feed", "container": "$grade", "size": "DN80", "from": {"on": "$pump", "facing": "+z"}, "via": [{"z_mm": 2400}, {"y_mm": -2000}, {"z_mm": {"param": "level"}}, {"x_mm": 7300}, {"z_mm": 3500}], "to": {"on": "$receiver", "facing": "-x"},
+     "valves": [{"name": "CV-1", "kind": "check", "near_mm": [2500, 0, 1500]}],
+     "stations": [{"name": "FV-201", "near_mm": [4900, -2000, {"param": "level"}], "along": "+x", "bypass": "-y"}]}
+  ],
+  "validation": {"expect_counts": {"IfcTank": 2, "IfcPump": 1}}
+}

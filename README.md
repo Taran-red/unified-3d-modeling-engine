@@ -111,6 +111,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   flanged nozzles that three pipes join. The checker measures every shell, end and nozzle again from the finished solids, and what each holds.
 - A small **distillation unit** without a STEP file: column, condenser, reflux drum and two pumps from the sizes on their data sheets, nine pipes and their valves, and the P&ID read back from the model. The
   checker looks for metal where each size says there is some, and for none beside it, and measures every nozzle.
+- A **flow control station** from one field of a pipe: control valve with its actuator, two block valves and a bypass with a globe valve, on the P&ID with its transmitter and controller. The checker follows the
+  finished line from end to end and wants tee, block valve, control valve, block valve, tee, in that order.
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
   measures every rung, rail and joist again and makes sure that nothing stands where people climb. A mezzanine floor is the same step with more rows of columns.
 - A 36 m **pipe rack** with two levels of steel and nine lines side by side, laid in two steps; two branches rise over the side and drop to the ground.
@@ -155,7 +157,7 @@ its hole. What is in the way is named, with how far or how wide it can go. A doo
 doors, and the roof goes up with them.
 
 **New, tested on one plant room:** steel pipe runs (DN15 to DN300) between equipment, with long radius bends, tees, reducers
-at the nozzles, flanged valves (gate, globe, ball, check), round holes through the walls and floors they cross, and PN10, PN16, PN40, class 150 or class 300 flanges; clearance zones beside equipment; the pipe list. They check **fit and connection only**.
+at the nozzles, flanged valves (gate, globe, ball, check, control), control stations with a bypass in one step, round holes through the walls and floors they cross, and PN10, PN16, PN40, class 150 or class 300 flanges; clearance zones beside equipment; the pipe list. They check **fit and connection only**.
 
 **New: machine parts** from sketches and features (extrude, revolve, sweep, loft, holes, rounded and cut-off edges, shells, mirrors), driven by parameters, out as an exact STEP file
 and STL. The check knows the job's own maths and measures the finished file with it: about a hundred random parts were made and checked, and 105 of 106 numbers changed on purpose were noticed.
@@ -200,7 +202,7 @@ far: a typed steel column.
   it knows nothing of doors and walkways, and changes nothing by itself.
   Bends are 90° or 45°; tees leave square only. A reducer goes on a nozzle; a line can't change size halfway or at an open end. Valves
   have the standard length and flanges but a simplified shape, and their height is a rough guess unless you give it; they don't show
-  which way a check valve opens. Holes for pipes are round, one per pipe, and take plain straight pipe only: no sleeves, fire sealing or lintels. Supports are
+  which way a check valve opens. A control station has valves of the line's size: no smaller control valve between reducers, no drains. Holes for pipes are round, one per pipe, and take plain straight pipe only: no sleeves, fire sealing or lintels. Supports are
   simple posts, hung clamps and wall brackets at a set spacing, on level pipe only: their strength isn't calculated, risers get none, and there are no
   guides, anchors or shared frames. Plans, elevations and sections name every line and valve they show and give the heights of level pipe, but no lengths (the isometrics
   have them). Pipes from another tool's file are drawn, but not named.
@@ -212,7 +214,7 @@ far: a typed steel column.
 - Assemblies: a limited list of standard parts (ISO 4014, 4017, 4762, 4032 and 7089 from M3 to M30, and common deep groove ball bearings), with threads as plain cylinders and bearings simplified inside; no springs, seals, keys, retaining rings or
   gears. Nothing is calculated (strength, bearing life, bolt load), and whether the parts can be put together in that order or turn all the way round without hitting isn't checked. In a STEP file from elsewhere a thread can't
   be told from a plain hole: that gives a warning. An assembly used inside another loses its inner names and has no mass. The sheet has overall sizes only, no detail views, and takes one to two minutes for 25 items.
-- P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, and relief valves, control stations and
+- P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, and relief valves and
   interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so).
   No weld numbers, insulation, gaskets or bolts on them, and a check valve's direction isn't shown.

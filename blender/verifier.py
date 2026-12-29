@@ -2884,7 +2884,7 @@ def c_pipes():
                         got = pc.tee(open_at[t], *pc.expected(*sizes[target.id()]))
                         if got["way"] is not None and got["branch"]["facing"] @ way > 0.999 and abs((got["branch"]["at"] - near) @ got["way"]) <= 1:
                             hit = True
-                            begins[f["name"], which], tee_of[t] = got["branch"]["at"], f["name"]
+                            begins[f["name"], which], tee_of[t], LINES["tee_ends"][t] = got["branch"]["at"], f["name"], which
                 if not hit:
                     problems.append(f"{say}: isn't joined to a tee in {target.Name} at that place")
                 held.append({which: f"tee in {target.Name}"})
@@ -2918,7 +2918,7 @@ def c_pipes():
                 continue
             alike = [n for m in open_at[el][:1] if m["bolts"] for n in pc.standards_of(int(f["size"].upper()[2:]), m["od"], m["bolts"])]
             want = {"kind": v["kind"], "standard": v.get("flange") or f.get("flange") or next((n for n in alike if n in standards), min(standards)),
-                    **{k: value(v, f"{k}_mm") for k in ("length", "height") if f"{k}_mm" in v}}
+                    **{k: value(v, f"{k}_mm") for k in ("length", "height", "actuator") if f"{k}_mm" in v}}
             along = open_at[el][0]["facing"] if open_at[el] else np.eye(3)[0]
             if "stem" in v:
                 want["stem"] = np.eye(3)["xyz".index(v["stem"][1])] * (1 if v["stem"][0] == "+" else -1)
@@ -2980,6 +2980,12 @@ def c_pipes():
                                     "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
         rows.append({"pipe": f["name"], "size": f["size"], "pipe_m": round(sum(m["pipes"]) / 1000, 3), "bends": len(m["bends"]), "tees": m["tees"],
                      "flanges": m["flanges"], **{k: m[k] for k in ("reducers", "valves") if m[k]}, "ends": held})
+    for f, _ in made:  # its line, end to end, as the finished model has it
+        on = LINES["order"][f["name"]] if f.get("stations") else {"ids": []}
+        order = [("tee", tee_of[i]) if i in tee_of else on["pieces"][i] for i in on["ids"] if i in tee_of or i in on["pieces"]]
+        for s in f.get("stations", []):
+            blocks = s.get("blocks") or [f"{s['name']}-1", f"{s['name']}-2"]
+            problems += [f"{f['name']}: {p}" for p in pc.station_problems(order, {"name": s["name"], "blocks": blocks, "bypass": f"{s['name']} bypass"})]
     every = set().union(*runs.values())
     group = {i: s for s, ids in runs.items() for i in ids}
     links = {i: {i} for i in every}
@@ -3071,7 +3077,7 @@ def c_pipes():
     return not problems, {"pipes": rows, "joints": len(pairs), "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
-LINES = {"lines": {}, "valves": {}, "order": {}}  # what c_pipes measured of each line and valve, for the lists and the P&ID
+LINES = {"lines": {}, "valves": {}, "order": {}, "tee_ends": {}}  # what c_pipes measured of each line and valve, for the lists and the P&ID
 
 
 def pid_lines():
@@ -3081,7 +3087,7 @@ def pid_lines():
         o = LINES["order"].get(f["name"])
         if o is None or f["name"] not in LINES["lines"]:
             return None, f"{f['name']} couldn't be followed from end to end: see the pipes check"
-        pieces = [("tee", o["tees"][i]) if i in o["tees"] else o["pieces"].get(i) for i in o["ids"]]
+        pieces = [("tee", o["tees"][i], LINES["tee_ends"][i]) if i in o["tees"] else o["pieces"].get(i) for i in o["ids"]]
         lines.append({"name": f["name"], "size": f["size"], "tag": LINES["lines"][f["name"]]["tag"], "ends": o["ends"], "pieces": [p for p in pieces if p]})
     return lines, None
 
@@ -3092,7 +3098,7 @@ def c_pid_match():
     lines, wrong = pid_lines()
     if wrong:
         return False, {"problems": [wrong]}
-    met = [name for ln in lines for kind, name in ln["ends"] if kind == "equipment"]
+    met = [name for ln in lines for kind, name, *_ in ln["ends"] if kind == "equipment"]
     problems = pidcheck.differences(lines, job["validation"]["pid"], list(dict.fromkeys([*met, *(el.Name for op in ("vessel", "equipment") for _, el in built(op))])))
     return not problems, {"lines": len(lines), "problems": problems[:40], "found": len(problems)}
 

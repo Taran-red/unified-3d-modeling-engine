@@ -129,10 +129,16 @@ files in [samples/](../samples)).
   `{"y_mm": 1500, "diagonal": true}` slides over to y = 1500 at 45° while the pipe keeps going ahead, with a 45° bend at each end;
   see `jobs/examples/demo-plant-room-r5.json`. Bends of other angles (from `at_mm` points) are built, but the result warns that they
   must be cut from a standard one.
-  `"valves": [{"name": "V-101", "kind": "gate", "near_mm": [x, y, z]}]` bolts valves (`gate`, `globe`, `ball`, `check`) into the
+  `"valves": [{"name": "V-101", "kind": "gate", "near_mm": [x, y, z]}]` bolts valves (`gate`, `globe`, `ball`, `check`, `control`) into the
   straights nearest to those points. Their length is the standard one for the kind unless you give `length_mm`; give `height_mm`
   from the maker's sheet, because the default is a rough guess. `stem` turns the handle (`"+y"`). `pipes.csv` lists each by name.
   See `jobs/examples/demo-plant-room-r3.json`.
+  A `control` valve has the [standard length](https://www.emerson.com/is/content/emerson/en/final-control/flow-controls/documents/d100022x012-bulletin-et-eat-and-etr-sliding-stem-control-valves-fisher.pdf)
+  of a sliding stem globe valve and a round actuator on its stem; give `actuator_mm` (its width) and `height_mm` from the maker's sheet, as the defaults are rough guesses.
+  `"stations": [{"name": "FV-101", "near_mm": [x, y, z], "along": "+x", "bypass": "+y"}]` puts in a whole **control station**: the control valve
+  between two block valves (`FV-101-1`, `FV-101-2`) and a bypass with a globe valve (`FV-101-3`) round all three. `along` is the way the pipe runs there, `bypass`
+  the side the bypass goes to. `bypass_size`, `bypass_mm` (how far off), `gap_mm` (pipe between the parts), `blocks`, `block_kind` and `bypass_valve` change the rest.
+  It needs about 2 m of straight pipe in DN80. The parts have the line's size, without reducers. See `jobs/examples/demo-control-station-r1.json`.
   `"hole_margin_mm": 25` cuts a round hole, 25 mm clear all round the pipe, through each wall, floor, roof or covering it crosses.
   Without it nothing is cut and the result warns. See `jobs/examples/demo-plant-room-r4.json`.
   `"supports": {}` holds the run up with posts on the floor, clamps hung from a slab, roof or beam, or brackets on a wall, whichever
@@ -544,7 +550,7 @@ near the building? By default it only warns (`warnings` in the result, and the p
   ```
 
   `equipment` says how things are drawn: `vessel`, `column`, `drum` (lying), `silo`, `tank`, `pump`, `compressor`, `exchanger`, `filter` or `box`. What the `vessel` feature
-  made has its symbol already, and so has what the `equipment` step made; STEP parts are boxes until you say what they are. An exchanger from the
+  made has its symbol already, a valve of the kind `control` is drawn as one without being listed in `control_valves`, and so has what the `equipment` step made; STEP parts are boxes until you say what they are. An exchanger from the
   `equipment` step takes all four of its lines: the tube side's left and right, the shell side's above and below. An instrument is on a `line` (at its start, or `after` a valve or
   branch), `on` equipment, or only wired; `place` is `field`, `panel` or `dcs`. The layout is found for you and can't be set by hand. A diagram with too
   much on it for one A0 sheet is refused with advice to split it. It isn't to scale and says nothing about where things stand.
@@ -556,7 +562,7 @@ near the building? By default it only warns (`warnings` in the result, and the p
   ```
 
   Every difference is named: equipment, lines and valves on one and not on the other, sizes, ends, direction of flow, kinds of valves, and the order along
-  the line. `has` lists valves by tag, branches by the other line's name, and `"reducer"`, from `from` to `to`; an end without equipment is `"open end"`. What you
+  the line. `has` lists valves by tag, branches by the other line's name (a bypass twice: where it leaves and where it comes back), and `"reducer"`, from `from` to `to`; an end without equipment is `"open end"`. What you
   leave out (`equipment`, `size`, `has`) isn't compared. Copy it from the diagram, not from the job: a copy of the job agrees with itself and proves nothing.
 - **Equipment** (tanks, pumps, pipework, furniture and parts of no special kind) is drawn as an outline where a view cuts it; walls, slabs,
   columns and beams are filled.

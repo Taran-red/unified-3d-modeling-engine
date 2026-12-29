@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, loops, partjob, pidasked, pipespecs, racklines, skill_index
+from . import asmjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -598,7 +598,7 @@ def _unbuildable_pipe(f, parameters, pipes):
         flanges = [e.get("flange") for e in ends]
         run = piping.pieces(line, size, *flanges)
         for v in f.get("valves", []):
-            asked = {k: n(v[f"{k}_mm"]) for k in ("length", "height") if f"{k}_mm" in v}
+            asked = {k: n(v[f"{k}_mm"]) for k in ("length", "height", "actuator") if f"{k}_mm" in v}
             near = [n(c) for c in v["near_mm"]]
             if None in near or None in asked.values():
                 return
@@ -662,6 +662,22 @@ def _schema_problems(job) -> list[str]:
 FEATURE_REF = re.compile(r"\bfeatures(?:/(\d+)|\[(\d+)\])")
 
 
+def _lay_stations(job, origins):
+    """Turn every pipe with stations into its pipes (stations.lay): (features, origins, problems)."""
+    features, named, problems, specs = [], [], [], job.get("pipe_specs") or {}
+    for f, origin in zip(job["features"], origins):
+        pipes = [f]
+        if f["op"] == "pipe" and "stations" in f:
+            spec = specs.get(f.get("data", {}).get("spec"))
+            try:
+                pipes = stations.lay(pipespecs.filled(f, spec) if spec else f, lambda v: _number(v, job["parameters"]), _shapes("piping"))
+            except ValueError as exc:
+                problems.append(f"{origin} (pipe): {f['name']}: {exc}")
+        features += pipes
+        named += [origin, *(f"{origin} → {p['name']}" for p in pipes[1:])]
+    return features, named, problems
+
+
 def _relabel(problem: str, origins: list[str]) -> str:
     """Point a problem about an expanded feature at the place in the job as written that made it."""
     def swap(m):
@@ -693,6 +709,13 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         features, origins, problems = _lay_racks(expanded, origins)
         if len(features) > loops.MAX_FEATURES:
             problems.append(f"the job has {len(features):,} features with the lines on its racks; the limit is {loops.MAX_FEATURES:,}")
+        if problems:
+            return expanded, problems
+        expanded, looped = {**expanded, "features": features}, True
+    if any("stations" in f for f in expanded["features"]):
+        features, origins, problems = _lay_stations(expanded, origins)
+        if len(features) > loops.MAX_FEATURES:
+            problems.append(f"the job has {len(features):,} features with its control stations; the limit is {loops.MAX_FEATURES:,}")
         if problems:
             return expanded, problems
         expanded, looped = {**expanded, "features": features}, True

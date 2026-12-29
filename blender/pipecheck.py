@@ -47,9 +47,12 @@ VALVES = {"PN16": {"gate": (115, 120, 125, 130, 140, 150, 170, 180, 190, 200, 21
                        "globe": (152, 178, 203, 216, 229, 267, 292, 318, 356, 400, 444, 559, 622, 711),
                        "check": (152, 178, 216, 229, 241, 267, 292, 318, 356, 400, 444, 533, 622, 711),
                        "ball": (140, 152, 165, 178, 190, 216, 241, 282, 305, None, 403, 419, 457, 502)}}
+VALVES["PN16"]["control"] = VALVES["PN40"]["control"] = (None, None, 160, None, 200, 230, 290, 310, 350, None, 480, 600)  # globe control valves
+VALVES["CLASS150"]["control"] = (None, None, 184, None, 222, 254, 276, 298, 353, None, 451, 543)
+VALVES["CLASS300"]["control"] = (None, None, 197, None, 235, 267, 292, 317, 368, None, 473, 568)
 VALVES["PN10"] = VALVES["PN16"]
 VALVES = {s: {k: dict(zip(PIPES, row)) for k, row in kinds.items()} for s, kinds in VALVES.items()}
-USES = {"gate": "ISOLATING", "globe": "REGULATING", "ball": "ISOLATING", "check": "CHECK"}  # what the model calls each kind
+USES = {"gate": "ISOLATING", "globe": "REGULATING", "ball": "ISOLATING", "check": "CHECK", "control": "REGULATING"}  # what the model calls each kind
 THREADS = {"PN10": "M12 M12 M12 M16 M16 M16 M16 M16 M16 M16 M20 M20 M20 M20", "PN16": "M12 M12 M12 M16 M16 M16 M16 M16 M16 M16 M20 M20 M24 M24",
            "PN40": "M12 M12 M12 M16 M16 M16 M16 M16 M20 M24 M24 M27 M30 M30", "CLASS150": "1/2 1/2 1/2 1/2 1/2 5/8 5/8 5/8 5/8 3/4 3/4 3/4 7/8 7/8",
            "CLASS300": "1/2 5/8 5/8 5/8 3/4 5/8 3/4 3/4 3/4 3/4 3/4 7/8 1 1.1/8"}  # of their bolts, DN15 to DN300
@@ -331,7 +334,7 @@ def flange(verts, faces, od, wall, size, want=None):
 
 def valve(verts, faces, od, wall, size, want):
     """A flanged valve: the length over its two faces, their standard and bore, which way its stem points and how high it is.
-    want: {"kind", "standard", "stem"} and perhaps "length" and "height"."""
+    want: {"kind", "standard", "stem"} and perhaps "length", "height" and "actuator" (its width)."""
     verts, open_at = np.asarray(verts, float), mouths(verts, faces)
     if len(open_at) != 2 or not all(m["bolts"] for m in open_at) or open_at[0]["facing"] @ open_at[1]["facing"] > -0.99999:
         return {"length_mm": 0.0, "standard": None, "at": verts.mean(0), "way": None, "problems": ["isn't a valve with two bolted faces in line"]}
@@ -358,7 +361,31 @@ def valve(verts, faces, od, wall, size, want):
         problems.append("has its stem pointing another way than the job says")
     elif want.get("height") and abs(high - want["height"]) > 1:
         problems.append(f"is {high:.0f} mm high, expected {want['height']:g}")
+    flange = max(m["od"] for m in open_at)
+    top = (verts - middle)[(verts - middle) @ stem > flange / 2 + 1] @ side
+    wide = float(np.ptp(top)) if len(top) else 0.0
+    if want["kind"] == "control" and wide < 1.05 * flange:
+        problems.append("has no actuator on its stem")
+    elif want["kind"] != "control" and wide > 1.05 * flange:
+        problems.append(f"has an actuator on its stem, which a {want['kind']} valve doesn't")
+    elif want.get("actuator") and abs(wide - want["actuator"]) > 0.01 * want["actuator"] + 1:
+        problems.append(f"has an actuator {wide:.0f} mm wide, expected {want['actuator']:g}")
     return {"length_mm": round(long, 1), "standard": is_a[0], "at": middle, "way": way, "problems": problems}
+
+
+def station_problems(order, want):
+    """A control station in a finished line. order: what is on the line, end to end, as (kind, name), a tee by the line that branches off there;
+    want: {"name", "blocks": both block valves, "bypass": the line round them}."""
+    first, last = want["blocks"]
+    around = [("tee", want["bypass"]), first, want["name"], last, ("tee", want["bypass"])]
+    say = lambda e: f"a tee for {e[1]}" if isinstance(e, tuple) else e  # noqa: E731
+    found = [e if e[0] == "tee" else e[1] for e in order]
+    if want["name"] not in found:
+        return [f"station {want['name']}: its control valve isn't on the line"]
+    i = found.index(want["name"])
+    best = min((around, around[::-1]), key=lambda a: sum(found[i + k - 2:i + k - 1] != [e] or i + k < 2 for k, e in enumerate(a)))
+    return [f"station {want['name']}: expected {say(e)} {abs(k - 2)} {'before' if k < 2 else 'after'} it on the line" for k, e in enumerate(best)
+            if k != 2 and (i + k < 2 or found[i + k - 2:i + k - 1] != [e])]
 
 
 def tee(open_at, od, wall):

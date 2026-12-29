@@ -2,7 +2,7 @@
 what isn't in its spec is refused before anything is built. The verifier reads the same specs by itself (pipecheck.spec_problems)."""
 
 
-def _filled(f, spec, number):
+def filled(f, spec):
     """The pipe step with its spec's values where it has none of its own."""
     size, out = f["size"].upper(), dict(f)
     if "wall_mm" not in f and size in spec.get("wall_mm", {}):
@@ -47,6 +47,6 @@ def fill(features, origins, specs, number):
             problems.append(f"{origin} (pipe): {f['name']} has spec {name}, which isn't in pipe_specs ({', '.join(specs)})")
             out.append(f)
             continue
-        out.append(_filled(f, specs[name], number))
+        out.append(filled(f, specs[name]))
         problems += [f"{origin} (pipe): {f['name']}: spec {name} {p}" for p in _against(out[-1], name, specs[name], number)]
     return out, problems

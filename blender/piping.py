@@ -74,8 +74,13 @@ VALVES = {  # standard: kind: DN: length over both flange faces
     "CLASS150": {"gate": _INCH, "globe": _LIFT, "check": {**_LIFT, 125: 330, 150: 356}, "ball": {d: v for d, v in _INCH.items() if d != 125}},
     "PN40": {"gate": {}, "globe": {}, "check": {}, "ball": {}},  # not read in any published table: the job gives length_mm
     "CLASS300": {"gate": _INCH3, "globe": _LIFT3, "check": {**_LIFT3, 25: 216, 32: 229, 40: 241, 200: 533}, "ball": {d: v for d, v in _INCH3.items() if d != 125}}}
+_CONTROL = {25: 160, 40: 200, 50: 230, 65: 290, 80: 310, 100: 350, 150: 480, 200: 600}
+VALVES["PN16"]["control"] = VALVES["PN40"]["control"] = _CONTROL  # globe control valves; a maker's published table, the same for PN16 to PN40
+VALVES["CLASS150"]["control"] = {25: 184, 40: 222, 50: 254, 65: 276, 80: 298, 100: 353, 150: 451, 200: 543}
+VALVES["CLASS300"]["control"] = {25: 197, 40: 235, 50: 267, 65: 292, 80: 317, 100: 368, 150: 473, 200: 568}
 VALVES["PN10"] = VALVES["PN16"]
-TALL = {"gate": 1.6, "globe": 1.5, "ball": 0.9, "check": 0.75}  # height above the pipe's middle by the flange's width: a rule of thumb, makers differ
+TALL = {"gate": 1.6, "globe": 1.5, "ball": 0.9, "check": 0.75, "control": 4.0}  # height above the pipe's middle by the flange's width: a rule of thumb, makers differ
+ACTUATOR = 2.0  # how wide a control valve's actuator is by the flange's width: a rule of thumb too
 FACINGS = {f"{s}{a}": np.eye(3)[i] * (1 if s == "+" else -1) for i, a in enumerate("xyz") for s in "+-"}
 STUB = 100.0  # straight pipe left at an end before the first bend, unless the job says otherwise
 SAME = 0.01  # mm
@@ -500,8 +505,9 @@ def _straight(run, near):
 
 
 def valve(run, v, size, standard):
-    """Put a flanged valve into the straight pipe of `run` nearest to v["near"]. v: {"name", "kind" (gate, globe, ball, check), "near"} and
-    perhaps "stem" (the way its handle points; up, or along X on a riser), "length" (over its flanges) and "height" (from the pipe's middle).
+    """Put a flanged valve into the straight pipe of `run` nearest to v["near"]. v: {"name", "kind" (gate, globe, ball, check, control), "near"} and
+    perhaps "stem" (the way its handle points; up, or along X on a riser), "length" (over its flanges) and "height" (from the pipe's middle),
+    and "actuator" (how wide a control valve's is).
     Returns (index of the pipe it goes into, the pieces that take its place)."""
     say = f"{v['name']}: a {size['name']} {v['kind']} valve"
     near = np.asarray(v["near"], float)
@@ -514,6 +520,13 @@ def valve(run, v, size, standard):
     high = v.get("height") or round(TALL[v["kind"]] * across)
     if high < 0.6 * across:
         raise ValueError(f"{say} can't be {high:g} mm high from the pipe's middle: its flanges already reach {across / 2:g} mm")
+    wide = v.get("actuator") or (round(ACTUATOR * across) if v["kind"] == "control" else None)
+    if wide and v["kind"] != "control":
+        raise ValueError(f"{say} has no actuator: only the kind control does")
+    if wide and wide < 1.1 * across:
+        raise ValueError(f"{say} can't have an actuator {wide:g} mm wide: it has to be wider than its flanges, which are {across:g} mm")
+    if wide and high < 0.6 * wide + across / 2:
+        raise ValueError(f"{say} with an actuator {wide:g} mm wide has to be at least {0.6 * wide + across / 2:.0f} mm high, not {high:g}")
     found = _straight(run, near)
     if found is None:
         raise ValueError(f"{say} needs a straight, and this run has none left")
@@ -538,7 +551,7 @@ def valve(run, v, size, standard):
     flange = lambda p, facing: {"kind": "flange", "standard": standard, "at": p, "facing": facing, "hole": hole, "size": size, "length": neck, "bolted": True}  # noqa: E731
     parts = [{"kind": "pipe", "start": start, "end": a - way * neck}, flange(a, way),
              {"kind": "valve", "name": v["name"], "valve": v["kind"], "standard": standard, "size": size, "start": a, "end": b, "way_in": way,
-              "way_out": way, "stem": stem, "hole": hole, "length": long, "height": high},
+              "way_out": way, "stem": stem, "hole": hole, "length": long, "height": high, **({"actuator": wide} if wide else {})},
              flange(b, -way), {"kind": "pipe", "start": b + way * neck, "end": run[i]["end"]}]
     return i, [p for p in parts if p["kind"] != "pipe" or np.linalg.norm(p["end"] - p["start"]) > SAME]
 

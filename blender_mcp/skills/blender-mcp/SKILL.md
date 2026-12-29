@@ -184,12 +184,16 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     wall, floor, roof or covering, `"hole_margin_mm": 25` cuts a round hole with that much clear all round (without it, or an `opening`
     of your own, it is a warning). Only plain, straight pipe can go through: a bend, flange or valve inside the wall stops the job.
     Ask before cutting: holes in load-bearing walls and floors are the engineer's decision, and fire sealing isn't modelled. The job writes `pipes.csv` (cut lengths, bends, tees, reducers, flanges, valves by name).
-    `valves`: `[{"name": "V-101", "kind": "gate", "near_mm": [x, y, z]}]` (`gate`, `globe`, `ball` or `check`; model XY, height above the
+    `valves`: `[{"name": "V-101", "kind": "gate", "near_mm": [x, y, z]}]` (`gate`, `globe`, `ball`, `check` or `control`; model XY, height above the
     storey) bolts each between two flanges in the straight nearest to that point. The handle points up, or along +X on a riser; turn it
     with `stem` (`"-y"`) when it is in the way. The length over the flanges is the standard one for its kind; the **height is a rough
     guess**, so ask for the maker's `height_mm` (and `length_mm`) when space is tight, and say so when you used the default. A valve
     needs its length plus two flanges of straight pipe: `check_job` or the run says how much and where it can go. Put valves only where
     the user wants them. A check valve's direction isn't modelled: tell the user.
+    A `control` valve has an actuator (`actuator_mm` wide: a guess unless given). For a **control station** use one field instead of five valves and a second pipe:
+    `"stations": [{"name": "FV-101", "near_mm": [x, y, z], "along": "+x", "bypass": "+y"}]` gives the control valve, block valves FV-101-1 and -2, and the pipe
+    "FV-101 bypass" with globe valve FV-101-3. `along`: the way the pipe runs there; `bypass`: a free side, not where the actuator points (up, or +X on a riser: `stem`).
+    About 2 m of straight in DN80. In a P&ID, send its signal to the control valve's name. `jobs/examples/demo-control-station-r1.json`.
     `"supports": {}` holds the run up: posts on the floor, clamps hung from a slab, roof or beam, or brackets on a wall within 1 m, whichever is
     shortest at each place. `from` (`floor`, `above`, `wall`) keeps to one kind; `spacing_mm` is the most pipe between two supports, half of
     it to an open end (left out: a published table for steel pipe with water). They go on level, plain pipe with a clear way to what holds
@@ -199,7 +203,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     Keep free space with `validation.clearance`. Sizes and routes are the user's; say that this checks fit and connection, not
     pressure, flow, stress or the strength of supports. Examples:
     `jobs/examples/demo-plant-room-r1.json`, `demo-plant-room-r2.json` with reducers, `demo-plant-room-r3.json` with valves, `demo-plant-room-r4.json` with holes cut by the pipes, `demo-plant-room-r5.json` with a diagonal, `demo-plant-room-r6.json` with supports, and `demo-plant-room-r7.json` round two columns.
-  Not covered: other valves (butterfly, safety, control) and their actuators, a change of size halfway along a line or at an open end, supports on risers, pipe guides and anchors, sloping pipes, insulation, beams rolled about their own line, curved or notched over a support, spiral and winding stairs, curved ramps, handrails fixed to walls, other railing styles, dormers in roofs made of layers or wider than their slope, eyebrow and hipped dormers, wings with another pitch or eaves height,
+  Not covered: butterfly and safety valves, control valves smaller than their line, a change of size halfway along a line or at an open end, supports on risers, pipe guides and anchors, sloping pipes, insulation, beams rolled about their own line, curved or notched over a support, spiral and winding stairs, curved ramps, handrails fixed to walls, other railing styles, dormers in roofs made of layers or wider than their slope, eyebrow and hipped dormers, wings with another pitch or eaves height,
   curved slabs and walls curved in height. Say so rather than faking them.
 - `api` feature = any `ifcopenshell.api.<module>.<function>` in IfcOpenShell **0.9**, for what the ops don't cover
   (other profiles, material layers, types, MEP, relationships). Before writing one, read the

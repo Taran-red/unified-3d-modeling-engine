@@ -276,6 +276,33 @@ def test_a_small_plant_with_a_way_back_and_a_control_valve_on_a_branch():
     assert pidcheck.problems(sheet(want)[0].documentElement, want) == []
 
 
+def station(back=False):
+    """A pump's line with a control valve between two others, and a bypass round them that leaves it and comes back to it."""
+    ends = ("to", "from") if back else ("from", "to")
+    a, b = ({**tee("P-3"), "end": e} for e in ends)
+    return {"equipment": kinds(V_1="vessel", P_1="pump", V_2="vessel"), "instruments": [{"tag": "FT-1", "place": "field"}, {"tag": "FIC-1", "place": "dcs"}],
+            "signals": [{"from": "FT-1", "to": "FIC-1", "kind": "electric"}, {"from": "FIC-1", "to": "FV-1", "kind": "pneumatic"}],
+            "lines": [line("P-1", "V-1", "P-1", "HV-1"), line("P-2", "P-1", "V-2", "CV-1", tap("FT-1"), a, "HV-2", "FV-1", "HV-3", b),
+                      line("P-3", {"line": "P-2"}, {"line": "P-2"}, "GV-4", tag="FV-1 bypass DN80")]}
+
+
+@pytest.mark.parametrize("back", [False, True])
+def test_a_bypass_leaves_its_line_and_comes_back_to_it(back):
+    want = station(back)
+    root = sheet(want)[0].documentElement
+    assert pidcheck.problems(root, want) == []
+    said = pidcheck.problems(root, station(not back))  # it flows the other way
+    assert any("P-2 carries" in p for p in said), said
+
+
+def test_a_bypass_without_anything_on_it_and_two_of_them():
+    want = station()
+    want["lines"][2]["parts"] = []
+    want["lines"][1]["parts"] += [{**tee("P-4"), "end": "from"}, {"kind": "gate", "tag": "HV-9"}, {**tee("P-4"), "end": "to"}]
+    want["lines"].append(line("P-4", {"line": "P-2"}, {"line": "P-2"}, "GV-9"))
+    assert pidcheck.problems(sheet(want)[0].documentElement, want) == []
+
+
 def distillation():
     """A column with its condenser, drum and two pumps; the condenser takes four lines, two on its tube side and two on its shell side."""
     open_, tube, shell = {"sheet": "Open end"}, {"equipment": "E-101", "side": "tube"}, {"equipment": "E-101", "side": "shell"}

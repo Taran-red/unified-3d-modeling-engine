@@ -178,7 +178,7 @@ def _shape(el, spots, what, kind):
             here = verts[np.abs((verts - p) @ way) < 2]
             sizes.append(np.linalg.norm(here - p, axis=1).max() if len(here) else 0)
         return {"big": int(sizes[1] > sizes[0])}
-    called = next((v for v in ("gate", "globe", "ball", "check") if v in what.lower()), "valve")
+    called = next((v for v in ("gate", "globe", "ball", "check", "control") if v in what.lower()), "valve")
     off = verts - (spots[0] + spots[1]) / 2
     off = off - (off @ way)[:, None] * way
     far = np.linalg.norm(off, axis=1)
@@ -429,8 +429,11 @@ def lay_out(line, stretch):
                         if np.linalg.norm(up) < 0.3 or abs(turn(unit(up), unit(b - a))) < 0.15:
                             raise Full(f"the stem of {p['name']} would lie on its pipe")
                         top, bar = m + 6.5 * unit(up), 2.0 * unit(b - a)
-                        one["paths"] += [("stem", [m, top], "L"), ("wheel", [top - bar, top + bar], "L")]
-                        d.add(pipes=[(m, top), (top - bar, top + bar)])
+                        wheel = [top - bar, top + bar]
+                        if p["valve"] == "control":  # its actuator: a half circle on the stem
+                            wheel = [top + 1.25 * bar * math.cos(t) + 2.5 * unit(up) * math.sin(t) for t in np.linspace(math.pi, 0, 13)]
+                        one["paths"] += [("stem", [m, top], "L"), ("wheel", wheel, "Z" if len(wheel) > 2 else "L")]
+                        d.add(pipes=[(m, top), *zip(wheel, wheel[1:])])
         legs += [(p["guid"], *leg) for leg in mine]
         items.append(("piece", one))
         d.add(pipes=[(a, b) for a, b, *_ in mine])

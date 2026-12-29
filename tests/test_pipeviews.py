@@ -1,5 +1,6 @@
 """Names of pipes and valves on elevations and sections: what a view shows of them (pipeviews.py), where the names go, and the verifier's
 own picture of the view (pipeplancheck.py). Plain geometry, no Blender. A view looks down its third axis: right, up, towards the viewer."""
+import math
 import sys
 import time
 from pathlib import Path
@@ -97,6 +98,30 @@ def test_a_valve_s_name_stands_right_beside_it_and_level():
     dx = max(40 - got["at"][0], got["at"][0] - 46, 0) - pp.wide("V-1") / 2
     dy = max(40 - got["at"][1], got["at"][1] - 44, 0) - pp.HIGH
     assert max(dx, dy) == pytest.approx(pp.GAP, abs=0.8)
+
+
+@pytest.mark.parametrize("name", ["V-1", "FV-201-1", "FV-201-1-BYPASS"])
+def test_the_middle_of_a_long_name_stays_near_its_valve_or_a_line_points_at_it(name):
+    box, wall = (40, 40, 43, 44), [(0, 46.2), (90, 46.2), (90, 60), (0, 60)]  # no room under it, nor right over it
+    got, = pp.place([valve(name, *box)], [], [], [wall, [(0, 30), (90, 30), (90, 38.4), (0, 38.4)]])
+    (x, y), (x0, y0, x1, y1) = got["at"], box
+    assert got["leader"] or math.hypot(max(x0 - x, x - x1, 0), max(y0 - y, y - y1, 0)) <= 4.5
+
+
+def test_the_name_of_a_short_pipe_stays_near_it():
+    stub = {"text": "FV-201 bypass DN80", "guid": "b", "straights": [((40, 40), (43, 40), 0.5)], "spots": []}
+    got, = pp.place([stub], [], [], [[(43.5, 20), (90, 20), (90, 60), (43.5, 60)]])  # the only room is to its left
+    assert got["leader"] or 40 - got["at"][0] <= 4.5
+
+
+def test_a_pipe_s_name_isn_t_put_under_a_valve_of_another_line():
+    pipe = {"text": "P-2 DN80", "guid": "p2", "straights": [((40, 40), (56, 40), 0.5)], "spots": []}
+    theirs = {**valve("FV-1", 45, 37, 51, 43), "line": "p1"}  # it stands behind the pipe and shows above and below it
+    got = pp.place([pipe, theirs], [], [], [])[0]
+    x, y = got["at"]
+    assert got["leader"] or math.hypot(max(45 - x, x - 51, 0), max(37 - y, y - 43, 0)) > abs(y - 40) - 0.5
+    own = pp.place([pipe, {**theirs, "line": "p2"}], [], [], [])[0]  # its own valve is no matter
+    assert abs(own["at"][0] - 48) < 3
 
 
 def test_the_names_of_two_valves_on_a_riser_can_t_be_mixed_up():

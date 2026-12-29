@@ -11,7 +11,8 @@ def netlist(runs, asked, name_of, kind_of):
     element, or None), "sides": which side of an exchanger they meet ("tube", "shell") where it is known, "pieces": [{"kind", "el", ...}] in order}]; name_of, kind_of: an element's name, and what a P&ID draws it as (None: a box)."""
     asked = asked if isinstance(asked, dict) else {}
     tees = {p["el"]: r["name"] for r in runs for p in r["pieces"] if p["kind"] == "tee"}
-    branch = {el: r["name"] for r in runs for el in r["meets"] if el in tees}
+    branch = {el: {"kind": "tee", "line": r["name"], **({"end": end} if len({tees.get(m) for m in r["meets"]}) == 1 else {})}  # both ends on one line: a bypass
+              for r in runs for el, end in zip(r["meets"], ("from", "to")) if el in tees}
     looks = {t: {"kind": v} if isinstance(v, str) else v for t, v in asked.get("equipment", {}).items()}
     control, equipment, lines = set(asked.get("control_valves", [])), {}, []
     for r in runs:
@@ -31,7 +32,7 @@ def netlist(runs, asked, name_of, kind_of):
             if p["kind"] == "valve":
                 parts.append({"kind": "control" if p["name"] in control else p["valve"], "tag": p["name"]})
             elif p["kind"] == "tee" and p["el"] in branch:
-                parts.append({"kind": "tee", "line": branch[p["el"]]})
+                parts.append(dict(branch[p["el"]]))
             elif p["kind"] == "reducer":
                 parts.append({"kind": "reducer", "tag": " x ".join(s["name"] for s in sorted(p["sizes"], key=lambda s: -s["dn"]))})
         lines.append({"name": r["name"], "tag": r["tag"] or "", "from": ends[0], "to": ends[1], "parts": parts})

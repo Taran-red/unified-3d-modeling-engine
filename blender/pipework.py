@@ -31,7 +31,7 @@ from elements import OPENING_PAD_MM, contain, declare_radians, model_units, num,
 RUNS = {}  # GlobalId of a run's system -> its numbers and the GlobalIds of its pieces, in order
 KINDS = {"pipe": ("Segment", "RIGIDSEGMENT"), "bend": ("Fitting", "BEND"), "tee": ("Fitting", "JUNCTION"), "flange": ("Fitting", "CONNECTOR"),
          "reducer": ("Fitting", "TRANSITION")}
-VALVES = {"gate": "ISOLATING", "globe": "REGULATING", "ball": "ISOLATING", "check": "CHECK"}
+VALVES = {"gate": "ISOLATING", "globe": "REGULATING", "ball": "ISOLATING", "check": "CHECK", "control": "REGULATING"}
 
 
 def members(system):
@@ -102,7 +102,7 @@ def _disc(ifc, p, size, first=0.0, **placed):
 
 def _valve(ifc, p):
     """A valve's shape, true in its length, flanges and height only: a barrel between two flanges and a bonnet, with a handwheel (gate,
-    globe), a lever along the pipe (ball) or a cover (check). Its stem is along the piece's own X."""
+    globe), a lever along the pipe (ball), a cover (check) or a yoke with a round actuator (control). Its stem is along the piece's own X."""
     u = lambda v: float(model_units(ifc, v))  # noqa: E731
     size, long, high = p["size"], p["length"], p["height"]
     across, thick, circle, _, hole, _, _ = piping.FLANGES[p["standard"]][size["dn"]]
@@ -117,6 +117,12 @@ def _valve(ifc, p):
     if p["valve"] == "check":
         return [*solids, _push(ifc, rod(wide), high - top - bore, at=(bore, 0, long / 2), **out),
                 _push(ifc, rod(1.25 * wide), top, at=(high - top, 0, long / 2), **out)]
+    if p["valve"] == "control":
+        case, rim = 0.5 * p["actuator"], 0.3 * p["actuator"]
+        return [*solids, _push(ifc, rod(wide), 0.4 * high - bore, at=(bore, 0, long / 2), **out),
+                _push(ifc, rod(0.35 * wide), high - rim - 0.4 * high, at=(0.4 * high, 0, long / 2), **out),
+                _push(ifc, rod(0.8 * case), rim, at=(high - rim, 0, long / 2), **out),
+                _push(ifc, rod(case), 0.2 * rim, at=(high - 0.6 * rim, 0, long / 2), **out)]
     neck = 0.65 * high
     solids += [_push(ifc, rod(wide), neck - bore, at=(bore, 0, long / 2), **out),
                _push(ifc, rod(0.3 * wide), high - top - neck, at=(neck, 0, long / 2), **out)]
@@ -308,7 +314,7 @@ def pipe(ifc, res, body, f):
         asked_valves = []
         for v in f.get("valves", []):
             asked = {"name": v["name"], "kind": v["kind"], "near": _point(res, v["near_mm"]) + [0, 0, floor], "stem": piping.FACINGS.get(v.get("stem")),
-                     **{k: num(res, v[f"{k}_mm"]) for k in ("length", "height") if f"{k}_mm" in v}}
+                     **{k: num(res, v[f"{k}_mm"]) for k in ("length", "height", "actuator") if f"{k}_mm" in v}}
             asked["standard"] = v.get("flange") or f.get("flange") or a["flange"] or b["flange"] or "PN16"
             asked_valves.append(asked)
             i, new = piping.valve(parts, asked, size, asked["standard"])

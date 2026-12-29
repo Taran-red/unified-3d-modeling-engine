@@ -14,6 +14,7 @@ HIGH = 0.4 * TEXT  # half the height of the words
 GAP = 0.6  # paper: between a pipe and the words beside it
 REACH = 40.0  # paper: how far from its pipe a label may stand
 LEADER_FROM = 3.0  # paper: farther than this from its pipe, a label gets a line to it
+MIDDLE = 4.0  # paper: without a line to it, the middle of a name stands no farther from its pipe or valve than this
 MOST = 40  # letters
 CSS = """
 .blender-mcp-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
@@ -425,12 +426,17 @@ def place(runs, solids, lines, taken):
         half, best = wide(run["text"]) / 2, None
         others = [s for i, o in enumerate(runs) if i != n and ("line" not in run or o.get("guid") != run["line"]) for s in (*o["straights"], *o.get("slivers", ()))]
         mine, boxes = run.get("boxes", ()), [b for i, o in enumerate(runs) if i != n for b in o.get("boxes", ())]
+        theirs = [b for o in runs if not mine and "line" in o and o["line"] != run.get("guid") for b in o["boxes"]]  # valves of other lines
         shapes = [o["shape"] for i, o in enumerate(runs) if i != n and "shape" in o]
         costs, ats, ways, offs, ons = _tries(run)
         tree = shapely.STRtree(taken)
         for i, words in _free(costs, ats, ways, offs, half, others, tree, solid, lambda: best and best[0]):
             cost, at, way, off, on = float(costs[i]), ats[i], ways[i], float(offs[i]), ons[i]
             led = off > LEADER_FROM
+            if not led and run.get("body") is None:
+                own = min((_away(at, b) for b in mine), default=None) if mine else min((float(_from(at[None], a, b)[0]) - r for a, b, r in run["straights"]), default=0.0)
+                if own > MIDDLE or any(_away(at, b) < own + 0.5 for b in theirs):
+                    continue
             if mine and not led and any(_away(at, b) < min(_away(at, m) for m in mine) + 0.5 for b in boxes):
                 continue  # it would read as the other valve's
             if mine and any(words.distance(shapely.LineString((a, b))) < r for o in runs for a, b, r in o["straights"]):
