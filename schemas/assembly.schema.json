@@ -1,0 +1,768 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Blender MCP assembly job",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "job_id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+  },
+  "document_type": {
+   "const": "assembly"
+  },
+  "units": {
+   "const": "mm"
+  },
+  "description": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 2000
+  },
+  "parameters": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/num"
+   },
+   "description": "Numbers with names. A later one may use the earlier ones: {\"expr\": \"seat + 2*wall\"}."
+  },
+  "assembly": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    },
+    "number": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "dependencies": {
+   "type": "object",
+   "maxProperties": 32,
+   "propertyNames": {
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+   },
+   "additionalProperties": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "const": "step"
+       },
+       "job": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+       },
+       "sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       }
+      },
+      "required": [
+       "kind",
+       "job"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "kind": {
+        "const": "step"
+       },
+       "path": {
+        "type": "string",
+        "minLength": 1
+       },
+       "sha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       }
+      },
+      "required": [
+       "kind",
+       "path"
+      ]
+     }
+    ]
+   }
+  },
+  "parts": {
+   "type": "object",
+   "minProperties": 1,
+   "maxProperties": 200,
+   "propertyNames": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 60
+   },
+   "additionalProperties": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+       },
+       "number": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "material": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "density_kg_m3": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      },
+      "required": [
+       "from"
+      ],
+      "description": "The solid of a dependency: a verified part job or a STEP file."
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "features": {
+        "type": "array",
+        "minItems": 1
+       },
+       "number": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "material": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "density_kg_m3": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "required": [
+         "name"
+        ]
+       }
+      },
+      "required": [
+       "features"
+      ],
+      "description": "A part drawn here, with the features of a part job."
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "standard": {
+        "type": "string",
+        "minLength": 4,
+        "maxLength": 10,
+        "description": "ISO 4014, ISO 4017, ISO 4762, ISO 4032, ISO 7089, or a deep groove ball bearing such as 6208."
+       },
+       "thread": {
+        "enum": [
+         "M3",
+         "M4",
+         "M5",
+         "M6",
+         "M8",
+         "M10",
+         "M12",
+         "M16",
+         "M20",
+         "M24",
+         "M30"
+        ]
+       },
+       "length_mm": {
+        "$ref": "#/$defs/num"
+       }
+      },
+      "required": [
+       "standard"
+      ]
+     }
+    ]
+   }
+  },
+  "steps": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 500,
+   "items": {
+    "oneOf": [
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "op": {
+        "const": "place"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "of": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "at_mm": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "$ref": "#/$defs/num"
+        }
+       },
+       "turn_deg": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "x": {
+          "$ref": "#/$defs/num"
+         },
+         "y": {
+          "$ref": "#/$defs/num"
+         },
+         "z": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "description": "About the assembly's x, then y, then z."
+       }
+      },
+      "required": [
+       "op",
+       "name",
+       "of"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "op": {
+        "const": "mate"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "of": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "mates": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "items": {
+         "$ref": "#/$defs/mate"
+        }
+       },
+       "turn_deg": {
+        "$ref": "#/$defs/num",
+        "description": "Turn it by this about the one axis that the mates leave free, from the place that turns it least; anticlockwise when that axis (x+, y+ or z+ of the assembly) points at you."
+       }
+      },
+      "required": [
+       "op",
+       "name",
+       "of",
+       "mates"
+      ]
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "op": {
+        "const": "bolt"
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "screw": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "holes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "along": {
+          "enum": [
+           "x",
+           "y",
+           "z"
+          ]
+         },
+         "diameter_mm": {
+          "$ref": "#/$defs/num"
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+         }
+        },
+        "required": [
+         "item",
+         "along",
+         "diameter_mm",
+         "count"
+        ],
+        "description": "The holes it goes through: all round holes of this size along this axis of the item. count must match."
+       },
+       "head_on": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "face": {
+          "$ref": "#/$defs/face"
+         }
+        },
+        "required": [
+         "item",
+         "face"
+        ]
+       },
+       "washer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "nut": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "part": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "item": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "face": {
+          "$ref": "#/$defs/face"
+         },
+         "washer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "part",
+         "item",
+         "face"
+        ]
+       }
+      },
+      "required": [
+       "op",
+       "name",
+       "screw",
+       "holes",
+       "head_on"
+      ],
+      "description": "A screw in each hole, its head (and washer) on a face; with nut: washer and nut on the other side. Without a nut it must reach a threaded hole."
+     }
+    ]
+   }
+  },
+  "outputs": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "model": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}\\.step$"
+    }
+   },
+   "required": [
+    "model"
+   ]
+  },
+  "validation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "may_clash": {
+     "type": "array",
+     "maxItems": 50,
+     "items": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      }
+     },
+     "description": "Pairs of items that may be in each other, such as a press fit."
+    },
+    "gaps": {
+     "type": "array",
+     "maxItems": 100,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "between": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        }
+       },
+       "mm": {
+        "$ref": "#/$defs/num"
+       },
+       "at_least_mm": {
+        "$ref": "#/$defs/num"
+       }
+      },
+      "required": [
+       "between"
+      ]
+     }
+    },
+    "count": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "description": "How many of a part there must be: {\"M12 nut\": 8}."
+    },
+    "size_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "mass_kg": {
+     "$ref": "#/$defs/num"
+    }
+   }
+  }
+ },
+ "required": [
+  "schema_version",
+  "job_id",
+  "document_type",
+  "units",
+  "description",
+  "assembly",
+  "parts",
+  "steps",
+  "outputs"
+ ],
+ "$defs": {
+  "num": {
+   "description": "A number, {\"param\": name}, or {\"expr\": \"seat + 2*wall\"} with the job's parameters.",
+   "oneOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "param": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "param"
+     ]
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "expr": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "expr"
+     ]
+    }
+   ]
+  },
+  "face": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "$ref": "#/$defs/num"
+    },
+    "y": {
+     "$ref": "#/$defs/num"
+    },
+    "z": {
+     "$ref": "#/$defs/num"
+    },
+    "side": {
+     "enum": [
+      "+",
+      "-"
+     ],
+     "description": "Which way the face looks out; only needed when the part has faces looking both ways there."
+    }
+   },
+   "minProperties": 1,
+   "description": "A flat face of the part, by where it is in the part's own coordinates: {\"z\": 40}."
+  },
+  "axis": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "along": {
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ]
+    },
+    "at_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     },
+     "description": "The other two coordinates, in the order x, y, z. Left out: [0, 0]."
+    }
+   },
+   "required": [
+    "along"
+   ],
+   "description": "The middle line of a round hole or shaft, in the part's own coordinates."
+  },
+  "mate": {
+   "oneOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "face": {
+       "$ref": "#/$defs/face"
+      },
+      "against": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "face": {
+         "$ref": "#/$defs/face"
+        }
+       },
+       "required": [
+        "item",
+        "face"
+       ]
+      },
+      "gap_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "face",
+      "against"
+     ],
+     "description": "Two faces that look at each other, touching or gap_mm apart."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "face": {
+       "$ref": "#/$defs/face"
+      },
+      "level_with": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "face": {
+         "$ref": "#/$defs/face"
+        }
+       },
+       "required": [
+        "item",
+        "face"
+       ]
+      },
+      "offset_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "face",
+      "level_with"
+     ],
+     "description": "Two faces that look the same way, in one plane or offset_mm further out."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "axis": {
+       "$ref": "#/$defs/axis"
+      },
+      "in_line_with": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "axis": {
+         "$ref": "#/$defs/axis"
+        }
+       },
+       "required": [
+        "item",
+        "axis"
+       ]
+      },
+      "flip": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "axis",
+      "in_line_with"
+     ],
+     "description": "Two middle lines in one line. flip: the other way round, when no face says which way."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "way": {
+       "enum": [
+        "x+",
+        "x-",
+        "y+",
+        "y-",
+        "z+",
+        "z-"
+       ]
+      },
+      "same_way_as": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "way": {
+         "enum": [
+          "x+",
+          "x-",
+          "y+",
+          "y-",
+          "z+",
+          "z-"
+         ]
+        }
+       },
+       "required": [
+        "item",
+        "way"
+       ]
+      }
+     },
+     "required": [
+      "way",
+      "same_way_as"
+     ],
+     "description": "A direction of the part along one of another item: stops it from turning."
+    }
+   ]
+  }
+ }
+}

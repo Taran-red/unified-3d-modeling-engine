@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-bearing-unit-r1",
+  "document_type": "assembly",
+  "units": "mm",
+  "description": "A bearing unit put together: base plate, flanged housing, 6208 ball bearing, shaft with a shoulder, and cover, with their bolts, washers and nuts. Sizes only: nothing is calculated for strength or bearing life.",
+  "parameters": {"plate": 20, "flange": 15, "high": 40, "deep": 18, "cover": 8},
+  "assembly": {"name": "Bearing unit", "number": "BU-6208"},
+  "parts": {
+    "Base plate": {"number": "BU-01", "material": {"name": "S235JR", "density_kg_m3": 7850}, "features": [
+      {"op": "extrude", "name": "Plate", "on": "xy", "from_mm": 0, "to_mm": {"param": "plate"}, "shapes": [{"rect_mm": [220, 160], "corner_mm": 10}]},
+      {"op": "hole", "name": "Shaft", "on": "xy", "from_mm": {"param": "plate"}, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 70, "through": true},
+      {"op": "hole", "name": "Housing bolts", "on": "xy", "from_mm": {"param": "plate"}, "into": "-", "grid": {"count": [2, 2], "step_mm": [100, 100]}, "for": "M12", "through": true},
+      {"op": "hole", "name": "Floor bolts", "on": "xy", "from_mm": {"param": "plate"}, "into": "-", "grid": {"count": [2, 2], "step_mm": [190, 130]}, "for": "M10", "through": true}]},
+    "Housing": {"number": "BU-02", "material": {"name": "EN-GJL-250", "density_kg_m3": 7200}, "features": [
+      {"op": "extrude", "name": "Flange", "on": "xy", "from_mm": 0, "to_mm": {"param": "flange"}, "shapes": [{"rect_mm": [130, 130], "corner_mm": 15}]},
+      {"op": "extrude", "name": "Boss", "on": "xy", "from_mm": 0, "to_mm": {"param": "high"}, "shapes": [{"circle_mm": 104}]},
+      {"op": "extrude", "name": "Seat", "mode": "cut", "on": "xy", "from_mm": {"expr": "high - deep"}, "to_mm": {"param": "high"}, "shapes": [{"circle_mm": 80}]},
+      {"op": "hole", "name": "Shaft", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 62, "through": true},
+      {"op": "hole", "name": "Flange bolts", "on": "xy", "from_mm": {"param": "flange"}, "into": "-", "grid": {"count": [2, 2], "step_mm": [100, 100]}, "for": "M12", "through": true},
+      {"op": "hole", "name": "Cover screws", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "ring": {"count": 4, "diameter_mm": 92}, "thread": "M6", "thread_mm": 12, "depth_mm": 16}]},
+    "Shaft": {"number": "BU-03", "material": {"name": "C45", "density_kg_m3": 7850}, "features": [
+      {"op": "extrude", "name": "Shoulder", "on": "xy", "from_mm": 0, "to_mm": 30, "shapes": [{"circle_mm": 50}]},
+      {"op": "extrude", "name": "Journal", "on": "xy", "from_mm": 0, "to_mm": 110, "shapes": [{"circle_mm": 40}]},
+      {"op": "chamfer", "name": "End", "size_mm": 1.5, "edges": {"circle_mm": 40, "at": {"z": 110}}, "count": 1}]},
+    "Cover": {"number": "BU-04", "material": {"name": "S235JR", "density_kg_m3": 7850}, "features": [
+      {"op": "extrude", "name": "Disc", "on": "xy", "from_mm": 0, "to_mm": {"param": "cover"}, "shapes": [{"circle_mm": 104}]},
+      {"op": "hole", "name": "Shaft", "on": "xy", "from_mm": {"param": "cover"}, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 62, "through": true},
+      {"op": "hole", "name": "Screws", "on": "xy", "from_mm": {"param": "cover"}, "into": "-", "ring": {"count": 4, "diameter_mm": 92}, "for": "M6", "through": true}]},
+    "Bearing": {"standard": "6208"},
+    "Cover screw": {"standard": "ISO 4762", "thread": "M6", "length_mm": 16},
+    "Housing bolt": {"standard": "ISO 4014", "thread": "M12", "length_mm": 55},
+    "M12 washer": {"standard": "ISO 7089", "thread": "M12"},
+    "M12 nut": {"standard": "ISO 4032", "thread": "M12"}
+  },
+  "steps": [
+    {"op": "place", "name": "Base plate", "of": "Base plate"},
+    {"op": "mate", "name": "Housing", "of": "Housing", "mates": [
+      {"face": {"z": 0}, "against": {"item": "Base plate", "face": {"z": {"param": "plate"}}}},
+      {"axis": {"along": "z"}, "in_line_with": {"item": "Base plate", "axis": {"along": "z"}}},
+      {"axis": {"along": "z", "at_mm": [50, 50]}, "in_line_with": {"item": "Base plate", "axis": {"along": "z", "at_mm": [50, 50]}}}]},
+    {"op": "mate", "name": "Bearing", "of": "Bearing", "mates": [
+      {"face": {"z": 0}, "against": {"item": "Housing", "face": {"z": {"expr": "high - deep"}}}},
+      {"axis": {"along": "z"}, "in_line_with": {"item": "Housing", "axis": {"along": "z"}}}]},
+    {"op": "mate", "name": "Shaft", "of": "Shaft", "mates": [
+      {"face": {"z": 30}, "against": {"item": "Bearing", "face": {"z": 0}}},
+      {"axis": {"along": "z"}, "in_line_with": {"item": "Bearing", "axis": {"along": "z"}}}]},
+    {"op": "mate", "name": "Cover", "of": "Cover", "mates": [
+      {"face": {"z": 0}, "against": {"item": "Housing", "face": {"z": {"param": "high"}}}},
+      {"axis": {"along": "z"}, "in_line_with": {"item": "Housing", "axis": {"along": "z"}}},
+      {"way": "x+", "same_way_as": {"item": "Housing", "way": "x+"}}]},
+    {"op": "bolt", "name": "Housing bolt", "screw": "Housing bolt", "holes": {"item": "Housing", "along": "z", "diameter_mm": 13.5, "count": 4}, "head_on": {"item": "Housing", "face": {"z": {"param": "flange"}}},
+      "washer": "M12 washer", "nut": {"part": "M12 nut", "item": "Base plate", "face": {"z": 0}, "washer": "M12 washer"}},
+    {"op": "bolt", "name": "Cover screw", "screw": "Cover screw", "holes": {"item": "Cover", "along": "z", "diameter_mm": 6.6, "count": 4}, "head_on": {"item": "Cover", "face": {"z": {"param": "cover"}}}}
+  ],
+  "outputs": {"model": "bearing-unit.step"},
+  "validation": {
+    "count": {"Housing bolt": 4, "M12 nut": 4, "M12 washer": 8, "Cover screw": 4, "Bearing": 1},
+    "gaps": [{"between": ["Shaft", "Cover"], "mm": 11}, {"between": ["Shaft", "Housing"], "at_least_mm": 5}, {"between": ["Shaft", "Base plate"], "at_least_mm": 5}]
+  }
+}

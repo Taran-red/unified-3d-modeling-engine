@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import loops, partjob, pidasked, pipespecs, racklines, skill_index
+from . import asmjob, loops, partjob, pidasked, pipespecs, racklines, skill_index
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -656,6 +656,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
     expanded. Only a job with no problems may run, and it runs as the expanded job."""
     if isinstance(job, dict) and job.get("document_type") == "part":
         return partjob.prepare(job)
+    if isinstance(job, dict) and job.get("document_type") == "assembly":
+        return asmjob.prepare(job)
     problems = _schema_problems(job)
     if problems:
         return None, problems
@@ -694,7 +696,7 @@ def report(job, show_expanded=False) -> dict:
     """check_job's answer: the problems, and for a job with loops how many features it expands to."""
     expanded, problems = prepare(job)
     out = {"problems": problems}
-    if expanded is not None and job.get("document_type") != "part" and loops.has_loops(job):
+    if expanded is not None and job.get("document_type") not in ("part", "assembly") and loops.has_loops(job):
         out["features_after_expansion"] = len(expanded["features"])
         if show_expanded:
             out["expanded_features"] = expanded["features"]

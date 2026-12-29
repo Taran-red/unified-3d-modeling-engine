@@ -38,7 +38,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/piping.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
-          "blender_mcp/partjob.py", "sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
+          "blender_mcp/partjob.py", "sidecar/make_part.py", "blender_mcp/asmjob.py", "blender_mcp/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py"]
 
 
@@ -65,6 +65,10 @@ def resolve_dependencies(job: dict) -> tuple[dict, dict]:
                 continue
             prior_job = read(prior / "verified" / "job.json")
             src = prior / "verified" / prior_job["outputs"]["model"]
+            if pinned["document_type"] == "assembly" and "part" in prior_job:  # a part keeps the material and number it was made with
+                for p in pinned["parts"].values():
+                    if p.get("from") == name:
+                        p.update({k: v for k, v in prior_job["part"].items() if k in ("material", "number") and k not in p})
         else:
             src = Path(dep["path"]).expanduser()
             if not src.is_absolute():
@@ -156,7 +160,7 @@ def stage_inputs(folder: Path, job: dict, sources: dict, progress) -> None:
         shutil.copyfile(src, target)
         if sha(target) != dep["sha256"]:
             raise ValueError(f"staged copy of '{name}' does not match its sha256")
-        if dep["kind"] == "step":
+        if dep["kind"] == "step" and job["document_type"] not in CAD:
             progress(stage=f"sidecar {name}")
             run = subprocess.run([sys.executable, "-I", str(ROOT / "sidecar" / "step_to_ifc.py"), str(target),
                                   str(inputs / name), src.name], capture_output=True, timeout=SIDECAR_TIMEOUT, stdin=subprocess.DEVNULL,
@@ -184,8 +188,10 @@ def place_exact(folder: Path, exported: dict, name: str) -> str | None:
     return shorten(run.stderr.decode(errors="replace")[-800:]) if run.returncode else None
 
 
-def part_command(script, attempt):
-    """A part needs no Blender: the CAD kernel is in our own Python."""
+CAD = {"part": ("make_part.py", "check_part.py"), "assembly": ("make_assembly.py", "check_assembly.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
+
+
+def cad_command(script, attempt):
     return [sys.executable, "-I", str(ROOT / "sidecar" / script), str(attempt)]
 
 
@@ -195,6 +201,8 @@ def declared_outputs(job):
     if job["document_type"] == "part":
         return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
             ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
+    if job["document_type"] == "assembly":
+        return ["parts.csv"]
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
@@ -274,7 +282,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
     except Rejected as exc:
         return {"job_id": job["job_id"], "status": "rejected", "problems": exc.problems}
     fingerprint = digest(pinned)
-    part = pinned["document_type"] == "part"
+    cad = CAD.get(pinned["document_type"])
     _state.RUNS.mkdir(exist_ok=True)
     folder = job_dir(job["job_id"])
     folder.mkdir(exist_ok=True)
@@ -317,9 +325,9 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 refresh(path, state, "blocked", "budget_or_circuit_breaker", input_hash=fingerprint)
                 return summary(job["job_id"], state)
             refresh(path, state, "preflight", "host_and_inputs", input_hash=fingerprint, engine=engine)
-            if probe is None and not part:
+            if probe is None and not cad:
                 warm.prepare(2)  # worker and verifier, warming from now on; the first one also answers the host probe
-            host = {"status": "PASS"} if part else (probe or hostmod.probe)()
+            host = {"status": "PASS"} if cad else (probe or hostmod.probe)()
             if host.get("status") != "PASS":
                 refresh(path, state, "blocked", "host_precondition", host=host)
                 return summary(job["job_id"], state)
@@ -345,7 +353,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 return summary(job["job_id"], state)
             t1 = time.time()
             try:
-                code, timed_out = bounded(part_command("make_part.py", attempt) if part else hostmod.blender_command(ROOT / "blender" / "worker.py", attempt),
+                code, timed_out = bounded(cad_command(cad[0], attempt) if cad else hostmod.blender_command(ROOT / "blender" / "worker.py", attempt),
                                           attempt / "worker.log", worker_timeout, progress)
             except NotStarted as exc:
                 return not_started(exc)
@@ -389,7 +397,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 except Exception as exc:  # the verifier's dxf check fails and passes this on
                     atomic(attempt / "dxf_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
             try:
-                vcode, vtimed = bounded(part_command("check_part.py", attempt) if part else hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
+                vcode, vtimed = bounded(cad_command(cad[1], attempt) if cad else hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
                                         attempt / "verify.log", verify_timeout, progress)
             except NotStarted as exc:
                 return not_started(exc)

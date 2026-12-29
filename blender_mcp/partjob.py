@@ -38,6 +38,11 @@ def _said(err):
                     return [w for s in subs for w in _said(s)]
             ops = ", ".join(b["properties"]["op"]["const"] for b in err.validator_value)
             return [f"{'/'.join(map(str, err.absolute_path))}: unknown op {err.instance['op']!r} (ops: {ops})"]
+        if set(err.instance) - {"param", "expr"}:  # the kind most likely meant: the one with the fewest things wrong
+            kinds = {}
+            for sub in err.context:
+                kinds.setdefault(sub.relative_schema_path[0], []).append(sub)
+            return [w for s in min(kinds.values(), key=lambda subs: sum(1 + len(s.message) / 1e4 for s in subs)) for w in _said(s)]
         return [f"{'/'.join(map(str, err.absolute_path))}: a number, {{\"param\": name}} or {{\"expr\": \"...\"}} belongs here"]
     if err.validator == "anyOf" and isinstance(err.instance, dict):  # true or an object: what is wrong with the object
         inner = [w for s in err.context if s.validator != "type" or s.absolute_path != err.absolute_path for w in _said(s)]
