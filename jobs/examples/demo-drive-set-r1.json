@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-drive-set-r1",
+  "document_type": "assembly",
+  "units": "mm",
+  "description": "A drive set: motor, coupling and gearbox in line on one base frame, screwed down. Motor and gearbox are outlines of bought parts with invented sizes. Nothing is calculated for power, torque or strength.",
+  "parameters": {"plate": 25, "motor_axis": 90, "gear_axis": 100, "pad": {"expr": "gear_axis - motor_axis"}, "motor_x": -170, "gap": 18, "gear_x": {"expr": "motor_x + 170 + gap + 150"}},
+  "assembly": {"name": "Drive set", "number": "DS-100"},
+  "parts": {
+    "Base frame": {"number": "DS-01", "material": {"name": "S235JR", "density_kg_m3": 7850}, "features": [
+      {"op": "extrude", "name": "Plate", "on": "xy", "from_mm": 0, "to_mm": {"param": "plate"}, "shapes": [{"rect_mm": [640, 280], "corner_mm": 12}]},
+      {"op": "extrude", "name": "Motor pad", "on": "xy", "from_mm": 0, "to_mm": {"expr": "plate + pad"}, "shapes": [{"rect_mm": [160, 190], "at_mm": [{"param": "motor_x"}, 0]}]},
+      {"op": "hole", "name": "Motor screws", "on": "xy", "from_mm": {"expr": "plate + pad"}, "into": "-", "at_mm": [[{"expr": "motor_x - 50"}, -70], [{"expr": "motor_x + 50"}, -70], [{"expr": "motor_x - 50"}, 70], [{"expr": "motor_x + 50"}, 70]], "thread": "M8", "thread_mm": 18, "depth_mm": 24},
+      {"op": "hole", "name": "Gearbox screws", "on": "xy", "from_mm": {"param": "plate"}, "into": "-", "at_mm": [[{"expr": "gear_x - 80"}, -95], [{"expr": "gear_x + 80"}, -95], [{"expr": "gear_x - 80"}, 95], [{"expr": "gear_x + 80"}, 95]], "thread": "M12", "through": true},
+      {"op": "hole", "name": "Floor bolts", "on": "xy", "from_mm": {"param": "plate"}, "into": "-", "grid": {"count": [2, 2], "step_mm": [600, 240]}, "for": "M16", "through": true}]},
+    "Motor": {"number": "Size 90", "material": {"name": "bought", "density_kg_m3": 3200}, "features": [
+      {"op": "extrude", "name": "Foot", "on": "xy", "from_mm": 0, "to_mm": 12, "shapes": [{"rect_mm": [130, 176], "corner_mm": 8}]},
+      {"op": "extrude", "name": "Body", "on": "yz", "from_mm": -120, "to_mm": 120, "shapes": [{"circle_mm": 170, "at_mm": [0, {"param": "motor_axis"}]}]},
+      {"op": "extrude", "name": "Shaft", "on": "yz", "from_mm": 100, "to_mm": 170, "shapes": [{"circle_mm": 24, "at_mm": [0, {"param": "motor_axis"}]}]},
+      {"op": "hole", "name": "Foot holes", "on": "xy", "from_mm": 12, "into": "-", "grid": {"count": [2, 2], "step_mm": [100, 140]}, "for": "M8", "through": true}]},
+    "Gearbox": {"number": "i = 10", "material": {"name": "bought", "density_kg_m3": 5200}, "features": [
+      {"op": "extrude", "name": "Foot", "on": "xy", "from_mm": 0, "to_mm": 16, "shapes": [{"rect_mm": [200, 224], "corner_mm": 12}]},
+      {"op": "extrude", "name": "Case", "on": "xy", "from_mm": 0, "to_mm": 195, "shapes": [{"rect_mm": [180, 150], "corner_mm": 20}]},
+      {"op": "extrude", "name": "Input", "on": "yz", "from_mm": -150, "to_mm": 0, "shapes": [{"circle_mm": 28, "at_mm": [0, {"param": "gear_axis"}]}]},
+      {"op": "extrude", "name": "Output", "on": "yz", "from_mm": 0, "to_mm": 170, "shapes": [{"circle_mm": 42, "at_mm": [0, {"param": "gear_axis"}]}]},
+      {"op": "hole", "name": "Foot holes", "on": "xy", "from_mm": 16, "into": "-", "grid": {"count": [2, 2], "step_mm": [160, 190]}, "for": "M12", "through": true}]},
+    "Motor hub": {"number": "DS-02", "material": {"name": "EN-GJL-250", "density_kg_m3": 7200}, "features": [
+      {"op": "extrude", "name": "Hub", "on": "yz", "from_mm": 0, "to_mm": 45, "shapes": [{"circle_mm": 80}]},
+      {"op": "hole", "name": "Bore", "on": "yz", "from_mm": 45, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 24, "through": true}]},
+    "Gearbox hub": {"number": "DS-03", "material": {"name": "EN-GJL-250", "density_kg_m3": 7200}, "features": [
+      {"op": "extrude", "name": "Hub", "on": "yz", "from_mm": 0, "to_mm": 45, "shapes": [{"circle_mm": 80}]},
+      {"op": "hole", "name": "Bore", "on": "yz", "from_mm": 45, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 28, "through": true}]},
+    "Spider": {"number": "DS-04", "material": {"name": "polyurethane", "density_kg_m3": 1200}, "features": [
+      {"op": "extrude", "name": "Disc", "on": "yz", "from_mm": 0, "to_mm": {"param": "gap"}, "shapes": [{"circle_mm": 78}]},
+      {"op": "hole", "name": "Middle", "on": "yz", "from_mm": {"param": "gap"}, "into": "-", "at_mm": [[0, 0]], "diameter_mm": 36, "through": true}]},
+    "Motor screw": {"standard": "ISO 4017", "thread": "M8", "length_mm": 30},
+    "Gearbox screw": {"standard": "ISO 4017", "thread": "M12", "length_mm": 40},
+    "M8 washer": {"standard": "ISO 7089", "thread": "M8"},
+    "M12 washer": {"standard": "ISO 7089", "thread": "M12"}
+  },
+  "steps": [
+    {"op": "place", "name": "Base frame", "of": "Base frame"},
+    {"op": "mate", "name": "Motor", "of": "Motor", "mates": [
+      {"face": {"z": 0}, "against": {"item": "Base frame", "face": {"z": {"expr": "plate + pad"}}}},
+      {"axis": {"along": "z", "at_mm": [-50, -70]}, "in_line_with": {"item": "Base frame", "axis": {"along": "z", "at_mm": [{"expr": "motor_x - 50"}, -70]}}},
+      {"axis": {"along": "z", "at_mm": [50, 70]}, "in_line_with": {"item": "Base frame", "axis": {"along": "z", "at_mm": [{"expr": "motor_x + 50"}, 70]}}}]},
+    {"op": "mate", "name": "Gearbox", "of": "Gearbox", "mates": [
+      {"face": {"z": 0}, "against": {"item": "Base frame", "face": {"z": {"param": "plate"}}}},
+      {"axis": {"along": "z", "at_mm": [-80, -95]}, "in_line_with": {"item": "Base frame", "axis": {"along": "z", "at_mm": [{"expr": "gear_x - 80"}, -95]}}},
+      {"axis": {"along": "z", "at_mm": [80, 95]}, "in_line_with": {"item": "Base frame", "axis": {"along": "z", "at_mm": [{"expr": "gear_x + 80"}, 95]}}}]},
+    {"op": "mate", "name": "Motor hub", "of": "Motor hub", "mates": [
+      {"axis": {"along": "x"}, "in_line_with": {"item": "Motor", "axis": {"along": "x", "at_mm": [0, {"param": "motor_axis"}]}}},
+      {"face": {"x": 45}, "level_with": {"item": "Motor", "face": {"x": 170}}}]},
+    {"op": "mate", "name": "Spider", "of": "Spider", "mates": [
+      {"axis": {"along": "x"}, "in_line_with": {"item": "Motor hub", "axis": {"along": "x"}}},
+      {"face": {"x": 0}, "against": {"item": "Motor hub", "face": {"x": 45}}}]},
+    {"op": "mate", "name": "Gearbox hub", "of": "Gearbox hub", "mates": [
+      {"axis": {"along": "x"}, "in_line_with": {"item": "Gearbox", "axis": {"along": "x", "at_mm": [0, {"param": "gear_axis"}]}}},
+      {"face": {"x": 0}, "against": {"item": "Spider", "face": {"x": {"param": "gap"}}}}]},
+    {"op": "bolt", "name": "Motor screw", "screw": "Motor screw", "holes": {"item": "Motor", "along": "z", "diameter_mm": 9, "count": 4}, "head_on": {"item": "Motor", "face": {"z": 12}}, "washer": "M8 washer"},
+    {"op": "bolt", "name": "Gearbox screw", "screw": "Gearbox screw", "holes": {"item": "Gearbox", "along": "z", "diameter_mm": 13.5, "count": 4}, "head_on": {"item": "Gearbox", "face": {"z": 16}}, "washer": "M12 washer"}
+  ],
+  "outputs": {"model": "drive-set.step", "drawing": {
+    "views": ["top", "left"], "sections": [{"name": "A", "across": "y", "at_mm": 0, "whole": ["Motor", "Gearbox"]}],
+    "title_block": {"drawn_by": "Blender MCP", "revision": "1"}}},
+  "validation": {
+    "count": {"Motor screw": 4, "Gearbox screw": 4, "Motor hub": 1, "Gearbox hub": 1},
+    "gaps": [{"between": ["Motor", "Gearbox"], "mm": {"param": "gap"}}]
+  }
+}

@@ -168,11 +168,16 @@ def section(solid, name, across, at):
     return out
 
 
-def picture(solid, first):
-    """The part seen from above at an angle, for whoever reads the sheet."""
+def aslant(first):
+    """A view from above at an angle, without lines yet."""
     a, b = math.radians(45), math.asin(1 / math.sqrt(3))
     stand = np.array([math.cos(a) * math.cos(b), -math.sin(a) * math.cos(b), math.sin(b)])
     right = np.array([math.sin(a), math.cos(a), 0.0])
-    out = View("picture", "", stand, right, np.cross(stand, right))
-    out.shown, _ = _seen(solid, stand, (0, 0, 1), (0, 0, 0))
+    return View("picture", "", stand, right, np.cross(stand, right))
+
+
+def picture(solid, first):
+    """The part seen from above at an angle, for whoever reads the sheet."""
+    out = aslant(first)
+    out.shown, _ = _seen(solid, out.stand, (0, 0, 1), (0, 0, 0))
     return out

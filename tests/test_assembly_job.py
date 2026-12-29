@@ -52,3 +52,11 @@ def test_what_the_maker_cannot_do_comes_back_in_words(runs):
     job["steps"][6]["holes"]["count"] = 6
     out = supervisor.run_job(job)
     assert out["status"] == "failed" and "Cover has 4 round holes of 6.6 along z, the job says 6" in out["failure"]
+
+
+def test_the_drive_set_is_made_checked_and_drawn(runs):
+    job = json.loads((ROOT / "jobs/examples/demo-drive-set-r1.json").read_text(encoding="utf-8"))
+    out = supervisor.run_job(job)
+    assert out["status"] == "verified", out
+    rows = list(csv.DictReader(open(out["files"]["parts.csv"], encoding="utf-8")))
+    assert out["measured"]["items"] == 22 == sum(int(r["Qty"]) for r in rows) and len(rows) == 10

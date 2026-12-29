@@ -1,5 +1,6 @@
 """The drawing of an assembly on a standard sheet as SVG (1 unit = 1 mm of paper): views with the overall sizes, sections in which bolts and shafts stay whole, the items drawn
 apart with the numbers of the parts list on them, and the parts list above the title block. The views themselves come from partviews.py, sizes and title block from partsheet.py."""
+import copy
 import math
 from datetime import date
 from xml.sax.saxutils import escape
@@ -14,7 +15,7 @@ import partsheet as ps
 import partviews
 
 LIST_W, ROW_H, HEAD_H = 180.0, 6.0, 7.0
-COLUMNS = (("pos", "Pos.", 10), ("qty", "Qty", 11), ("part", "Part", 55), ("number", "Number", 50), ("material", "Material", 32), ("mass", "Mass kg", 22))
+COLUMNS = (("pos", "Pos.", 10), ("qty", "Qty", 11), ("part", "Part", 55), ("number", "Number", 50), ("material", "Material", 32), ("mass", "Total kg", 22))
 BALLOON, APART, OFF = 4.0, 10.5, 9.0      # radius, from one to the next, from the drawing
 STYLES = ((1, 2.8), (-1, 2.8), (1, 1.7), (-1, 1.7), (1, 4.2), (-1, 4.2))  # hatching: which way it leans, mm between its lines
 SMALLEST = 100.0                          # mm on paper: an assembly drawn smaller than this gets larger paper, if there is any
@@ -161,6 +162,9 @@ def cut_things(things, i, at, stand, whole):
         solids = rest.solids() if rest is not None else []
         if not solids:
             continue
+        for s in things if t.axis is None else ():  # a screw fills its thread: it is drawn, not the hole
+            if s.axis is not None and s.name not in whole and s.shape.bounding_box().overlaps(box) and tuple(s.shape.bounding_box().min)[i] < at < tuple(s.shape.bounding_box().max)[i]:
+                solids = [p for q in solids for p in (q - s.shape).solids()]
         piece = Thing(t.name, t.of, solids[0] if len(solids) == 1 else Compound(solids))
         left.append(piece)
         cut.append((piece, [f for f in piece.shape.faces() if f.geom_type == GeomType.PLANE and abs(tuple(f.center())[i] - at) < 1e-6 and abs(abs(tuple(f.normal_at())[i]) - 1) < 1e-6]))
@@ -225,47 +229,86 @@ def hatch(part, area, style):
 
 # ---- the items drawn apart
 
-def apart(things, ways):
-    """{item: how far it is moved}: each away from what it sits on, clear of everything in its way. ways: {item: (the item it sits on, the way it comes off) or None}"""
+def _travel(points, way, there, gap, holes=True):
+    """How far these points must go along a way to be clear of every triangle that stands in it. there: [triangles (n, 3, 3)], holes: and out of what stands around them"""
+    way = np.asarray(way, float)
+    side = np.linalg.svd(way[None])[2][1:]
+    mine, low, blocks = shapely.MultiPoint(points @ side.T).convex_hull, (points @ way).min(), []
+    x0, y0, x1, y1 = mine.bounds
+    for other in there:
+        flat, high = other @ side.T, (other @ way).max(axis=1)
+        ahead = high > low - 1e-6
+        near = ahead & (flat.max(axis=1) > (x0, y0)).all(axis=1) & (flat.min(axis=1) < (x1, y1)).all(axis=1)
+        hit = near.copy()
+        hit[near] = shapely.area(shapely.intersection(shapely.convex_hull(shapely.multipoints(flat[near])), mine)) > 1e-6
+        if hit.any():
+            blocks.append(high[hit].max())
+        elif holes and ahead.any() and shapely.MultiPoint(flat[ahead].reshape(-1, 2)).convex_hull.contains(mine.centroid):
+            blocks.append(high[ahead].max())  # in a hole of it: out of that too, or nobody sees it
+    return max(blocks) - low + gap if blocks and max(blocks) > low - 1e-6 else 0.0
+
+
+def apart(things, ways, more=None):
+    """{item: how far it is moved}: each away from what it sits on, clear of everything in its way. ways: {item: (the item it sits on, the way it comes off) or None}, more: {part: mm further}"""
     moved, there = {}, []
     size = max(Compound([t.shape for t in things]).bounding_box().size)
     gap = 0.06 * size
     for t in things:
         on, way = ways.get(t.name) or (None, None)
         move = np.array(moved.get(on, (0, 0, 0)), float)
+        points = t.skin().reshape(-1, 3)
         if way is not None:
-            way = np.asarray(way, float)
-            side = np.linalg.svd(way[None])[2][1:]
-            points = t.skin().reshape(-1, 3) + move
-            mine = shapely.MultiPoint(points @ side.T).convex_hull
-            low, high = (points @ way).min(), (points @ way).max()
-            for hull_way, points_o in there:
-                h = (points_o @ way)
-                if h.max() > low - 1e-6 and shapely.MultiPoint(points_o @ side.T).convex_hull.intersection(mine).area > 1e-6:
-                    move = move + way * max(h.max() - low + gap, 0)
-                    points = t.skin().reshape(-1, 3) + move
-                    low, high = (points @ way).min(), (points @ way).max()
+            far = _travel(points + move, way, there, gap)
+            others = [skin for name, skin in zip(moved, there) if name != on]
+            if _travel(points + move, way, others, gap, holes=False) > 0.3 * size:  # something else stands there: lifted out sideways, if that is shorter
+                on_it = next(x for x in things if x.name == on).skin().reshape(-1, 3) + move
+                others = [(max(_travel(points + move, o, there, gap), (on_it @ o).max() - ((points + move) @ o).min() + gap), n, o) for n, o in enumerate(np.array([(0, 0, 1), (0, -1, 0), (1, 0, 0), (0, 1, 0), (-1, 0, 0)], float)) if abs(np.dot(o, way)) < 0.5]
+                far, _, way = min([(far, -1, way), *others])
+            move = move + np.asarray(way, float) * (far + (more or {}).get(t.of, 0))
         moved[t.name] = move
-        there.append((way, t.skin().reshape(-1, 3) + move))
+        there.append(t.skin() + move)
     return {k: [round(float(x), 4) for x in v] for k, v in moved.items()}
 
 
-def trails(things, moved, ways, rays):
-    """Thin lines along which the items come off, where nothing stands in front of them: [(a, b)] in the model."""
+def in_sight(things, ways, first_angle):
+    """apart(), with parts that nobody can see that way (nuts under a plate) moved further out until they show."""
+    look, size, more = partviews.aslant(first_angle), max(Compound([t.shape for t in things]).bounding_box().size), {}
+    first = moved = apart(things, ways)
+    for _ in range(8):
+        gone = [copy.copy(t) for t in things]
+        for t in gone:
+            t._skin = t.skin() + moved[t.name]
+        wide = np.ptp(np.concatenate([look.flat(t.skin().reshape(-1, 3)) for t in gone]), 0)
+        front, _ = who(gone, look, 3 * min(LIST_W / wide[0], 100 / wide[1]))
+        lost = [of for of in dict.fromkeys(t.of for t in things) if _inner(np.isin(front, [n for n, t in enumerate(things) if t.of == of]), 3).max() < 3]
+        if not lost:
+            return moved
+        more = {**more, **{of: more.get(of, 0) + 0.12 * size for of in lost}}
+        moved = apart(things, ways, more)
+    return first  # further away doesn't help
+
+
+def trails(things, moved, ways, free):
+    """Thin lines along which the items come off, from where they are drawn to where they belong, where nothing stands in front of them: [(a, b)] in the model."""
     by, out = {t.name: t for t in things}, []
     for t in things:
-        on, way = ways.get(t.name) or (None, None)
-        if way is None:
+        on = (ways.get(t.name) or (None,))[0]
+        if on is None:
             continue
-        way, mine, theirs = np.asarray(way, float), t.skin().reshape(-1, 3) + moved[t.name], by[on].skin().reshape(-1, 3) + moved[on]
+        way = np.asarray(moved[t.name], float) - moved[on]
+        if np.linalg.norm(way) < 1e-6:
+            continue
+        way /= np.linalg.norm(way)
+        mine, theirs = t.skin().reshape(-1, 3) + moved[t.name], by[on].skin().reshape(-1, 3) + moved[on]
         box = t.shape.bounding_box()
         middle = (np.array(tuple(box.min)) + np.array(tuple(box.max))) / 2 + moved[t.name]
         a, b = middle + way * ((mine @ way).min() - middle @ way), middle + way * ((theirs @ way).max() - middle @ way)
+        if (a - b) @ way < 0.5 and np.linalg.norm(a - b) > 0.5:  # lifted out sideways: to where it belongs
+            b = middle - (np.asarray(moved[t.name], float) - moved[on])
         if (a - b) @ way > 0.5:
             points = b + (a - b) * np.linspace(0, 1, 61)[:, None]
-            seen = [rays(p) for p in points]
             start = None
-            for k, ok in enumerate(seen + [False]):
+            for k, ok in enumerate([free(p) for p in points] + [False]):
                 if ok and start is None:
                     start = k
                 elif not ok and start is not None:
@@ -462,7 +505,7 @@ def sheet(things, ways, rows, job, mass):
     first_angle = spec.get("projection", "first") == "first"
     moved, look = {}, None
     if spec.get("exploded", True):
-        moved = apart(things, ways)
+        moved = in_sight(things, ways, first_angle)
         gone = [Thing(t.name, t.of, Pos(*moved[t.name]) * t.shape) for t in things]
         every = Compound([t.shape for t in gone])
         look = partviews.picture(every, first_angle)

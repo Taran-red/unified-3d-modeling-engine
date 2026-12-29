@@ -123,3 +123,51 @@ def test_without_the_exploded_view_the_section_carries_the_numbers(tmp_path):
     job["outputs"]["drawing"] = {"views": ["top"], "sections": [{"name": "A", "across": "y", "at_mm": 0, "whole": ["Shaft"]}, {"name": "B", "across": "y", "at_mm": 50}], "exploded": False}
     sheet = drawn(job, tmp_path)
     assert problems(sheet) == []
+
+
+def test_an_item_between_two_others_is_lifted_out():
+    import asmsheet
+    from build123d import Box, Pos
+    things = [asmsheet.Thing(n, n, Pos(*at) * Box(*size)) for n, at, size in (("Motor", (0, 0, 0), (200, 100, 100)), ("Gearbox", (300, 0, 0), (200, 100, 100)), ("Hub", (120, 0, 0), (40, 40, 40)), ("Ring", (150, 0, 0), (20, 40, 40)))]
+    moved = asmsheet.apart(things, {"Motor": None, "Gearbox": None, "Hub": ("Motor", (1, 0, 0)), "Ring": ("Hub", (1, 0, 0))})
+    assert moved["Motor"] == moved["Gearbox"] == [0, 0, 0]
+    assert moved["Hub"][:2] == [0, 0] and 70 < moved["Hub"][2] < 150  # up, not through the gearbox
+    assert moved["Ring"][2] == moved["Hub"][2] and moved["Ring"][0] > 0
+
+
+def test_a_screw_beside_a_high_case_comes_straight_up():
+    import asmsheet
+    from build123d import Box, Pos
+    case = Pos(0, 0, 5) * Box(200, 200, 10) + Pos(0, 0, 100) * Box(100, 100, 200)  # a wide foot, a high case on it
+    things = [asmsheet.Thing("Case", "Case", case), asmsheet.Thing("Screw", "Screw", Pos(80, 80, 15) * Box(10, 10, 10))]
+    moved = asmsheet.apart(things, {"Case": None, "Screw": ("Case", (0, 0, 1))})
+    assert moved["Screw"][:2] == [0, 0] and 0 < moved["Screw"][2] < 40  # the case doesn't stand above it
+
+
+def test_a_shaft_in_a_hole_is_drawn_out_of_it():
+    import asmsheet
+    from build123d import Cylinder, Pos
+    ring = Cylinder(50, 40) - Cylinder(30, 40)
+    moved = asmsheet.apart([asmsheet.Thing("Ring", "Ring", ring), asmsheet.Thing("Shaft", "Shaft", Pos(0, 0, 40) * Cylinder(20, 120))], {"Ring": None, "Shaft": ("Ring", (0, 0, -1))})
+    assert moved["Shaft"][:2] == [0, 0] and moved["Shaft"][2] < -120  # though nothing touches it
+
+
+def test_nuts_under_a_plate_are_pulled_into_sight():
+    import asmsheet
+    from build123d import Box, Pos
+    things = [asmsheet.Thing("Plate", "Plate", Box(200, 200, 20)), asmsheet.Thing("Nut", "Nut", Pos(-40, 40, -15) * Box(16, 16, 10))]
+    moved = asmsheet.in_sight(things, {"Plate": None, "Nut": ("Plate", (0, 0, -1))}, True)
+    look = asmsheet.partviews.aslant(True)
+    gone = [asmsheet.Thing(t.name, t.of, Pos(*moved[t.name]) * t.shape) for t in things]
+    assert "Nut" in asmsheet.tips(gone, look, 0.4) and moved["Nut"][:2] == [0, 0]
+
+
+def test_a_screw_in_its_thread_is_drawn_over_the_hole():
+    import asmsheet
+    from build123d import Box, Cylinder
+    plate, screw = asmsheet.Thing("Plate", "Plate", Box(60, 60, 20) - Cylinder(3.4, 20)), asmsheet.Thing("Screw", "Screw", Cylinder(4, 30), (0, 0, 1), (0, 0, 0))
+    seen = asmsheet.section([plate, screw], {"name": "A", "across": "z", "at_mm": 1})
+    import numpy as np
+    assert not [p for p in seen.shown if np.allclose(np.linalg.norm(p, axis=1), 3.4, atol=0.05)]  # the hole is full of screw
+    assert [p for p in seen.shown if np.allclose(np.linalg.norm(p, axis=1), 4, atol=0.05)]
+    assert abs(sum(a.area for _, a in seen.areas) - 3600) < 5
