@@ -365,6 +365,17 @@ With `"drawing": true` in its outputs, a part also gets a dimensioned drawing: v
 surface finish and a title block, as PDF, PNG, SVG and DXF. A second program reads the finished sheet and compares every line and number with the solid; a size that is missing, given twice or
 wrong fails the job. The skill lists the options.
 
+### Assemblies
+
+A job with `"document_type": "assembly"` puts parts together. A part is drawn in the job, comes from an earlier part job or a STEP file, or is a standard one named by its number (`ISO 4017` with `M12` and a length, `6208`).
+Its place follows from mates: this face against that one, this axis in line with that one. A `bolt` step puts a screw, with washers and nut if asked, in every hole of a pattern. The result is one STEP file with every item under
+its own name, a parts list (`parts.csv`) and, with `"drawing": true`, a sheet with views, sections, the items drawn apart with numbers, and the parts list, as PDF, PNG, SVG and DXF.
+
+The finished file is measured again: every item and its shape, every mate, clashes, how far each screw is in its thread, and the gaps, size or mass you ask for in `validation`.
+
+[`jobs/examples/demo-bearing-unit-r1.json`](../jobs/examples/demo-bearing-unit-r1.json) is a shaft in a bearing housing on a base plate,
+[`jobs/examples/demo-drive-set-r1.json`](../jobs/examples/demo-drive-set-r1.json) a motor, a coupling and a gearbox on a base frame. The [assemblies skill](../blender_mcp/skills/assemblies/SKILL.md) has the format and the limits.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

@@ -82,6 +82,7 @@ class Scene:
             self.rest = [o for o in ones if o not in self.whole and min((at - v) * look.stand[i] for v in (o.lo[i], o.hi[i])) < self.far and max((at - v) * look.stand[i] for v in (o.lo[i], o.hi[i])) > 1e-6]
         else:
             self.whole, self.rest = ones, []
+        self.rest.sort(key=lambda o: not getattr(o, "screw", False))  # where a screw is in its thread, the cut shows the screw
         self.to_whole, self.to_rest = Rays(self.whole, look), Rays(self.rest, look)
         box = lambda o: np.sort(np.stack([[o.lo @ look.right, o.hi @ look.right], [o.lo @ look.up, o.hi @ look.up]]), 1)  # noqa: E731
         self.flat = {o.name: self._outer(o) if abs(np.abs(look.stand).max() - 1) > 1e-9 else box(o) for o in ones}
@@ -156,6 +157,8 @@ class Scene:
             for o in self.rest:
                 hits = o.hits(start, look.right, b - a + 20) if self.flat[o.name][1][0] <= h <= self.flat[o.name][1][1] else []
                 row += [(p, q, o) for p, q in zip(hits, hits[1:]) if q - p > 1e-6 and o.inside(start + look.right * (p + q) / 2)]
+            for a_, b_, s in [r for r in row if getattr(r[2], "screw", False)]:
+                row = [q for p in row for q in ([p] if p[2] is s or p[1] <= a_ or p[0] >= b_ else [(p[0], a_, p[2]), (b_, p[1], p[2])]) if q[1] - q[0] > 1e-6]
             yield start, sorted(row, key=lambda r: r[0])
 
     def outline(self, look):
@@ -187,7 +190,7 @@ class Scene:
             bad = 0
             for q in dc._along(paths, 4.0):
                 p = look.back(q)
-                bad += self.covered(p) or not any(o.of == of and self.over(o, p) and o.inside(p) for o in self.rest)
+                bad += self.covered(p) or next((o.of for o in self.rest if self.over(o, p) and o.inside(p)), None) != of
             if bad:
                 out.append(f"{name}: hatching of {of} where the cut doesn't meet it")
             way = np.array([p[-1] - p[0] for p in paths])
@@ -236,7 +239,7 @@ def pointed(look, scene):
             down = float((p - q) @ look.stand)
             for o in scene.rest:
                 first += [(down, o.of)] if o.inside(q) else [(down + h, o.of) for h in o.hits(q, -look.stand, ends)[:1]]
-        out.append((said, min(first)[1] if first else None))
+        out.append((said, min(first, key=lambda f: f[0])[1] if first else None))
     return out
 
 
@@ -394,6 +397,8 @@ def check(svg, items, job, native, kept=None):
     out += [f"the view {m} isn't on the sheet" for m in sorted({*spec.get("views", ["front", "top"]), *cuts} - {v.name for v in looks})]
     ones, said = kept.get("items") or [One(i) for i in items], []
     kept["items"] = ones
+    for one in ones:
+        one.screw = job["parts"][one.of].get("kind") == "screw"
     for look in looks:
         scene = scene_of(look, stays_whole(items, job, cuts[look.name]) if look.cut else ())
         out += dc.lines(scene, look)

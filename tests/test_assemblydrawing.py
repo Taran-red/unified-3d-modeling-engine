@@ -165,7 +165,7 @@ def test_nuts_under_a_plate_are_pulled_into_sight():
 def test_a_screw_in_its_thread_is_drawn_over_the_hole():
     import asmsheet
     from build123d import Box, Cylinder
-    plate, screw = asmsheet.Thing("Plate", "Plate", Box(60, 60, 20) - Cylinder(3.4, 20)), asmsheet.Thing("Screw", "Screw", Cylinder(4, 30), (0, 0, 1), (0, 0, 0))
+    plate, screw = asmsheet.Thing("Plate", "Plate", Box(60, 60, 20) - Cylinder(3.4, 20)), asmsheet.Thing("Screw", "Screw", Cylinder(4, 30), (0, 0, 1), (0, 0, 0), True)
     seen = asmsheet.section([plate, screw], {"name": "A", "across": "z", "at_mm": 1})
     import numpy as np
     assert not [p for p in seen.shown if np.allclose(np.linalg.norm(p, axis=1), 3.4, atol=0.05)]  # the hole is full of screw
@@ -184,3 +184,59 @@ def test_the_check_follows_round_edges_closely_enough_to_see_beside_them():
         r = np.linalg.norm(points[:, :2], axis=1)
         if np.ptp(r) < 1e-6:  # a circle about z
             assert (r[0] - np.linalg.norm(middles[:, :2], axis=1)).max() < body.eps / 2
+
+
+SCREWED = {"schema_version": 1, "job_id": "screwed-r1", "document_type": "assembly", "units": "mm", "description": "A plate on a tapped one", "assembly": {"name": "Screwed"},
+           "parts": {"Base": {"features": [{"op": "extrude", "name": "Plate", "on": "xy", "from_mm": 0, "to_mm": 20, "shapes": [{"rect_mm": [90, 60]}]},
+                                           {"op": "hole", "name": "Thread", "on": "xy", "from_mm": 20, "into": "-", "at_mm": [[-25, 0], [25, 0]], "thread": "M12", "through": True}]},
+                     "Lid": {"features": [{"op": "extrude", "name": "Plate", "on": "xy", "from_mm": 0, "to_mm": 10, "shapes": [{"rect_mm": [90, 60]}]},
+                                          {"op": "hole", "name": "Holes", "on": "xy", "from_mm": 10, "into": "-", "at_mm": [[-25, 0], [25, 0]], "for": "M12", "through": True}]},
+                     "Screw": {"standard": "ISO 4017", "thread": "M12", "length_mm": 30}},
+           "steps": [{"op": "place", "name": "Base", "of": "Base"}, {"op": "place", "name": "Lid", "of": "Lid", "at_mm": [0, 0, 20]},
+                     {"op": "bolt", "name": "Screws", "screw": "Screw", "holes": {"item": "Lid", "along": "z", "diameter_mm": 13.5, "count": 2}, "head_on": {"item": "Lid", "face": {"z": 10}}}],
+           "outputs": {"model": "t.step", "drawing": {"views": ["top"], "sections": [{"name": "A", "across": "z", "at_mm": 5}], "exploded": False}}}
+
+
+def test_the_check_knows_that_a_screw_fills_its_thread(tmp_path):
+    sheet = drawn(SCREWED, tmp_path / "a")
+    assert problems(sheet) == []
+
+
+def test_a_hidden_line_that_the_kernel_shows_is_taken_out():
+    import asmsheet
+    import numpy as np
+    from build123d import Compound, Cylinder, Pos
+    shaft = asmsheet.Thing("Shaft", "Shaft", Cylinder(20, 100) + Pos(0, 0, 10) * Cylinder(26, 20))
+    look = asmsheet.partviews.aslant(True)
+    look.shown, _ = asmsheet.partviews._seen(Compound([shaft.shape]), look.stand, (0, 0, 1), (0, 0, 0))
+    turns = np.linspace(0, 2 * np.pi, 181)
+    collar = np.stack([20 * np.cos(turns), 20 * np.sin(turns), np.full(181, 20.0)], 1)  # where the shaft leaves the collar's upper side
+    away = collar[(collar @ look.stand) < 20 * look.stand[2] - 3]  # its far half
+    away = away[np.argsort(look.flat(away)[:, 0])]
+    behind = look.flat(away)
+    look.shown = [*look.shown, behind]
+    asmsheet.mend(look, [shaft])
+    assert not any(len(q) == len(behind) and np.allclose(q, behind) for q in look.shown)
+
+
+def test_a_nut_is_cut_where_the_screw_isn_t(tmp_path):
+    job = copy.deepcopy(SCREWED)
+    job["parts"]["Base"]["features"][1].pop("thread")
+    job["parts"]["Base"]["features"][1]["for"] = "M12"
+    job["parts"]["Nut"] = {"standard": "ISO 4032", "thread": "M12"}
+    job["parts"]["Screw"]["length_mm"] = 45
+    job["steps"][2]["nut"] = {"part": "Nut", "item": "Base", "face": {"z": 0}}
+    job["outputs"]["drawing"] |= {"views": ["front"], "sections": [{"name": "A", "across": "z", "at_mm": -4}]}
+    assert problems(drawn(job, tmp_path / "a")) == []
+
+
+@pytest.mark.parametrize("turn", (0, 30, 45, 75))
+def test_the_foot_of_a_hub_keeps_its_line(turn):
+    import asmsheet
+    from build123d import Box, Compound, Pos, Rot
+    hub = asmsheet.Thing("Hub", "Hub", Rot(0, 0, turn) * (Box(210, 100, 12) + Pos(0, 0, 25) * Box(40, 40, 50)))
+    look = asmsheet.partviews.aslant(True)
+    look.shown, _ = asmsheet.partviews._seen(Compound([hub.shape]), look.stand, (0, 0, 1), (0, 0, 0))
+    before = len(look.shown)
+    asmsheet.mend(look, [hub])
+    assert len(look.shown) >= before

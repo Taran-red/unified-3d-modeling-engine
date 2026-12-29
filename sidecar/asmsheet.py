@@ -34,8 +34,8 @@ CSS = ps.CSS.replace(".blender-mcp-title path {", """.blender-mcp-part-balloon p
 class Thing:
     """An item where it is: its shape, what part it is of, and the triangles of its skin."""
 
-    def __init__(self, name, of, shape, axis=None, line=None):
-        self.name, self.of, self.shape, self.axis, self.line = name, of, shape, axis, line  # axis: a fastener's own middle line, through `line`
+    def __init__(self, name, of, shape, axis=None, line=None, screw=False):
+        self.name, self.of, self.shape, self.axis, self.line, self.screw = name, of, shape, axis, line, screw  # axis: a fastener's own middle line, through `line`
 
     def skin(self):
         if not hasattr(self, "_skin"):
@@ -61,7 +61,8 @@ class Sight:
             self.rays.append(IntCurvesFace_ShapeIntersector())
             self.rays[-1].Load(t.shape.wrapped, 1e-6)
         side = self.frame[:2]
-        self.beside = [(side[0] * a + side[1] * b) * self.size * 1.5e-4 + np.asarray(stand) * self.size * 7e-5 for a, b in ((0.9, 0.5), (-0.5, 0.9), (-0.9, -0.5), (0.5, -0.9))]
+        # further out than aside, or both sides of an inner corner are in metal
+        self.beside = [(side[0] * a + side[1] * b) * self.size * 5e-5 + np.asarray(stand) * self.size * 1.2e-4 for a, b in ((0.9, 0.5), (-0.5, 0.9), (-0.9, -0.5), (0.5, -0.9))]
 
     def free(self, p):
         """Is nothing between a point and the eye? Only items whose box the ray can meet are asked."""
@@ -78,8 +79,8 @@ class Sight:
         return any(self.free(p + b) for b in self.beside)
 
 
-def _edges(things):
-    """The points of every edge where two faces meet at an angle."""
+def _edges(things, fine):
+    """The points of every edge where two faces meet at an angle, so many that a straight line between two leaves the edge by less than `fine`."""
     out = []
     for t in things:
         faces = {}
@@ -91,15 +92,21 @@ def _edges(things):
                 m = e.position_at(0.5)
                 if abs(two[0].normal_at(m).dot(two[1].normal_at(m))) < 0.9986 or two[0].normal_at(m).dot(two[1].normal_at(m)) < 0:
                     n = 10 if e.geom_type == GeomType.LINE else 48
-                    out.append(np.array([tuple(e.position_at(k / n)) for k in range(n + 1)]))
+                    at = np.array([tuple(e.position_at(k / n)) for k in range(n + 1)])
+                    off = np.linalg.norm(at[:-2] - 2 * at[1:-1] + at[2:], axis=1).max() / 8
+                    if off > fine:
+                        n = min(400, math.ceil(n * math.sqrt(off / fine)))
+                        at = np.array([tuple(e.position_at(k / n)) for k in range(n + 1)])
+                    out.append(at)
     return out
 
 
 def mend(view, things):
-    """Where items lie face to face the kernel loses lines and leaves stubs of hidden ones: edges without a line are looked at again, and so are short lines."""
+    """Where items lie face to face the kernel loses lines and leaves stubs of hidden ones: edges without a line are looked at again, and so is every line.
+    Now and then it also shows the far half of a round edge through the item it goes round."""
     sight = Sight(things, view)
     near = 2e-4 * sight.size
-    edges = _edges(things)
+    edges = _edges(things, 5e-5 * sight.size)
     flat = [view.flat(e) for e in edges]
     ends = [(e[:-1], e[1:] - e[:-1], q[:-1], q[1:] - q[:-1]) for e, q in zip(edges, flat)]
     if not ends:
@@ -107,14 +114,14 @@ def mend(view, things):
     start, along, a, way = (np.concatenate(v) for v in zip(*ends))
     keep = []
     for line in view.shown:
-        long = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
-        if long < 0.02 * sight.size:
-            middle = (line[len(line) // 2 - 1] + line[len(line) // 2]) / 2
-            t = np.clip(((middle - a) * way).sum(1) / np.maximum((way * way).sum(1), 1e-18), 0, 1)
-            on = np.flatnonzero(np.linalg.norm(middle - (a + way * t[:, None]), axis=1) < near)
-            if len(on) and not any(sight.edge(start[n] + along[n] * t[n]) for n in on):
-                continue
-        keep.append(line)
+        so_far = np.concatenate([[0], np.linalg.norm(np.diff(line, axis=0), axis=1).cumsum()])
+        for part in (0.5,) if so_far[-1] < 0.02 * sight.size else (0.5, 0.2, 0.8):  # a line is taken out when it is hidden wherever one looks
+            p = np.array([np.interp(part * so_far[-1], so_far, line[:, k]) for k in (0, 1)])
+            t = np.clip(((p - a) * way).sum(1) / np.maximum((way * way).sum(1), 1e-18), 0, 1)
+            on = np.flatnonzero(np.linalg.norm(p - (a + way * t[:, None]), axis=1) < near)
+            if not len(on) or any(sight.edge(start[n] + along[n] * t[n]) for n in on):
+                keep.append(line)
+                break
     drawn = shapely.STRtree([shapely.LineString(q) for q in keep if len(q) > 1])
     middles = [(e[:-1] + e[1:]) / 2 for e in edges]
     there = drawn.query_nearest(shapely.points(np.concatenate([view.flat(m) for m in middles])), return_distance=True, all_matches=False)[1] < near
@@ -136,6 +143,12 @@ def mend(view, things):
 
 
 # ---- sections
+
+def _boxes_meet(a, b):
+    """BoundBox.overlaps says no when one box is inside the other: a nut within the length of its screw."""
+    a, b = a.bounding_box(), b.bounding_box()
+    return all(p < q for p, q in zip(tuple(a.min), tuple(b.max))) and all(p < q for p, q in zip(tuple(b.min), tuple(a.max)))
+
 
 def cut_things(things, i, at, stand, whole):
     """(what is left of every item behind a cut, [(item, its cut faces)], items left whole)"""
@@ -162,8 +175,8 @@ def cut_things(things, i, at, stand, whole):
         solids = rest.solids() if rest is not None else []
         if not solids:
             continue
-        for s in things if t.axis is None else ():  # a screw fills its thread: it is drawn, not the hole
-            if s.axis is not None and s.name not in whole and s.shape.bounding_box().overlaps(box) and tuple(s.shape.bounding_box().min)[i] < at < tuple(s.shape.bounding_box().max)[i]:
+        for s in things if not t.screw else ():  # a screw fills its thread, in a nut too: it is drawn, not the hole
+            if s.screw and s.name not in whole and _boxes_meet(s.shape, t.shape) and tuple(s.shape.bounding_box().min)[i] < at < tuple(s.shape.bounding_box().max)[i]:
                 solids = [p for q in solids for p in (q - s.shape).solids()]
         piece = Thing(t.name, t.of, solids[0] if len(solids) == 1 else Compound(solids))
         left.append(piece)

@@ -91,3 +91,9 @@ def test_the_machine_parts_skill_is_served_as_it_is_and_its_example_is_a_good_jo
     assert schema.report(job) == {"problems": []}
     ops = {b["properties"]["op"]["const"] for b in json.loads((ROOT / "schemas/part.schema.json").read_text(encoding="utf-8"))["$defs"]["feature"]["oneOf"]}
     assert all(f"`{op}`" in text for op in ops)
+
+
+def test_the_example_in_the_assemblies_skill_is_a_valid_job():
+    text = (skills.SKILLS / "assemblies" / "SKILL.md").read_text(encoding="utf-8")
+    job = json.loads(re.search(r"```json\n(\{\"schema_version.*?)\n```", text, re.S)[1])
+    assert job["document_type"] == "assembly" and schema.prepare(job)[1] == []

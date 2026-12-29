@@ -80,4 +80,4 @@ rounding given once and none twice, nothing overlaps), `drawing_picture` and `dr
 ## Limits
 Drawings have one sheet per part, no detail views, no form and position tolerances (flatness, true position) and no welding symbols.
 Threads are data and a drilled hole, not a modelled helix. No free-form surfaces, drafts, ribs as a step of their own (extrude them), gear teeth or text. Fillets have one radius
-along an edge. A loft is straight and between like shapes. Sweeps are round bars and tubes. One part per job.
+along an edge. A loft is straight and between like shapes. Sweeps are round bars and tubes. One part per job; to put parts together, read `get_skill("assemblies")`.

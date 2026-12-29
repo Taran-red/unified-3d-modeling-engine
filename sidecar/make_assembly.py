@@ -269,7 +269,7 @@ def draw(job, folder, items, parts):
     things, count = [], {}
     for i in items:
         fastener = job["parts"][i.of].get("kind") in asmsheet.FASTENERS
-        things.append(asmsheet.Thing(i.name, i.of, i.part.shape.moved(Location(i.place())), i.turn[:, 2] if fastener else None, i.move if fastener else None))
+        things.append(asmsheet.Thing(i.name, i.of, i.part.shape.moved(Location(i.place())), i.turn[:, 2] if fastener else None, i.move if fastener else None, job["parts"][i.of].get("kind") == "screw"))
         count[i.of] = count.get(i.of, 0) + 1
     rows = []
     for of, p in job["parts"].items():

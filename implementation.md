@@ -30,7 +30,7 @@ So an industrial item goes before one about houses, new operations are tried on 
 halls of 100 m and more with thousands of parts.
 
 **The goal** (owner, 2026-12-28): an agent with free tools (Blender, Bonsai and the open CAD kernel that is already installed) does the work that today needs paid programs for drafting, plant
-design, mechanical parts and engineering diagrams. The order: M3 (*Mechanical parts and assemblies*), then the rest of the plant list with the
+design, mechanical parts and engineering diagrams. The order: the rest of the plant list with the
 diagrams, then buildings and warehouses.
 
 ### Plant design
@@ -65,9 +65,13 @@ Part drawings are done (M2). Left of it: sizes of lofts, sweeps, arcs in a path,
 their frames and datums; detail views, broken views and half sections; welding symbols; more than one sheet per part; dimensions that a CAD program can edit as dimensions; and hidden lines that the CAD kernel
 takes for visible where shapes poke through each other by a hair (the check stops such a job; drawing the views from our own hidden lines, as buildings do, would end it).
 
+Assemblies are done (M3): mates, bolts through hole patterns, standard screws, nuts, washers and ball bearings, clashes, threads, gaps, parts list, mass, and a sheet with sections and the items drawn apart. Left of it:
+springs, seals, keys, retaining rings and gears as standard parts, and more sizes of the ones there are; names and mass inside an assembly that is used in another; threads in parts from STEP files (a warning today); whether
+the parts can be put together in the order given, and turn all the way round without hitting (M6); sizes other than the overall ones, detail views, and pointers that never cross another item's lines on the sheet;
+and speed: 25 items take one to two minutes with a drawing, so a few hundred would run into the time limit.
+
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
-| M3 | **Assemblies** | Parts placed by mates (faces flush, axes in line, distances), standard bolts, nuts, washers and bearings, clashes and gaps, a parts list with balloons, an exploded view, mass and centre of gravity | A gearbox on a base frame with its motor and coupling: all mates measured, no clash, list equal to the parts | L |
 | M4 | **Welded frames and sheet metal** | Frames from profiles with mitres, gussets and a cut list; bent plate with its flat pattern as DXF for cutting | A machine frame with cut list; a bracket whose flat pattern folds back to the part | L |
 | M5 | **Changing a part from a STEP file** | Holes, pockets, bosses and fillets added to or taken from a file that has no history | A hole moved and a boss added on a supplier's part, all else the same to 0.01 mm | M |
 | M6 | **Moving parts** | Hinges and slides with their range, and clashes along the way | A door and a cylinder swing through their range and a planted clash is named with its position | M |

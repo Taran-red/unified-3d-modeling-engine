@@ -2,7 +2,7 @@
 
 **Blender MCP** (`blender-mcp`, this repository: *Blender-MCP-with-skills*) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
-and make **machine parts** from sketches as exact STEP files, using headless **Blender + Bonsai** and an open CAD kernel.
+and make **machine parts** from sketches and **assemblies** of them as exact STEP files, using headless **Blender + Bonsai** and an open CAD kernel.
 
 The agent doesn't drive Blender step by step. It writes a *job*: a JSON description of what to build and how to
 prove it. The server then:
@@ -12,7 +12,7 @@ prove it. The server then:
 3. **verifies the result in a separate, fresh Blender process** against the checks the job declared;
 4. returns evidence: pass or fail per check, measured numbers, preview images, and the files.
 
-It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, and 13 IFC reference skills (profiles,
+It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, and 13 IFC reference skills (profiles,
 materials, geometry, MEP, relationships...). The server serves them over MCP, so every client gets them, including
 clients that can't read files from disk.
 
@@ -159,6 +159,10 @@ at the nozzles, flanged valves (gate, globe, ball, check), round holes through t
 and STL. The check knows the job's own maths and measures the finished file with it: about a hundred random parts were made and checked, and 105 of 106 numbers changed on purpose were noticed.
 Each can come with its **dimensioned workshop drawing** (views, sections, hole notes, fits, title block; PDF, SVG and DXF), read back and measured on the solid: of 62 fresh random parts 57 got a right sheet and the check stopped the other five.
 
+**New: assemblies.** Machine parts, STEP files, standard bolts, nuts, washers and ball bearings are put together by how they fit (faces touching, axes in line, bolts through a hole pattern) into one STEP file. A second
+program measures every mate in that file, looks for clashes, and checks that every screw sits far enough in its thread or nut. The sheet has views, sections, the items drawn apart with numbers, and a parts list; it is
+read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on __N__ random ones.
+
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong
 storey or lie outside the building. The stair limits (headroom, riser, going) and the railing defaults (1,000 mm high, 100 mm gaps) are common rules of thumb, **not a building
@@ -200,9 +204,12 @@ far: a typed steel column.
   have them). Pipes from another tool's file are drawn, but not named.
 - Drawings come as DXF for CAD, not DWG. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions; curves are short straight
   pieces, there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
-- Machine parts: one part per job, and no assemblies yet. Drawings give all sizes of extruded shapes, turned shapes, holes, rounded and cut-off edges; for lofts, sweeps, arcs in a path and corners that later cuts leave, the sheet says that sizes are left out. No detail views, no form and position tolerances. On a few odd parts, where shapes poke through each other, the CAD kernel draws a hidden line as visible: the check then stops the job. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
+- Machine parts: drawings give all sizes of extruded shapes, turned shapes, holes, rounded and cut-off edges; for lofts, sweeps, arcs in a path and corners that later cuts leave, the sheet says that sizes are left out. No detail views, no form and position tolerances. On a few odd parts, where shapes poke through each other, the CAD kernel draws a hidden line as visible: the check then stops the job. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
   a rounding has one radius, a loft is straight between two shapes, a sweep is a round bar. How deep an edge is cut that an earlier rounding made can't be measured, and the result says so. Under the rim
   of a shell that opens through a slanting face the wall may be thicker than asked for. Strength isn't calculated.
+- Assemblies: a limited list of standard parts (ISO 4014, 4017, 4762, 4032 and 7089 from M3 to M30, and common deep groove ball bearings), with threads as plain cylinders and bearings simplified inside; no springs, seals, keys, retaining rings or
+  gears. Nothing is calculated (strength, bearing life, bolt load), and whether the parts can be put together in that order or turn all the way round without hitting isn't checked. In a STEP file from elsewhere a thread can't
+  be told from a plain hole: that gives a warning. An assembly used inside another loses its inner names and has no mass. The sheet has overall sizes only, no detail views, and takes one to two minutes for 25 items.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, and relief valves, control stations and
   interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so).
@@ -402,6 +409,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 |---|---|
 | `blender-mcp` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
+| `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |
 | `ifc-concepts` | IFC data model: spatial structure, placements, representations, relationships |
 | `ifc-elements` | IFC classes and how to traverse them |

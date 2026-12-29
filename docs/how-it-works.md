@@ -61,6 +61,12 @@ The drawing is made from the same solid: `sidecar/partviews.py` asks the CAD ker
 only the solid shows, each place tied once) and `sidecar/partsheet.py` sets them out on the paper. `sidecar/drawingcheck.py` shares no code with them. It reads the sheet back in millimetres of the part, sends
 rays from every edge towards the eye to know what is in sight, measures every number between the arrows it belongs to, and counts for each axis whether every face and middle is tied exactly once.
 
+## Assemblies
+`sidecar/make_assembly.py` makes or reads each part once, works out where every item goes from its mates (`sidecar/mates.py`) and writes one STEP file in which each copy has its own name. `sidecar/check_assembly.py` opens only
+that file and the job, finds the faces and holes the mates speak of on the solids themselves, measures them, and intersects every two items whose boxes meet. `sidecar/asmsheet.py` draws the sheet: the kernel's hidden lines go wrong where
+items lie face to face, so lost lines are looked for with rays and put back. For the view with the items apart, each one moves away from what it sits on until it is clear and can be seen. `sidecar/asmdrawingcheck.py` reads the
+sheet back with the same rules as a part's drawing, and also asks what every number points at.
+
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
 an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind

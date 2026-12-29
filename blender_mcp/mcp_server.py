@@ -18,9 +18,10 @@ from .state import read
 
 server = FastMCP("blender-mcp", instructions=(
     "Builds and edits IFC models (and brings STEP parts into them) in headless Blender + Bonsai, and makes machine parts as "
-    "exact STEP files, through verified jobs. "
+    "exact STEP files and puts them together in assemblies, through verified jobs. "
     "Before writing the first job of a session, call get_skill('blender-mcp'): how to write, run and fix jobs; for a machine "
-    "part (a bracket, housing, shaft), get_skill('machine-parts'). "
+    "part (a bracket, housing, shaft), get_skill('machine-parts'); for parts put together (bolts, bearings, a machine on its "
+    "frame), get_skill('assemblies'). "
     "For IFC work the one-step ops don't cover (`api` features: profiles, columns, beams, materials, types, MEP, "
     "relationships), call get_skill() for the reference skills and read the one that covers it before writing the "
     "call. Flow: blender_environment -> check_job -> run_job -> read the failed checks (and the skills a "
@@ -45,7 +46,7 @@ def _load(job, job_path):
 @server.tool()
 def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'blender-mcp': the main skill (read it before the first job).
-    'machine-parts': jobs that make one mechanical part from sketches as a STEP file.
+    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. 'assemblies': jobs that put parts together.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,
     materials, relationships, MEP, selectors, schema errors); each comes with a note on how to write its examples as
     job features and which of its calls don't exist in this IfcOpenShell. `file`: one of a skill's reference files
@@ -78,6 +79,7 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     Also returns pictures to look at (include_preview=false for none): the preview sheet (the model from the front right,
     back left, front and above, with parts the layout check flagged in red), the job's own elements, and the drawings.
     A part job (document_type "part") runs without Blender in 15 to 30 s; its result has `measured` (size, volume, mass).
+    So does an assembly job ("assembly"), in one to two minutes with a drawing.
     `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user."""
     result = supervisor.run_job(_load(job, job_path))
     if not include_preview:
