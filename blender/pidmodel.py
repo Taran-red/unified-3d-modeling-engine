@@ -1,6 +1,11 @@
 """What a P&ID of this job's lines shows: read off the pipe runs as they were made, with what the job adds to it. pid.py draws it."""
 
 
+def wanted(spec):
+    """Does outputs.drawings ask for a P&ID? {} does: one with nothing added."""
+    return spec.get("pid") not in (None, False)
+
+
 def netlist(runs, asked, name_of, kind_of):
     """{"equipment", "lines", "instruments", "signals"} as pid.sheet() takes it. runs: [{"name", "tag", "meets": what both ends meet (an element, a tee's
     element, or None), "sides": which side of an exchanger they meet ("tube", "shell") where it is known, "pieces": [{"kind", "el", ...}] in order}]; name_of, kind_of: an element's name, and what a P&ID draws it as (None: a box)."""

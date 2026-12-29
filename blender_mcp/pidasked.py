@@ -3,7 +3,7 @@
 
 def problems(asked, features):
     """What is wrong with the P&ID a job asks for: messages. features: the job's, loops and racks written out."""
-    if not asked:
+    if asked is None or asked is False:  # {} is a P&ID with nothing added
         return []
     pipes = {f["name"]: f for f in features if f["op"] == "pipe"}
     if not pipes:

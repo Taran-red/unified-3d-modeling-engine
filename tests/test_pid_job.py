@@ -26,6 +26,11 @@ def test_what_may_be_asked():
     assert pidasked.problems(FULL, PIPES) == [] and pidasked.problems(True, PIPES) == []
 
 
+def test_an_empty_request_is_a_request():
+    assert [pidmodel.wanted(s) for s in ({}, {"pid": False}, {"pid": None}, {"pid": True}, {"pid": {}}, {"pid": FULL})] == [False, False, False, True, True, True]
+    assert pidasked.problems({}, PIPES) == [] and len(pidasked.problems({}, [])) == 1 and pidasked.problems(False, []) == pidasked.problems(None, []) == []
+
+
 @pytest.mark.parametrize("asked, says", [
     (True, "no pipe"), (with_(open_ends={"P-7": "Drain"}), "P-7"), (with_(open_ends={"P-1": "Drain"}), "P-1 has no open end"), (with_(control_valves=["HV-9"], signals=[]), "HV-9"),
     (with_(instruments=[{"tag": "FT-1", "line": "P-1", "after": "HV-9"}], signals=[]), "HV-9"), (with_(instruments=[{"tag": "FT-1", "line": "P-5"}], signals=[]), "P-5"),

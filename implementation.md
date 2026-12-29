@@ -200,6 +200,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   roof in one step, slopes and lengths written on elevations, pipes hung from sloping beams, rafters and braces (a support needs a level face, on a beam).
 - High windows on plans: where they are along the wall (a dimension, as the lower ones have), their sill height beside them, holes above the cut without a window in
   them, windows in curtain walls and roofs (only their own outline is dashed, or nothing).
+- Equipment that lies wholly above a plan's cut, such as an exchanger on piers, isn't on the plan; its pipes are, dashed.
 - Beams on plans: names or section sizes beside them, a single centre line at small scales, plates and other parts of a frame above the cut,
   the edges of roofs and slabs above it. A beam right over a wall is dashed on black, where it can't be seen.
 - The beams check lists the first 12 problems only, without saying that there are more.

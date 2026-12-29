@@ -781,7 +781,7 @@ def line_rows(folder):
 
 def process_diagram(ifc, folder, spec):
     """The P&ID of the job's lines: (its document, what pid.sheet() gave), or None when the job doesn't ask for one."""
-    if not spec.get("pid"):
+    if not pidmodel.wanted(spec):
         return None
     import machinework
     import vesselwork

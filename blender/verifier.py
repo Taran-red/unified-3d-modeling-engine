@@ -3304,7 +3304,7 @@ try:
             check("pipe_heights", c_pipe_heights)
         if "isometrics" in sheets and (sheets["isometrics"] or of_kind("pipe") or (native.get("drawings") or {}).get("isometrics_left_out")):
             check("isometrics", c_isometrics)
-        if "diagrams" in sheets and isinstance(job["outputs"]["drawings"], dict) and (job["outputs"]["drawings"].get("pid") or sheets["diagrams"]):
+        if "diagrams" in sheets and isinstance(job["outputs"]["drawings"], dict) and (job["outputs"]["drawings"].get("pid") not in (None, False) or sheets["diagrams"]):
             check("pid", c_pid)
     if (job.get("validation") or {}).get("pid"):
         check("pid_match", c_pid_match)
