@@ -24,8 +24,9 @@ def runs(tmp_path, monkeypatch):
 def test_the_bearing_unit_is_made_checked_and_published_without_blender(runs):
     out = supervisor.run_job(copy.deepcopy(UNIT))
     assert out["status"] == "verified", out
-    assert {"items", "parts", "mates", "clashes", "threads", "asked"} <= set(out["checks_passed"])
-    assert {"bearing-unit.step", "parts.csv", "preview.png", "evidence.json"} <= set(out["files"])
+    assert {"items", "parts", "mates", "clashes", "threads", "asked", "drawing", "drawing_picture", "drawing_dxf"} <= set(out["checks_passed"])
+    assert {"bearing-unit.step", "parts.csv", "preview.png", "evidence.json", "drawings.pdf", "drawings.png"} <= set(out["files"])
+    assert (runs / UNIT["job_id"] / "verified" / "drawing-assembly.dxf").is_file()
     assert out["measured"]["items"] == 25 and 8 < out["measured"]["mass_kg"] < 10
     assert supervisor.run_job(copy.deepcopy(UNIT))["cache_hit"]
 
@@ -47,6 +48,7 @@ def test_a_verified_part_goes_in_with_its_material(runs):
 
 def test_what_the_maker_cannot_do_comes_back_in_words(runs):
     job = copy.deepcopy(UNIT)
+    del job["outputs"]["drawing"]
     job["steps"][6]["holes"]["count"] = 6
     out = supervisor.run_job(job)
     assert out["status"] == "failed" and "Cover has 4 round holes of 6.6 along z, the job says 6" in out["failure"]

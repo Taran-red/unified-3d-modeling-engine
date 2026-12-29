@@ -405,9 +405,7 @@ def drawing(job, solid, folder):
     sys.path.append(str(Path(__file__).resolve().parent.parent / "blender"))
     import drawcheck
     import drawingcheck
-    import dxfcheck
-    import pipeplancheck
-    from PIL import Image
+    import sheetcheck
     file = folder / "drawing-part.svg"
     if not file.is_file():
         return {"drawing": (["there is no drawing-part.svg"], {})}
@@ -417,33 +415,7 @@ def drawing(job, solid, folder):
     root = minidom.parseString(text.encode("utf-8")).documentElement
     out = {"drawing": (found["problems"] + drawcheck.sheet_problems(root, asked.get("paper")), {k: found[k] for k in ("sizes", "notes", "views", "warnings") if k != "warnings" or found[k]})}
 
-    gray, px, wrong = None, None, []
-    if (folder / "render_error.json").is_file():
-        wrong.append("rendering failed: " + json.loads((folder / "render_error.json").read_text(encoding="utf-8"))["error"])
-    elif not (folder / "drawings.png").is_file() or not (folder / "drawings.pdf").is_file():
-        wrong.append("drawings.png or drawings.pdf is missing")
-    else:
-        layout = json.loads((folder / "sheet_layout.json").read_text(encoding="utf-8"))
-        gray, boxes, _ = drawcheck.stack(layout, lambda name: np.asarray(Image.open(folder / name).convert("L"), np.float32) / 255)
-        (left, top, wide, _), paper = boxes[file.name], float(root.getAttribute("viewBox").split()[2])
-        px = lambda q: (left + q[0] * wide / paper, top + q[1] * wide / paper)  # noqa: E731
-        words, lines = drawingcheck.on_paper(root)
-        wrong += [f"{said!r} can't be read on the rendered sheet" for said, box in words if not 0.04 < pipeplancheck.word_ink(gray, px, box) < 0.7]
-        shown = pipeplancheck.ink(gray, px, lines)
-        if shown < 0.98:
-            wrong.append(f"only {shown:.0%} of the part's lines show on the rendered sheet")
-    out["drawing_picture"] = (wrong, {})
-
-    wrong, dxf = [], file.with_suffix(".dxf")
-    if (folder / "dxf_error.json").is_file():
-        wrong.append("writing the DXF failed: " + json.loads((folder / "dxf_error.json").read_text(encoding="utf-8"))["error"])
-    elif not dxf.is_file():
-        wrong.append("there is no drawing-part.dxf")
-    else:
-        k, high = drawingcheck.scale(root), float(root.getAttribute("viewBox").split()[3])
-        wrong += dxfcheck.problems(root, dxfcheck.read(dxf), lambda p: (p[0] * k, high - p[1] * k), 1 / k, gray, px)
-    out["drawing_dxf"] = (wrong, {})
-    return out
+    return {**out, **sheetcheck.files(file, root, *drawingcheck.on_paper(root), drawingcheck.scale(root), "part's")}
 
 
 def main(folder):

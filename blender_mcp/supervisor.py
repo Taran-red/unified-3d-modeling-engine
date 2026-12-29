@@ -39,7 +39,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
           "blender_mcp/partjob.py", "sidecar/make_part.py", "blender_mcp/asmjob.py", "blender_mcp/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
-          "sidecar/drawingcheck.py"]
+          "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py"]
 
 
 class Rejected(ValueError):
@@ -202,7 +202,7 @@ def declared_outputs(job):
         return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
             ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "assembly":
-        return ["parts.csv"]
+        return ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")

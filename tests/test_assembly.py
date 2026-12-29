@@ -17,6 +17,7 @@ import make_assembly  # noqa: E402
 from blender_mcp import schema  # noqa: E402
 
 UNIT = json.loads((ROOT / "jobs/examples/demo-bearing-unit-r1.json").read_text(encoding="utf-8"))
+del UNIT["outputs"]["drawing"]  # its sheet is looked at in test_assemblydrawing.py and test_assembly_job.py
 
 
 def made(job, folder):

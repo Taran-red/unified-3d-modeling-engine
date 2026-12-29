@@ -53,7 +53,9 @@
       "washer": "M12 washer", "nut": {"part": "M12 nut", "item": "Base plate", "face": {"z": 0}, "washer": "M12 washer"}},
     {"op": "bolt", "name": "Cover screw", "screw": "Cover screw", "holes": {"item": "Cover", "along": "z", "diameter_mm": 6.6, "count": 4}, "head_on": {"item": "Cover", "face": {"z": {"param": "cover"}}}}
   ],
-  "outputs": {"model": "bearing-unit.step"},
+  "outputs": {"model": "bearing-unit.step", "drawing": {
+    "views": ["top"], "sections": [{"name": "A", "across": "y", "at_mm": 0, "whole": ["Shaft"]}],
+    "title_block": {"drawn_by": "Blender MCP", "revision": "1"}}},
   "validation": {
     "count": {"Housing bolt": 4, "M12 nut": 4, "M12 washer": 8, "Cover screw": 4, "Bearing": 1},
     "gaps": [{"between": ["Shaft", "Cover"], "mm": 11}, {"between": ["Shaft", "Housing"], "at_least_mm": 5}, {"between": ["Shaft", "Base plate"], "at_least_mm": 5}]

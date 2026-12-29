@@ -94,7 +94,7 @@ def prepare(job):
         env[name] = partjob._numbers(value, env, f"parameters/{name}", problems)
     out = {**json.loads(json.dumps(job)), "parameters": env}
     drawn = {n: p["features"] for n, p in out["parts"].items() if "features" in p}  # a part job works its own numbers out
-    for key in ("parts", "steps", "validation"):
+    for key in ("parts", "steps", "outputs", "validation"):
         if key in out:
             out[key] = partjob._numbers(out[key], env, key, problems if key != "parts" else [])
     for n, features in drawn.items():
@@ -126,4 +126,8 @@ def prepare(job):
     problems += [f"validation: there is no item {n!r}" for n in dict.fromkeys(n for p in pairs for n in p) if n not in there]
     problems += [f"validation: there is no part {n!r}" for n in want.get("count", {}) if n not in out["parts"]]
     problems += [f"validation: {' and '.join(g['between'])}: give mm or at_least_mm" for g in want.get("gaps", []) if ("mm" in g) == ("at_least_mm" in g)]
+    asked = out["outputs"].get("drawing")
+    cuts = asked.get("sections", []) if isinstance(asked, dict) else []
+    problems += [f"outputs/drawing/sections/{c['name']}: there is no item {n!r}" for c in cuts for n in c.get("whole", []) if n not in there]
+    problems += [f"outputs/drawing/sections: two are called {n}" for n in dict.fromkeys(c["name"] for c in cuts) if sum(c["name"] == n for c in cuts) > 1]
     return out, problems

@@ -30,6 +30,7 @@ import mates  # noqa: E402
 import standardsolids  # noqa: E402
 
 SAME = 1e-3
+STEEL = 7850  # kg/m3, for standard parts
 E = dict(zip("xyz", np.eye(3)))
 
 
@@ -95,8 +96,8 @@ class Part:
 
 
 class Item:
-    def __init__(self, name, of, part, turn, move, free=None):
-        self.name, self.of, self.part, self.turn, self.move, self.free = name, of, part, turn, move, free
+    def __init__(self, name, of, part, turn, move, free=None, off=None):
+        self.name, self.of, self.part, self.turn, self.move, self.free, self.off = name, of, part, turn, move, free, off  # off: (the item it sits on, the way it comes off)
 
     def out(self, face):
         """A face or line of the part, as it is in the assembly."""
@@ -158,6 +159,17 @@ def asked(m, part, items):
     return "way", _way(m["way"]), np.zeros(3), items[other["item"]].turn @ _way(other["way"]), np.zeros(3), False
 
 
+def comes_off(step, want):
+    """(the item it sits on, the way it comes off): away from the first face it lies against, else along the line it is on."""
+    for m, (kind, _, _, to, *_) in zip(step["mates"], want):
+        if kind == "face" and "against" in m:
+            return m["against"]["item"], -to
+    for m, (kind, _, _, to, *_) in zip(step["mates"], want):
+        if kind == "axis":
+            return m["in_line_with"]["item"], to
+    return None
+
+
 def upright(way):
     """The least turn that brings z along a direction."""
     return mates._turn([(E["z"], way)])[0]
@@ -184,15 +196,15 @@ def bolt(step, parts, items):
         spot = lambda face, n: p + ((face - p) @ n) * n  # noqa: E731, B023
         up, high = spot(on, n), 0.0
         if "washer" in step:
-            out.append(Item(f"{step['name']} washer {i + 1}", step["washer"], parts[step["washer"]], upright(n), up, n))
+            out.append(Item(f"{step['name']} washer {i + 1}", step["washer"], parts[step["washer"]], upright(n), up, n, (head.name, n)))
             high = parts[step["washer"]].high
-        out.append(Item(f"{step['name']} {i + 1}", step["screw"], parts[step["screw"]], upright(n), up + high * n, n))
+        out.append(Item(f"{step['name']} {i + 1}", step["screw"], parts[step["screw"]], upright(n), up + high * n, n, (out[-1].name if high else head.name, n)))
         if more:
             down, high = spot(below, m), 0.0
             if "washer" in more:
-                out.append(Item(f"{step['name']} nut washer {i + 1}", more["washer"], parts[more["washer"]], upright(m), down, m))
+                out.append(Item(f"{step['name']} nut washer {i + 1}", more["washer"], parts[more["washer"]], upright(m), down, m, (more["item"], m)))
                 high = parts[more["washer"]].high
-            out.append(Item(f"{step['name']} nut {i + 1}", more["part"], parts[more["part"]], upright(m), down + high * m, m))
+            out.append(Item(f"{step['name']} nut {i + 1}", more["part"], parts[more["part"]], upright(m), down + high * m, m, (out[-1].name if high else more["item"], m)))
     return out
 
 
@@ -241,12 +253,38 @@ def put(job, folder):
                     line = next((m for m in want if m[0] == "axis"), want[0])
                     more = turned(free * np.sign(free[np.abs(free).argmax()]), step["turn_deg"])  # as seen against the assembly's own axis
                     turn, move = more @ turn, line[4] + more @ (move - line[4])
-                new = [Item(step["name"], step["of"], part, turn, move, free)]
+                new = [Item(step["name"], step["of"], part, turn, move, free, comes_off(step, want))]
         except ValueError as exc:
             raise ValueError(f"{step['name']}: {exc}") from exc
         items.update({i.name: i for i in new})
     write(job["assembly"]["name"], items.values(), folder / job["outputs"]["model"])
-    return {"items": [{"name": i.name, "of": i.of, "turn": i.turn.tolist(), "move": i.move.tolist(), "free": None if i.free is None else i.free.tolist()} for i in items.values()]}
+    out = draw(job, folder, items.values(), parts) if job["outputs"].get("drawing") else {}
+    return {**out, "items": [{"name": i.name, "of": i.of, "turn": i.turn.tolist(), "move": i.move.tolist(), "free": None if i.free is None else i.free.tolist()} for i in items.values()]}
+
+
+def draw(job, folder, items, parts):
+    """The assembly's drawing. Returns what native.json says about it."""
+    import asmsheet  # here: only jobs with a drawing need it
+    from build123d import Location
+    things, count = [], {}
+    for i in items:
+        fastener = job["parts"][i.of].get("kind") in asmsheet.FASTENERS
+        things.append(asmsheet.Thing(i.name, i.of, i.part.shape.moved(Location(i.place())), i.turn[:, 2] if fastener else None, i.move if fastener else None))
+        count[i.of] = count.get(i.of, 0) + 1
+    rows = []
+    for of, p in job["parts"].items():
+        material = {"name": "steel", "density_kg_m3": STEEL} if "standard" in p else p.get("material", {})
+        dense = material.get("density_kg_m3")
+        kg = None if dense is None else parts[of].shape.volume * dense * 1e-9 * count[of]
+        rows.append({"pos": len(rows) + 1, "qty": count[of], "part": of, "number": p.get("number", ""), "material": material.get("name", ""), "kg": kg, "mass": "" if kg is None else f"{kg:.3g}"})
+    known = all(r["kg"] is not None for r in rows)
+    try:
+        svg, said = asmsheet.sheet(things, {i.name: i.off for i in items}, rows, job, sum(r["kg"] for r in rows) if known else None)
+    except ValueError as exc:
+        raise ValueError(f"drawing: {exc}") from exc
+    (folder / "drawing-assembly.svg").write_text(svg, encoding="utf-8")
+    return {"drawings": {"views": [{"name": job["assembly"]["name"], "file": "drawing-assembly.svg", "kind": "assembly"}], "scale": said["scale"], "paper": said["paper"], "shows": said["views"]},
+            "exploded": said["exploded"]}
 
 
 def main(folder):

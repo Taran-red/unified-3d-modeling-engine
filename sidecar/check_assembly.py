@@ -445,8 +445,8 @@ def through(job, items):
 
 def listed(job, items):
     rows, sizes = [], job["parts"]
-    for of in dict.fromkeys(i.of for i in items):
-        p, mine = sizes[of], [i for i in items if i.of == of]
+    for of, p in sizes.items():  # in the job's order
+        mine = [i for i in items if i.of == of]
         dense = STEEL if "standard" in p else p.get("material", {}).get("density_kg_m3")
         each = None if dense is None else volume_of(mine[0].held).Mass() * dense * 1e-9
         rows.append({"pos": len(rows) + 1, "qty": len(mine), "part": of, "name": p.get("name", ""), "number": p.get("number", ""),
@@ -540,9 +540,32 @@ def check(job, folder):
     return done()
 
 
+def drawing(job, folder):
+    """{check: (problems, more)} of the assembly's sheet: read from its SVG and measured in the STEP file, then its picture and its DXF."""
+    from xml.dom import minidom
+
+    import asmdrawingcheck  # here: only jobs with a drawing need these
+    import sheetcheck
+    import drawcheck
+    import drawingcheck
+    file = folder / "drawing-assembly.svg"
+    if not file.is_file():
+        return {"drawing": (["there is no drawing-assembly.svg"], {})}
+    text, asked = file.read_text(encoding="utf-8"), job["outputs"]["drawing"] if isinstance(job["outputs"]["drawing"], dict) else {}
+    found = asmdrawingcheck.check(text, read(folder / job["outputs"]["model"])[1], job, json.loads((folder / "native.json").read_text(encoding="utf-8")))
+    root = minidom.parseString(text.encode("utf-8")).documentElement
+    return {"drawing": (found.pop("problems") + drawcheck.sheet_problems(root, asked.get("paper")), found),
+            **sheetcheck.files(file, root, *asmdrawingcheck.on_paper(root), drawingcheck.scale(root), "assembly's")}
+
+
 def main(folder):
     job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     out, rows = check(job, folder)
+    if rows and job["outputs"].get("drawing"):
+        for name, (problems, more) in drawing(job, folder).items():
+            out["checks"][name] = {"ok": not problems, "problems": problems[:MOST], **({"found": len(problems)} if len(problems) > MOST else {}), **more}
+        out["failed"] = [k for k, c in out["checks"].items() if not c["ok"]]
+        out["status"] = "FAIL" if out["failed"] else "PASS"
     if rows:
         write_list(rows, folder / "parts.csv")
         whole = import_step(str(folder / job["outputs"]["model"]))

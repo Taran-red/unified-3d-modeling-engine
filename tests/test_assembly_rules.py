@@ -51,11 +51,19 @@ def test_a_good_job_comes_out_in_plain_numbers():
     (lambda j: j.update(validation={"gaps": [{"between": ["Lower", "Upper"]}]}), "give mm or at_least_mm"),
     (lambda j: j["steps"][1]["mates"].append({"face": {"z": 0}, "againts": {"item": "Lower", "face": {"z": 10}}}), "againts"),
     (lambda j: j["steps"][1]["mates"][0].update(face={"z": 0, "x": 1}), "face: give one of x, y and z"),
+    (lambda j: j["outputs"].update(drawing={"sections": [{"name": "A", "across": "y", "whole": ["Shaft"]}]}), "outputs/drawing/sections/A: there is no item 'Shaft'"),
+    (lambda j: j["outputs"].update(drawing={"sections": [{"name": "A", "across": "y"}, {"name": "A", "across": "x"}]}), "outputs/drawing/sections: two are called A"),
     (lambda j: j["steps"][1]["mates"].append({"axis": {"along": "z"}, "face": {"z": 0}, "against": {"item": "Lower", "face": {"z": 10}}}), "steps/1/mates/3"),
 ])
 def test_a_wrong_job_is_told_why(change, says):
     _, problems = schema.prepare(changed(change))
     assert any(says in p for p in problems), problems
+
+
+def test_a_section_can_stand_at_a_parameter():
+    job = changed(lambda j: (j.setdefault("parameters", {}).update(middle=12), j["outputs"].update(drawing={"sections": [{"name": "A", "across": "y", "at_mm": {"expr": "middle / 2"}}]})))
+    out, problems = schema.prepare(job)
+    assert problems == [] and out["outputs"]["drawing"]["sections"][0]["at_mm"] == 6
 
 
 def test_names_that_bolts_make_can_be_used_later():

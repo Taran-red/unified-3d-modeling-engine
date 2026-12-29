@@ -54,6 +54,27 @@ class Body:
         self.rays.Perform(gp_Lin(gp_Pnt(*map(float, p)), gp_Dir(*map(float, way))), 0.0, float(far))
         return sorted(self.rays.WParameter(i) for i in range(1, self.rays.NbPnt() + 1))
 
+    def matter(self, p, look):
+        """What the cut shows at a point: False where it meets nothing."""
+        return self.inside(p)
+
+    def seen(self, p, look, beside):
+        """Is a point of the solid in sight?"""
+        eps, far = self.eps, 4 * max(self.hi - self.lo)
+        depth = (look.cut[1] - p[look.cut[0]]) * look.stand[look.cut[0]] if look.cut else far
+        if depth < -1e-6:
+            return False
+        if depth < 2 * eps:
+            return True
+        # a ray that starts in the material and ends at the cut meets no face on its way, and sees nothing
+        return any(not self.hits(p + b, look.stand, depth - 2 * eps) and not self.inside(p + b) for b in beside)
+
+    def outline(self, look):
+        return _outline(self, look)
+
+    def hatching(self, look, edge):
+        return _hatching(self, look, edge)
+
     def _faces(self):
         self.flat, self.slant, self.radii, self.cones, turned, self.other = [set(), set(), set()], [], [], [], {}, 0
         self.cut_by, self.sinks, next_to = [], [], {}  # sinks: (a point of a cone's axis, its angle, how wide it gets)
@@ -207,13 +228,10 @@ def _near(points, pieces):
     """How far each point is from the nearest of the straight pieces (n x 2 x 2)."""
     if not len(pieces):
         return np.full(len(points), np.inf)
-    a, dv = pieces[:, 0], pieces[:, 1] - pieces[:, 0]
-    out = np.full(len(points), np.inf)
-    for s in range(0, len(points), 400):
-        p = points[s:s + 400, None]
-        t = np.clip(((p - a) * dv).sum(2) / np.maximum((dv * dv).sum(1), 1e-12), 0, 1)
-        out[s:s + 400] = np.linalg.norm(p - (a + dv * t[..., None]), axis=2).min(1)
-    return out
+    if not len(points):
+        return np.zeros(0)
+    tree = shapely.STRtree(shapely.linestrings(pieces))
+    return tree.query_nearest(shapely.points(points), return_distance=True, all_matches=False)[1]
 
 
 def _pieces(paths):
@@ -237,17 +255,7 @@ def _sight(body, look):
     # not the same way in every direction: a face at 45 degrees would then run exactly through the point one starts from
     # and once from almost straight above the edge: beside the bottom of a steep valley there is only material
     beside = [(look.right * a + look.up * b * 0.83) * eps * wide + look.stand * eps * 0.61 for wide in (1, 0.03) for a, b in ((1, 1), (1, -1), (-1, 1), (-1, -1))]
-    far = 4 * max(body.hi - body.lo)
-    i, at = look.cut or (0, 0)
-
-    def seen(p):
-        depth = (at - p[i]) * look.stand[i] if look.cut else far
-        if depth < -1e-6:
-            return False
-        if depth < 2 * eps:
-            return True
-        # a ray that starts in the material and ends at the cut meets no face on its way, and sees nothing
-        return any(not body.hits(p + b, look.stand, depth - 2 * eps) and not body.inside(p + b) for b in beside)
+    seen = lambda p: body.seen(p, look, beside)  # noqa: E731
 
     must, may, behind, real = [], [], [], []
     for points, sharp in body.edges():
@@ -269,7 +277,7 @@ def _sight(body, look):
         else:
             behind.append(look.flat(ends))
             real.append(ends)
-    return must, must_at, may, behind, real, seen, _outline(body, look) if look.cut else []
+    return must, must_at, may, behind, real, seen, body.outline(look) if look.cut else []
 
 
 def _shows(q, behind, real, seen):
@@ -282,7 +290,7 @@ def _shows(q, behind, real, seen):
 
 def lines(body, look):
     """Lines that are missing, and lines without an edge."""
-    out, (i, at) = [], look.cut or (0, 0)
+    out = []
     key = (tuple(look.stand), look.cut, look.k, *look.at)
     if key not in body.sight:
         body.sight[key] = _sight(body, look)
@@ -304,8 +312,7 @@ def lines(body, look):
     if look.cut and len(loose):
         def on_cut(q):
             p, e = look.back(q), ON_LINE / look.k
-            round_ = [body.inside(p + e * (look.right * math.cos(t) + look.up * math.sin(t))) for t in np.arange(8) * math.pi / 4]
-            return any(round_) and not all(round_)
+            return len({body.matter(p + e * (look.right * math.cos(t) + look.up * math.sin(t)), look) for t in np.arange(8) * math.pi / 4}) > 1
         loose = np.array([q for q in loose if not on_cut(q)]).reshape(-1, 2)
     if len(loose) > 0.002 * len(drawn):
         out.append(f"{look.name}: no edge is in sight where a line is drawn near ({loose[0][0]:.0f}, {loose[0][1]:.0f}) on the sheet ({len(loose)} of {len(drawn)} points)")
@@ -314,7 +321,7 @@ def lines(body, look):
     if len(loose) > 0.002 * len(dashed):
         out.append(f"{look.name}: no edge lies where a dashed line is drawn near ({loose[0][0]:.0f}, {loose[0][1]:.0f}) on the sheet")
     if look.cut:
-        out += _hatching(body, look, edge)
+        out += body.hatching(look, edge)
     return out
 
 
