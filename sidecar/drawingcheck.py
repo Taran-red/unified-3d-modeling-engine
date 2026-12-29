@@ -144,7 +144,13 @@ class Body:
                 continue
             a, b = (np.array(tuple(f.normal_at(e.position_at(0.5)))) for f in faces[:2])
             n = 8 if e.geom_type == GeomType.LINE else 48
-            out.append((np.array([tuple(e.position_at(k / n)) for k in range(n + 1)]), a @ b < math.cos(math.radians(3))))
+            at = np.array([tuple(e.position_at(k / n)) for k in range(n + 1)])
+            if n > 8:  # a straight line from point to point leaves the curve: by so little that a look from just beside it isn't one from inside the metal
+                off = np.linalg.norm(at[:-2] - 2 * at[1:-1] + at[2:], axis=1).max() / 8
+                more = min(400, math.ceil(n * math.sqrt(off / (0.4 * self.eps))))
+                if more > n:
+                    at = np.array([tuple(e.position_at(k / more)) for k in range(more + 1)])
+            out.append((at, a @ b < math.cos(math.radians(3))))
         return out
 
     def rims(self, stand):

@@ -171,3 +171,16 @@ def test_a_screw_in_its_thread_is_drawn_over_the_hole():
     assert not [p for p in seen.shown if np.allclose(np.linalg.norm(p, axis=1), 3.4, atol=0.05)]  # the hole is full of screw
     assert [p for p in seen.shown if np.allclose(np.linalg.norm(p, axis=1), 4, atol=0.05)]
     assert abs(sum(a.area for _, a in seen.areas) - 3600) < 5
+
+
+def test_the_check_follows_round_edges_closely_enough_to_see_beside_them():
+    """Between two of its points an edge is taken as straight. On a wide round foot that line ran inside the metal, and the foot seen through a washer's hole counted as hidden."""
+    import drawingcheck as dc
+    import numpy as np
+    from build123d import Box, Cylinder, Pos
+    body = dc.Body(Box(160, 160, 20) + Pos(0, 0, 30) * Cylinder(57.5, 40))
+    for points, _ in body.edges():
+        middles = (points[:-1] + points[1:]) / 2
+        r = np.linalg.norm(points[:, :2], axis=1)
+        if np.ptp(r) < 1e-6:  # a circle about z
+            assert (r[0] - np.linalg.norm(middles[:, :2], axis=1)).max() < body.eps / 2
