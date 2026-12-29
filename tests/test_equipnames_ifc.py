@@ -175,3 +175,15 @@ def test_a_name_stands_by_the_shape_not_by_the_box_around_it():
     half = pipeplan.wide("Pump B") / 2
     words = shapely.box(t["at"][0] - half, t["at"][1] - 0.8, t["at"][0] + half, t["at"][1] + 0.8)
     assert t["leader"] or words.distance(body) <= 2
+
+
+def test_a_pump_in_front_of_a_drum_s_legs_isn_t_named_beside_a_leg():
+    shapely = pytest.importorskip("shapely")
+    drum_, leg, other = shapely.box(0, 0, 9, 9), shapely.box(0.5, 9, 2, 18), shapely.box(7, 9, 8.5, 18)
+    both = {"straights": [], "spots": [], "within": True}
+    pump = {**both, "text": "P-101", "guid": "p", "line": "p", "boxes": [(2.5, 12, 6.5, 18)], "on": (4.5, 15.0), "body": shapely.box(2.5, 12, 6.5, 18)}
+    drum = {**both, "text": "V-101", "guid": "v", "line": "v", "boxes": [(0, 0, 9, 9)], "on": (4.5, 4.5), "body": drum_, "shape": shapely.union_all([drum_, leg, other])}
+    t = pipeplan.place([pump, drum], [], [((2.5, y), (6.5, y)) for y in np.arange(12, 18, 0.4)], [])[0]
+    half = pipeplan.wide("P-101") / 2
+    words = shapely.box(t["at"][0] - half, t["at"][1] - 0.8, t["at"][0] + half, t["at"][1] + 0.8)
+    assert t["leader"] or words.distance(pump["body"]) == 0 or words.distance(pump["body"]) < words.distance(drum["shape"]), t

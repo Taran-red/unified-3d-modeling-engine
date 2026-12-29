@@ -417,7 +417,7 @@ def _free(costs, ats, ways, offs, half, others, tree, solid, best):
 
 def place(runs, solids, lines, taken):
     """Where each label goes: [{"text", "at", "way", "leader": None or (from, to)} or None], paper mm. runs: {"text", "straights",
-    "spots"} (places_for), for a valve with "boxes" (its corners), "on" (a point of its body) and "line" (the guid of the line it is in), for equipment also with "within" (its name may stand in it) and "body" (its shape); solids: outlines filled black, each a list of (point, point); lines: other lines, better not covered;
+    "spots"} (places_for), for a valve with "boxes" (its corners), "on" (a point of its body) and "line" (the guid of the line it is in), for equipment also with "within" (its name may stand in it), "body" (its shape there) and "shape" (all of its shape); solids: outlines filled black, each a list of (point, point); lines: other lines, better not covered;
     taken: outlines of words, never covered."""
     solid, others_drawn = _Edges(solids), _Edges([lines])
     taken, out = [shapely.Polygon(t) for t in taken], []
@@ -425,6 +425,7 @@ def place(runs, solids, lines, taken):
         half, best = wide(run["text"]) / 2, None
         others = [s for i, o in enumerate(runs) if i != n and ("line" not in run or o.get("guid") != run["line"]) for s in (*o["straights"], *o.get("slivers", ()))]
         mine, boxes = run.get("boxes", ()), [b for i, o in enumerate(runs) if i != n for b in o.get("boxes", ())]
+        shapes = [o["shape"] for i, o in enumerate(runs) if i != n and "shape" in o]
         costs, ats, ways, offs, ons = _tries(run)
         tree = shapely.STRtree(taken)
         for i, words in _free(costs, ats, ways, offs, half, others, tree, solid, lambda: best and best[0]):
@@ -436,6 +437,10 @@ def place(runs, solids, lines, taken):
                 continue  # a valve's name on a pipe
             if not led and run.get("body") is not None and words.distance(run["body"]) > 2:
                 continue  # beside the box around it, but not beside the thing
+            if not led and shapes and run.get("body") is not None:
+                far = words.distance(run["body"])
+                if far > 0 and any(words.distance(s) < far + 0.3 for s in shapes):
+                    continue  # it would read as the name of what stands behind or beside it, such as a drum on legs
             cost += min(20, 4 * int(others_drawn.crossings(at[None], half, way[None])[0]))
             leader = None
             if led:

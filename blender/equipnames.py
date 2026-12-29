@@ -71,8 +71,9 @@ def names(doc, g, kind, storey, items, parts, scale, taken):
         faces = np.concatenate([f + n for (_, f), n in zip(e["parts"], np.cumsum([0] + [len(v) for v, _ in e["parts"][:-1]]))])
         shows = pipeviews.box_of(e["ids"], (pipeviews.turned(verts, plane), faces), blockers, spot, hi, cut=True)
         if shows and max(shows[0][2] - shows[0][0], shows[0][3] - shows[0][1]) >= SMALLEST:
+            shape = _shape(pipeviews.turned(verts, plane)[faces], spot, hi)
             runs.append({"text": e["text"], "guid": e["guid"], "line": e["guid"], "straights": [], "spots": [], "boxes": [shows[0]], "on": shows[1], "within": True,
-                         "body": _shape(pipeviews.turned(verts, plane)[faces], spot, hi, shows[0])})
+                         "body": shapely.box(*shows[0]) if shape.is_empty else shape.intersection(shapely.box(*shows[0])), "shape": shape})
     placed = pipeplan.place(runs, *drawn_lines(g), taken)
     left_out = [r["guid"] for r, t in zip(runs, placed) if not t]
     if left_out:
@@ -100,12 +101,11 @@ def drawn_lines(g):
     return solids, others
 
 
-def _shape(tri, spot, hi, box):
-    """What a piece of equipment covers on paper, as far as the box around what shows of it."""
+def _shape(tri, spot, hi):
+    """What a piece of equipment covers on paper, hidden or not."""
     tri = tri[tri[:, :, 2].min(1) < hi]
     flat = np.array([spot(q) for q in tri.reshape(-1, 3)], float).reshape(-1, 3, 2)
-    whole = outline(flat)
-    return shapely.box(*box) if whole.is_empty else whole.intersection(shapely.box(*box))
+    return outline(flat)
 
 
 def outline(tri):

@@ -2972,8 +2972,8 @@ def c_pipes():
         for w, p in (("from", way[0][2]), ("to", way[-1][3])) if way else ():
             on = next((el for q, el in built("equipment") if "exchanger" in q and "on" in f[w] and el == res.element(f[w]["on"])), None)
             if on:
-                m = placement_mm(on)
-                sides[w] = "tube" if float((np.asarray(p) - m[:3, 3]) @ m[:3, 0]) < 0 else "shell"
+                own = placement_mm(on)
+                sides[w] = "tube" if float((np.asarray(p) - own[:3, 3]) @ own[:3, 0]) < 0 else "shell"
         LINES["order"][f["name"]] = {"ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name, sides.get(w)) for w in ("from", "to")],
                                      "pieces": {**{i: ("reducer", narrows[i]) for i in mine if i in narrows}, **{i: (kinds.get(ifc.by_id(i).Name), ifc.by_id(i).Name) for i in mine if i in valves}}}
         LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
