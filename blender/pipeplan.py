@@ -14,6 +14,7 @@ HIGH = 0.4 * TEXT  # half the height of the words
 GAP = 0.6  # paper: between a pipe and the words beside it
 REACH = 40.0  # paper: how far from its pipe a label may stand
 LEADER_FROM = 3.0  # paper: farther than this from its pipe, a label gets a line to it
+NEAR = 2.3  # paper: without a line to it, the middle line of a name's letters stands no farther from what is drawn of its equipment than this
 MIDDLE = 4.0  # paper: without a line to it, the middle of a name stands no farther from its pipe or valve than this
 MOST = 40  # letters
 CSS = """
@@ -441,7 +442,7 @@ def place(runs, solids, lines, taken):
                 continue  # it would read as the other valve's
             if mine and any(words.distance(shapely.LineString((a, b))) < r for o in runs for a, b, r in o["straights"]):
                 continue  # a valve's name on a pipe
-            if not led and run.get("body") is not None and words.distance(run["body"]) > 2:
+            if not led and run.get("body") is not None and shapely.LineString([at - LETTER / 2 * len(run["text"]) * 0.95 * way, at + LETTER / 2 * len(run["text"]) * 0.95 * way]).distance(run["body"]) > NEAR:
                 continue  # beside the box around it, but not beside the thing
             if not led and shapes and run.get("body") is not None:
                 far = words.distance(run["body"])

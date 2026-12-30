@@ -76,7 +76,8 @@ def wrong(root, items, parts=None, columns=COLUMNS, grid=GRID, rows=None):
 def test_a_footing_is_measured_from_its_solid():
     v, f = pad((1000, 2000), turn=30)
     m = fp.measured("g", "Pad", "PAD_FOOTING", v, f)
-    assert np.allclose(m["middle"], (1000, 2000)) and np.allclose(m["size"], (2400, 1800)) and np.allclose(m["neck_size"], (600, 500))
+    close = lambda got, want: np.allclose(got, want, rtol=0, atol=0.02)  # noqa: E731  outlines are joined on a grid of 0.01 mm
+    assert close(m["middle"], (1000, 2000)) and close(m["size"], (2400, 1800)) and close(m["neck_size"], (600, 500))
     assert (round(m["depth"]), round(m["neck_height"]), round(m["top"])) == (600, 400, -200) and m["volume"] == pytest.approx((2400 * 1800 * 600 + 600 * 500 * 400))
     m = fp.measured("g", "Beam", "FOOTING_BEAM", *beam((0, 0), (0, 5000)))
     assert np.allclose(m["size"], (5000, 300)) and m["neck"] is None and round(m["depth"]) == 500

@@ -102,10 +102,27 @@ def drawn_lines(g):
 
 
 def _shape(tri, spot, hi):
-    """What a piece of equipment covers on paper, hidden or not."""
-    tri = tri[tri[:, :, 2].min(1) < hi]
+    """What a piece of equipment covers on paper, hidden or not: what is below the cut of it, for a silo's cone widens above it."""
+    tri = _below(tri, hi)
     flat = np.array([spot(q) for q in tri.reshape(-1, 3)], float).reshape(-1, 3, 2)
     return outline(flat)
+
+
+def _below(tri, hi):
+    """Triangles (n x 3 x 3) without what is above hi on the third axis."""
+    if not np.isfinite(hi) or not len(tri):
+        return tri
+    under = tri[:, :, 2] < hi
+    out = [tri[under.all(1)]]
+    for alone in (True, False):  # one corner below leaves a triangle, two leave a strip of two
+        t = tri[under.sum(1) == (1 if alone else 2)]
+        if not len(t):
+            continue
+        odd = np.argmax((t[:, :, 2] < hi) == alone, 1)
+        a, b, c = (t[np.arange(len(t)), (odd + k) % 3] for k in range(3))
+        ab, ac = (a + (q - a) * ((hi - a[:, 2]) / (q[:, 2] - a[:, 2]))[:, None] for q in (b, c))
+        out += [np.stack([a, ab, ac], 1)] if alone else [np.stack([ab, b, c], 1), np.stack([ab, c, ac], 1)]
+    return np.concatenate(out)
 
 
 def outline(tri):

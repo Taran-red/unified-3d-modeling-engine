@@ -201,7 +201,7 @@ def test_a_mesh_is_read_once(monkeypatch):
     monkeypatch.setattr(geom, "create_shape", lambda *a: Shape())
     model = object.__new__(dim.Model)
     model._mesh = {}
-    el = type("El", (), {"id": lambda self: 7})()
+    el = type("El", (), {"id": lambda self: 7, "is_a": lambda self, kind=None: False})()
     assert model.mesh(el) == ([[0, 0, 0], [1000, 0, 0], [0, 1000, 0]], [(0, 1, 2)])
     assert sorted(reads) == ["faces", "verts"]
 
