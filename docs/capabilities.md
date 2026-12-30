@@ -1,7 +1,7 @@
 # Capabilities: what has been proven
 
 Every job below is in [jobs/examples/](../jobs/examples) or [jobs/samples/](../jobs/samples) and can be re-run with
-`python -m blender_mcp run <job>.json`. "Verified" means a fresh Blender process re-opened the saved file and every
+`python -m unified_3d_modeling_engine run <job>.json`. "Verified" means a fresh Blender process re-opened the saved file and every
 declared check passed. Failures are listed too: they show what the checks catch.
 
 ## Building from scratch

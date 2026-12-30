@@ -6,7 +6,7 @@ request on stdin: {"script", "args", "log"}. The process then sends its output t
 `blender -b --python <script> -- <args>` would, and runs the script as __main__. Its exit code is the script's
 (an uncaught exception exits 1 through --python-exit-code). It never runs a second script, so every worker and
 verifier is still a fresh process; only Blender and Bonsai are loaded before the request. Apart from the host probe
-(blender/probe.py, run once at start so its result is ready), none of blender-mcp's own modules are imported here, so
+(blender/probe.py, run once at start so its result is ready), none of unified-3d-modeling-engine's own modules are imported here, so
 engine edits are always picked up.
 
 stdin closed without a request (the supervisor went away, or it retired this standby) -> exit 0, having done nothing.
@@ -22,14 +22,14 @@ import addon_utils
 # As in common.enable_bonsai: a failure here must not remove the packages that other Blenders are using.
 there = all(importlib.util.find_spec(name) for name in ("ifcopenshell", "lxml", "shapely"))
 if not addon_utils.enable("bl_ext.blender_org.bonsai", default_set=True, persistent=False, refresh_handled=there):
-    print("BLENDER_MCP_STANDBY_FAILED bonsai", flush=True)
+    print("UNIFIED_3D_STANDBY_FAILED bonsai", flush=True)
     raise SystemExit(4)
 import ifcopenshell  # noqa: E402,F401  (already loaded by Bonsai; named so a broken install fails here)
 
-# The host probe, run in this process: its BLENDER_MCP_HOST line in the boot log answers the supervisor's preflight
+# The host probe, run in this process: its UNIFIED_3D_HOST line in the boot log answers the supervisor's preflight
 # without spending a process on it (this process just proved Blender + Bonsai + IfcOpenShell start).
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe.py"), run_name="__main__")
-print("BLENDER_MCP_STANDBY_READY", flush=True)
+print("UNIFIED_3D_STANDBY_READY", flush=True)
 line = sys.stdin.readline()
 if not line.strip():
     raise SystemExit(0)

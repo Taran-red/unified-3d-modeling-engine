@@ -1,11 +1,11 @@
-"""Drawing helpers: SVG path parsing, view names, scale bars (blender/drawings.py) and sheet layout (blender_mcp/render.py)."""
+"""Drawing helpers: SVG path parsing, view names, scale bars (blender/drawings.py) and sheet layout (unified_3d_modeling_engine/render.py)."""
 import sys
 from xml.dom import minidom
 
 import pytest
 
-from blender_mcp import render
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import render
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path.insert(0, str(ROOT / "blender"))
 import drawings  # noqa: E402

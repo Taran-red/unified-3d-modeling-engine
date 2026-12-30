@@ -70,7 +70,7 @@ def main(step: Path, prefix: Path, source_name: str | None = None) -> int:
     out = ifcopenshell.file(schema="IFC4")
     facts = []
     for i, s in enumerate(solids):
-        tmp = Path(tempfile.gettempdir()) / f"blender_mcp_{os.getpid()}_{i}.brep"
+        tmp = Path(tempfile.gettempdir()) / f"unified_3d_{os.getpid()}_{i}.brep"
         try:
             BRepTools.Write_s(in_place(s.wrapped), str(tmp))
             brep = tmp.read_text()

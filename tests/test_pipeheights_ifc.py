@@ -60,7 +60,7 @@ def test_sections_give_the_heights_that_show(tmp_path):
 
 def test_the_sheet_says_what_the_heights_are(tmp_path):
     for name, root in views(plant(), tmp_path, "plans", "sections").items():
-        notes = " ".join(t.firstChild.data for t in root.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")
+        notes = " ".join(t.firstChild.data for t in root.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note")
         assert ("CL: height of a pipe's centre" in notes) == bool(names(root, "height")), name
 
 

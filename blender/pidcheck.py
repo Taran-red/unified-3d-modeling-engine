@@ -159,7 +159,7 @@ def part_kind(s, along):
 
 class Sheet:
     def __init__(self, root):
-        self.top = next(g for g in root.getElementsByTagName("g") if "blender-mcp-pid" in _classes(g))
+        self.top = next(g for g in root.getElementsByTagName("g") if "u3d-pid" in _classes(g))
         self.equipment, self.parts, self.bubbles, self.flags, self.runs, self.signals = [], [], [], [], [], []
         self.streams, self.thin = [], set()  # diamonds with a number in them; which runs are drawn thin
         self.arrows, self.leaders, self.dots, self.words, self.key, self.key_words, self.key_shapes = [], [], [], [], set(), [], []

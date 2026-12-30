@@ -46,6 +46,6 @@
     {"op": "railing", "name": "Stair rail right", "on": "$stair", "side": "right"},
     {"op": "railing", "name": "Stairwell guard", "container": "$upper", "path_mm": [[1300, 8320], [1300, 5850], [2480, 5850], [2480, 4750], [250, 4750]]}
   ],
-  "outputs": {"model": "demo-corner-house.ifc", "quantities": true, "drawings": {"scale": 100, "title_block": {"client": "Example client", "revision": "A", "status": "Preliminary", "drawn_by": "Blender MCP"}}},
+  "outputs": {"model": "demo-corner-house.ifc", "quantities": true, "drawings": {"scale": 100, "title_block": {"client": "Example client", "revision": "A", "status": "Preliminary", "drawn_by": "Unified 3D Modeling Engine"}}},
   "validation": {"expect_counts": {"IfcStair": 1, "IfcRoof": 1, "IfcStairFlight": 2, "IfcDoor": 4, "IfcRailing": 3}, "layout": {}, "clash": [{"a": "IfcRailing", "b": "IfcWall, IfcSlab, IfcStairFlight, IfcRailing, IfcRoof, IfcDoor", "max": 0}, {"a": "IfcStairFlight, IfcSlab", "b": "IfcWall", "max": 0}]}
 }

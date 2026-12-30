@@ -6,7 +6,7 @@ from xml.dom import minidom
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path.insert(0, str(ROOT / "blender"))
 import gridcheck as gc  # noqa: E402

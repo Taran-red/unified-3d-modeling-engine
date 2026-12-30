@@ -1,5 +1,5 @@
 """One presentation picture of a finished model: sun, sky, shadows and plain materials by class.
-Run by blender_mcp/renders.py in its own background Blender: blender -b --python present.py -- <folder>
+Run by unified_3d_modeling_engine/renders.py in its own background Blender: blender -b --python present.py -- <folder>
 (settings.json in, picture.png and result.json out). It only reads the model. Meant for computers without a graphics
 card: the processor renders, on few threads, with few samples, a denoiser and a time limit."""
 import json

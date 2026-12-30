@@ -4,14 +4,14 @@ import re
 
 import pytest
 
-from blender_mcp import schema
-from blender_mcp import skill_index as skills
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import schema
+from unified_3d_modeling_engine import skill_index as skills
+from unified_3d_modeling_engine.state import ROOT
 
 
 def test_catalogue_has_main_skill_then_reference_skills():
     cat = skills.catalogue()
-    assert list(cat)[0] == "blender-mcp" and not cat["blender-mcp"]["reference"]
+    assert list(cat)[0] == "unified-3d-modeling-engine" and not cat["unified-3d-modeling-engine"]["reference"]
     assert len(cat) == 17 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
     for name, g in cat.items():
         assert g["description"], name
@@ -24,8 +24,8 @@ def test_served_skill_carries_the_adapter_note_and_its_mismatches():
     assert text.startswith("> **Note.**")
     assert "model_mm" in text
     assert "no function profile.add_parameterised_profile (did you mean profile.add_parameterized_profile" in text
-    main = skills.SKILLS / "blender-mcp" / "SKILL.md"
-    assert skills.read("blender-mcp") == main.read_text(encoding="utf-8")  # the main skill is served as written
+    main = skills.SKILLS / "unified-3d-modeling-engine" / "SKILL.md"
+    assert skills.read("unified-3d-modeling-engine") == main.read_text(encoding="utf-8")  # the main skill is served as written
 
 
 def test_unknown_topic_and_file_suggest():

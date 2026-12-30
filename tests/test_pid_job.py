@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "blender"))
 import pidcheck  # noqa: E402
 import pidmodel  # noqa: E402
 
-from blender_mcp import pidasked  # noqa: E402
+from unified_3d_modeling_engine import pidasked  # noqa: E402
 
 PIPES = [{"op": "pipe", "name": "P-1", "valves": [{"name": "HV-1", "kind": "gate"}, {"name": "HV-2", "kind": "globe"}], "from": {"on": "$a"}, "to": {"on": "$b"}},
          {"op": "pipe", "name": "P-2", "from": {"on": "$p1"}, "to": {"at_mm": [0, 0, 0]}}]

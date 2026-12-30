@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Blender MCP part job",
+ "title": "Unified 3D Modeling Engine part job",
  "description": "One machine part made from sketches and features, as an exact STEP file.",
  "type": "object",
  "additionalProperties": false,

@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
 import present  # noqa: E402
-from blender_mcp import renders, state  # noqa: E402
+from unified_3d_modeling_engine import renders, state  # noqa: E402
 
 
 class Process:

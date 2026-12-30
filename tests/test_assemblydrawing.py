@@ -14,7 +14,7 @@ import asmdrawingcheck  # noqa: E402
 import check_assembly  # noqa: E402
 import make_assembly  # noqa: E402
 
-from blender_mcp import schema  # noqa: E402
+from unified_3d_modeling_engine import schema  # noqa: E402
 
 UNIT = json.loads((ROOT / "jobs/examples/demo-bearing-unit-r1.json").read_text(encoding="utf-8"))
 for gone in ("Cover", "Cover screw", "M12 washer", "M12 nut"):  # a smaller one, for speed: test_assembly_job.py draws and checks the whole unit
@@ -59,7 +59,7 @@ def test_the_sheet_agrees_with_the_file(unit):
 
 
 def test_bolts_and_the_shaft_are_not_cut(unit):
-    cut = set(re.findall(r'class="blender-mcp-part-hatch" data-part="([^"]+)"', unit[0]))
+    cut = set(re.findall(r'class="u3d-part-hatch" data-part="([^"]+)"', unit[0]))
     assert cut == {"Base plate", "Housing", "Bearing"}
 
 
@@ -78,19 +78,19 @@ def patch(pattern, put):
     return do
 
 
-BALLOON = r'<g class="blender-mcp-part-balloon" data-pos="%s">.*?</g>'
+BALLOON = r'<g class="u3d-part-balloon" data-pos="%s">.*?</g>'
 FAULTS = {
     "a wrong count in the list": (patch(r'(data-pos="5"[^>]*><text[^>]*>5</text><text data-col="qty"[^>]*>)4<', r"\g<1>6<"), "Housing bolt: qty"),
-    "a row gone": (patch(r'<g class="blender-mcp-parts-row" data-pos="4">.*?</g>', ""), "4"),
+    "a row gone": (patch(r'<g class="u3d-parts-row" data-pos="4">.*?</g>', ""), "4"),
     "a wrong number": (swap("ISO 4014 - M12 x 55", "ISO 4014 - M12 x 50"), "ISO 4014"),
     "a wrong mass": (patch(r'(parts-row" data-pos="2".*?data-col="mass"[^>]*>)[\d.]+', r"\g<1>9.9"), "Housing"),
     "a balloon gone": (patch(BALLOON % 3, ""), "3"),
-    "two balloons with their numbers swapped": (lambda svg: re.sub(r'(blender-mcp-part-balloon" data-pos=")([14])(">)(.*?>)([14])(</text>)', lambda m: m[1] + "41"["14".index(m[2])] + m[3] + m[4] + "41"["14".index(m[5])] + m[6], svg, flags=re.S), "points at"),
+    "two balloons with their numbers swapped": (lambda svg: re.sub(r'(u3d-part-balloon" data-pos=")([14])(">)(.*?>)([14])(</text>)', lambda m: m[1] + "41"["14".index(m[2])] + m[3] + m[4] + "41"["14".index(m[5])] + m[6], svg, flags=re.S), "points at"),
     "a size that is wrong": (swap(">220<", ">230<"), "230"),
-    "a size gone": (patch(r'<g class="blender-mcp-part-dim">(?:(?!</g>).)*?>160</text></g>', ""), "160"),
-    "no hatching on the housing": (patch(r'<g class="blender-mcp-part-hatch" data-part="Housing">.*?</g>', ""), "hatch"),
-    "a line gone": (patch(r'(?<=class="blender-mcp-part-lines">)<path [^>]*/>', ""), "missing"),
-    "a line too many": (swap('class="blender-mcp-part-lines">', 'class="blender-mcp-part-lines"><path d="M60,60 L90,66"/>'), "no edge"),
+    "a size gone": (patch(r'<g class="u3d-part-dim">(?:(?!</g>).)*?>160</text></g>', ""), "160"),
+    "no hatching on the housing": (patch(r'<g class="u3d-part-hatch" data-part="Housing">.*?</g>', ""), "hatch"),
+    "a line gone": (patch(r'(?<=class="u3d-part-lines">)<path [^>]*/>', ""), "missing"),
+    "a line too many": (swap('class="u3d-part-lines">', 'class="u3d-part-lines"><path d="M60,60 L90,66"/>'), "no edge"),
     "another name in the title block": (swap(">Bearing unit<", ">Bearing<"), "Bearing unit"),
 }
 

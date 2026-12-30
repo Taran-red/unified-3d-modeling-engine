@@ -1,4 +1,4 @@
-"""Warm standby pool (blender_mcp/warm.py) against a Python stand-in that speaks blender/standby.py's protocol:
+"""Warm standby pool (unified_3d_modeling_engine/warm.py) against a Python stand-in that speaks blender/standby.py's protocol:
 probe line + READY on stdout, one JSON request on stdin, output to the request's log, the script's exit code."""
 import json
 import subprocess
@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from blender_mcp import state, warm
+from unified_3d_modeling_engine import state, warm
 
 FAKE = r'''
 import json, sys
-print('BLENDER_MCP_HOST {"status": "PASS", "blender": "fake"}', flush=True)
-print("BLENDER_MCP_STANDBY_READY", flush=True)
+print('UNIFIED_3D_HOST {"status": "PASS", "blender": "fake"}', flush=True)
+print("UNIFIED_3D_STANDBY_READY", flush=True)
 line = sys.stdin.readline()
 if not line.strip():
     sys.exit(0)
@@ -32,7 +32,7 @@ def fake_pool(tmp_path, monkeypatch):
     monkeypatch.setattr(warm.hostmod, "blender_command", lambda s, *a: [sys.executable, str(script)])
     monkeypatch.setattr(warm, "_pool", None)
     monkeypatch.setattr(warm, "_keep", False)
-    monkeypatch.setenv("BLENDER_MCP_WARM", "2")
+    monkeypatch.setenv("UNIFIED_3D_WARM", "2")
     yield
     if warm._pool:
         warm._pool.close()
@@ -83,7 +83,7 @@ def test_server_pool_replaces_what_it_hands_out(fake_pool, tmp_path):
 
 
 def test_warm_off_starts_cold(fake_pool, tmp_path, monkeypatch):
-    monkeypatch.setenv("BLENDER_MCP_WARM", "0")
+    monkeypatch.setenv("UNIFIED_3D_WARM", "0")
     assert warm.pool() is None
     cmd = [sys.executable, "-c", "import sys; sys.exit(7)", "--python", "x", "--"]
     log = tmp_path / "c.log"

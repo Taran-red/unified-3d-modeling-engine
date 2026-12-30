@@ -10,7 +10,7 @@ sys.path[:0] = [str(ROOT / "sidecar"), str(ROOT)]
 
 import make_part  # noqa: E402
 import partsizes  # noqa: E402
-from blender_mcp import partjob  # noqa: E402
+from unified_3d_modeling_engine import partjob  # noqa: E402
 from build123d import import_step  # noqa: E402
 
 

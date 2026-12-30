@@ -1,4 +1,4 @@
-"""What differs between Windows, macOS and Linux (blender_mcp/system.py). The other two are played here: their paths, their exit
+"""What differs between Windows, macOS and Linux (unified_3d_modeling_engine/system.py). The other two are played here: their paths, their exit
 codes and a stand-in for fcntl. Run on a Mac or a Linux machine, the same tests use the real thing."""
 import os
 import stat
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from blender_mcp import state, system
+from unified_3d_modeling_engine import state, system
 
 
 def test_blender_is_looked_for_where_each_system_installs_it():
@@ -97,7 +97,7 @@ def test_messages_leave_out_who_is_signed_in(path):
 def test_nothing_else_asks_for_windows():
     """Windows-only modules and calls stay in system.py (and behind the check in mcp_server.detach_stdin)."""
     root = Path(system.__file__).resolve().parents[1]
-    for p in [*(root / "blender_mcp").glob("*.py"), *(root / "blender").glob("*.py"), *(root / "sidecar").glob("*.py")]:
+    for p in [*(root / "unified_3d_modeling_engine").glob("*.py"), *(root / "blender").glob("*.py"), *(root / "sidecar").glob("*.py")]:
         text = p.read_text(encoding="utf-8")
         if p.name != "system.py":
             assert not any(w in text for w in ("msvcrt", "WinDLL", "st_file_attributes", "taskkill", "os.O_BINARY)", "Program Files")), p.name

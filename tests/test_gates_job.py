@@ -7,7 +7,7 @@ from test_cladding_job import SKIN
 from test_halls_job import JOB as HALL
 from test_pits_job import said
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 WALL = {"op": "wall", "name": "W", "container": "$g", "start_mm": [0, 0], "end_mm": [12000, 0], "thickness_mm": 200, "height_mm": 6000, "as": "w"}
 DOOR = {"op": "opening", "name": "Gate", "host": "$w", "offset_mm": 4000, "width_mm": 3000, "height_mm": 3500, "fill": {"ifc_class": "IfcDoor", "kind": "sectional"}}

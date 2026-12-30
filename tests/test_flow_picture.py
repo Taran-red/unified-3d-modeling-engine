@@ -13,7 +13,7 @@ import check_flow  # noqa: E402
 import make_flow  # noqa: E402
 from test_flow_rules import JOB  # noqa: E402
 
-from blender_mcp import dxf, render, schema  # noqa: E402
+from unified_3d_modeling_engine import dxf, render, schema  # noqa: E402
 
 
 @pytest.fixture(scope="module")

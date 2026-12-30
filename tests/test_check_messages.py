@@ -3,8 +3,8 @@ import copy
 
 import pytest
 
-from blender_mcp import loops
-from blender_mcp.schema import check
+from unified_3d_modeling_engine import loops
+from unified_3d_modeling_engine.schema import check
 
 
 def room(*openings, **parameters):

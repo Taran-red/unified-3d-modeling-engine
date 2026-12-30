@@ -1,4 +1,4 @@
-"""Solids of standard parts from their sizes (blender_mcp/standardparts.py). Threads are plain cylinders of the nominal size, nuts have their drilled hole.
+"""Solids of standard parts from their sizes (unified_3d_modeling_engine/standardparts.py). Threads are plain cylinders of the nominal size, nuts have their drilled hole.
 
 Bolts and screws: the middle line is z, the head's underside at z = 0, the shank below it. Nuts, washers and bearings stand on z = 0 with the middle line z.
 """

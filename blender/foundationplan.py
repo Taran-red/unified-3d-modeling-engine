@@ -24,11 +24,11 @@ NOTE = ("Dimensions in mm, between the grid lines and the middles of the footing
         "Sizes: pads from left to right x up the sheet, strips and beams length x width. Columns are filled in. No ground or strength calculation.")
 HALF, TALL = 0.56, 0.75  # mm of paper: half of what a letter of a mark takes, and half of its height
 CLEAR, FAR = 0.5, 5.0  # round a mark; how far one goes from its footing before it gets a line to it
-CSS = (".blender-mcp-footing path { fill: none; stroke: #000; stroke-width: 0.35; }\n"
-       ".blender-mcp-footing path.neck { stroke-width: 0.18; }\n"
-       ".blender-mcp-standing path { fill: #000; stroke: none; }\n"
-       ".blender-mcp-footing-label path { fill: none; stroke: #000; stroke-width: 0.13; }\n"
-       f".blender-mcp-footing-label text {{ font-size: 2px; font-weight: bold; font-family: Arial, sans-serif; text-anchor: middle; }}\n")
+CSS = (".u3d-footing path { fill: none; stroke: #000; stroke-width: 0.35; }\n"
+       ".u3d-footing path.neck { stroke-width: 0.18; }\n"
+       ".u3d-standing path { fill: #000; stroke: none; }\n"
+       ".u3d-footing-label path { fill: none; stroke: #000; stroke-width: 0.13; }\n"
+       f".u3d-footing-label text {{ font-size: 2px; font-weight: bold; font-family: Arial, sans-serif; text-anchor: middle; }}\n")
 
 
 # ---- what there is
@@ -186,7 +186,7 @@ def _names(doc, items, standing, lines, place):
     filled = [shapely.Polygon(place(r)).buffer(0.3) for rings in standing.values() for r in rings if len(r) > 2]
     solid = shapely.STRtree(edges + filled)
     over, across = shapely.STRtree(shapes), shapely.STRtree([shapely.LineString([n["a"], n["b"]]) for n in lines])
-    group, boxes, none, taken = pipeplan._node(doc, "g", cls="blender-mcp-footing-labels"), [], [], []
+    group, boxes, none, taken = pipeplan._node(doc, "g", cls="u3d-footing-labels"), [], [], []
     for i in sorted(range(len(items)), key=lambda k: shapes[k].area):
         m, best = items[i], None
         for lenient in (False, True):  # first a place that no grid line runs through
@@ -212,7 +212,7 @@ def _names(doc, items, standing, lines, place):
         at, way, box, line = best
         taken += [box] if line is None else [box, line.buffer(0.2)]
         boxes.append(np.array(box.exterior.coords)[:4])
-        g = pipeplan._node(doc, "g", cls="blender-mcp-footing-label", data_line=m["guid"])
+        g = pipeplan._node(doc, "g", cls="u3d-footing-label", data_line=m["guid"])
         if line is not None:
             (x0, y0), (x1, y1) = line.coords
             g.appendChild(pipeplan._node(doc, "path", d=f"M{x1:.4f},{y1:.4f} L{x0:.4f},{y0:.4f}"))
@@ -259,17 +259,17 @@ def lay_out(doc, items, standing, grid, scale):
     place = lambda p: (np.asarray(p, float)[..., :2] - origin) / scale * [1, -1]  # noqa: E731
     for m in items:
         m["paper"] = (m["size"][0] / scale, m["size"][1] / scale)
-    plan = pipeplan._node(doc, "g", cls="blender-mcp-foundations")
+    plan = pipeplan._node(doc, "g", cls="u3d-foundations")
     plan.setAttribute("ifc:plane", json.dumps([[1, 0, 0, origin[0] / 1000], [0, 1, 0, origin[1] / 1000], [0, 0, 1, high / 1000], [0, 0, 0, 1]]))
     plan.setAttribute("ifc:matrix3", json.dumps([[1000 / scale, 0, 0], [0, 1000 / scale, 0], [0, 0, 1]]))
     for m in items:
-        g = pipeplan._node(doc, "g", cls="blender-mcp-footing", data_footing=m["guid"], data_mark=m["mark"])
+        g = pipeplan._node(doc, "g", cls="u3d-footing", data_footing=m["guid"], data_mark=m["mark"])
         g.appendChild(pipeplan._node(doc, "path", cls="outline", d=_d(_rings(m["shape"]), place)))
         if m["neck"] is not None:
             g.appendChild(pipeplan._node(doc, "path", cls="neck", d=_d(_rings(m["neck"]), place)))
         plan.appendChild(g)
     for guid, rings in standing.items():
-        g = pipeplan._node(doc, "g", cls="blender-mcp-standing", data_column=guid)
+        g = pipeplan._node(doc, "g", cls="u3d-standing", data_column=guid)
         g.appendChild(pipeplan._node(doc, "path", d=_d(rings, place)))
         plan.appendChild(g)
     paper = place(corners)
@@ -292,7 +292,7 @@ def lay_out(doc, items, standing, grid, scale):
     reach = np.concatenate(reach)
     box = (*reach.min(0), *reach.max(0))
     groups = [plan, dims]
-    drawn = gridplan.drawn(doc, lines, box, bare, scale, [*words, *gridplan.words_of(dims, "blender-mcp-dim")]) if lines else None
+    drawn = gridplan.drawn(doc, lines, box, bare, scale, [*words, *gridplan.words_of(dims, "u3d-dim")]) if lines else None
     if drawn:
         around = gridplan.extent(drawn)
         box = (min(box[0], around[0]), min(box[1], around[1]), max(box[2], around[2]), max(box[3], around[3]))
@@ -316,13 +316,13 @@ def tall(listed):
 
 def table(doc, listed, x0, y0):
     """The footing list, its top left corner at (x0, y0), with the whole of the concrete in its last line."""
-    g, y = schedule._el(doc, "g", cls="blender-mcp-schedule"), y0 + schedule.HEIGHT["heading"]
+    g, y = schedule._el(doc, "g", cls="u3d-schedule"), y0 + schedule.HEIGHT["heading"]
     g.appendChild(schedule._words(doc, x0, y - 2.2, "Footings", cls="heading"))
     total = {"mark": "Total", "quantity": sum(r["quantity"] for r in listed), "concrete": sum(r["concrete"] for r in listed)}
     for r in [None, *listed, total]:
         y += schedule.HEIGHT["row" if r else "head"]
         kind = "head" if r is None else "total" if r is total else "footing-row"
-        one, x = schedule._el(doc, "g", cls=f"blender-mcp-{kind}", **({"data_mark": r["mark"]} if r else {})), x0
+        one, x = schedule._el(doc, "g", cls=f"u3d-{kind}", **({"data_mark": r["mark"]} if r else {})), x0
         for key, heading, wide in COLUMNS:
             v = heading if r is None else r.get(key)
             if r and v is not None:

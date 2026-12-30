@@ -77,7 +77,7 @@ def test_purlins_and_the_steel_of_a_skin_dont_cover_the_plan(tmp_path, what):
 
 
 def test_the_plan_says_what_dashed_means(tmp_path):
-    note = lambda p: next(t.firstChild.data for t in plans(p, tmp_path)[0][0].getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")  # noqa: E731
+    note = lambda p: next(t.firstChild.data for t in plans(p, tmp_path)[0][0].getElementsByTagName("text") if t.getAttribute("class") == "u3d-note")  # noqa: E731
     assert note(frame()).endswith("Dashed: beams above the plan's cut.")
     assert note(frame(p=plant())).endswith("Dashed: beams and pipes above the plan's cut. " + pipeplan.HEIGHTS_NOTE)
     assert drawings.PLAN_NOTE in note(plant())

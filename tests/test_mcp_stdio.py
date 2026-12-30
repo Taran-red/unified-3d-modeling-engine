@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 mcp = pytest.importorskip("mcp")
 from mcp import ClientSession, StdioServerParameters  # noqa: E402
@@ -19,8 +19,8 @@ from mcp.client.stdio import stdio_client  # noqa: E402
 
 
 async def call_tools(calls, timeout):
-    env = dict(os.environ, PYTHONPATH=str(ROOT), BLENDER_MCP_WARM="0")  # no standbys: nothing left running after the test
-    params = StdioServerParameters(command=sys.executable, args=["-m", "blender_mcp.mcp_server"], cwd=str(ROOT), env=env)
+    env = dict(os.environ, PYTHONPATH=str(ROOT), UNIFIED_3D_WARM="0")  # no standbys: nothing left running after the test
+    params = StdioServerParameters(command=sys.executable, args=["-m", "unified_3d_modeling_engine.mcp_server"], cwd=str(ROOT), env=env)
     out = {}
     with open(os.devnull, "w") as errlog:
         async with stdio_client(params, errlog=errlog) as (r, w):

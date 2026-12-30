@@ -3,7 +3,7 @@ import copy
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 VESSEL = {"op": "vessel", "name": "V-1", "kind": "vessel", "container": "$g", "at_mm": [1000, 2000], "diameter_mm": 1800, "shell_mm": 3000, "wall_mm": 8, "bottom": "dished", "top": "dished",
           "support": {"legs": 4, "height_mm": 900}, "nozzles": [{"name": "N1", "size": "DN100", "on": "shell", "at_mm": 2500, "angle_deg": 0}]}

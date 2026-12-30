@@ -6,8 +6,8 @@ import numpy as np
 import pipeplan
 
 HIGH, LETTER, HEAD, SHORT = 2.5, 1.55, 1.6, 4.0  # mm of paper: the words' size, how wide a letter is, the arrow's head, too short for an arrow
-CSS = (".blender-mcp-ramp path { fill: none; stroke: #000; stroke-width: 0.18; }\n"
-       f".blender-mcp-ramp text {{ font-size: {HIGH}px; font-family: Arial, sans-serif; text-anchor: middle; fill: #000; stroke: none; }}\n")
+CSS = (".u3d-ramp path { fill: none; stroke: #000; stroke-width: 0.18; }\n"
+       f".u3d-ramp text {{ font-size: {HIGH}px; font-family: Arial, sans-serif; text-anchor: middle; fill: #000; stroke: none; }}\n")
 
 
 def _storey(el):
@@ -55,7 +55,7 @@ def collect(ifc, model):
 
 def drawn(doc, ramps, storey, cut, spot):
     """The arrows of a storey's ramps as a group: each over the part of its run that the plan shows."""
-    group = pipeplan._node(doc, "g", cls="blender-mcp-ramps")
+    group = pipeplan._node(doc, "g", cls="u3d-ramps")
     for guid, on, r in ramps:
         share = min(1.0, (cut - r["low"]) / (r["high"] - r["low"]))
         if on != storey or share <= 0:
@@ -70,7 +70,7 @@ def drawn(doc, ramps, storey, cut, spot):
         long -= 2 * inset
         words = f"UP 1:{round(r['slope'], 1):g}"
         half = LETTER * len(words) / 2 + 0.6
-        g = pipeplan._node(doc, "g", cls="blender-mcp-ramp", data_ramp=guid)
+        g = pipeplan._node(doc, "g", cls="u3d-ramp", data_ramp=guid)
         middle = (a + b) / 2
         if long >= 2 * half + 2 * HEAD + 2:
             g.appendChild(pipeplan._node(doc, "path", d=_path(a, middle - way * half)))

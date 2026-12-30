@@ -51,7 +51,7 @@ def read(root):
     paths = lambda g, *cls: [_points(p.getAttribute("d")) for p in g.getElementsByTagName("path") if _is(p, *cls)]  # noqa: E731
     texts = lambda g: [{"said": _said(t), "box": _box(t), "col": t.getAttribute("data-col")} for t in g.getElementsByTagName("text")]  # noqa: E731
     sheet = {"pieces": {}, "twice": [], "dims": [], "witness": [], "balloons": [], "notes": [], "rows": [], "supports": [], "breaks": [], "welds": [], "north": None, "flow": [], "weld_numbers": [], "extra": [], "data": {}, "taps": []}
-    for g in of("blender-mcp-iso-piece"):
+    for g in of("u3d-iso-piece"):
         kind, guid, ways, corner, curve = g.getAttribute("data-kind"), g.getAttribute("data-guid"), [], None, None
         if kind == "bend":
             a, corner, b = paths(g, "run")[0]
@@ -73,31 +73,31 @@ def read(root):
             sheet["twice"].append(guid)
         sheet["pieces"][guid] = {"kind": kind, "ends": ends, "corner": corner, "ways": ways, "curve": curve, "stem": next(iter(paths(g, "stem")), None),
                                  "ink": paths(g, "run", "body", "stem", "bar", "wheel")}
-    for g in of("blender-mcp-iso-dim"):
+    for g in of("u3d-iso-dim"):
         sheet["dims"].append({"line": paths(g, "line")[0], "arrows": paths(g, "arrow"), "text": texts(g)[0]})
-    sheet["witness"] = [w for g in of("blender-mcp-iso-witness") for w in paths(g, "line")]
-    for g in of("blender-mcp-iso-balloon"):
+    sheet["witness"] = [w for g in of("u3d-iso-witness") for w in paths(g, "line")]
+    for g in of("u3d-iso-balloon"):
         words, c = texts(g), g.getElementsByTagName("circle")[0]
         sheet["balloons"].append({"guid": g.getAttribute("data-guid"), "number": words[0]["said"], "tag": words[1]["said"] if len(words) > 1 else None,
                                   "at": np.array([float(c.getAttribute("cx")), float(c.getAttribute("cy"))]), "r": float(c.getAttribute("r")),
                                   "leader": next(iter(paths(g, "leader")), None), "texts": words})
-    for g in of("blender-mcp-iso-note"):
+    for g in of("u3d-iso-note"):
         sheet["notes"].append({"about": g.getAttribute("data-about"), "texts": texts(g), "lines": paths(g, "leader"), "hatch": paths(g, "hatch")})
-    for g in of("blender-mcp-iso-row"):
+    for g in of("u3d-iso-row"):
         sheet["rows"].append({t["col"]: t["said"] for t in texts(g)})
-    for g in of("blender-mcp-iso-support"):
+    for g in of("u3d-iso-support"):
         sheet["supports"].append({t["col"]: t["said"] for t in texts(g)})
-    for g in of("blender-mcp-iso-weld"):
+    for g in of("u3d-iso-weld"):
         sheet["welds"] += [np.array([float(c.getAttribute("cx")), float(c.getAttribute("cy"))]) for c in g.getElementsByTagName("circle")]
-    for g in of("blender-mcp-iso-weld-number"):
+    for g in of("u3d-iso-weld-number"):
         sheet["weld_numbers"].append({**texts(g)[0], "leader": next(iter(paths(g, "leader")), None)})
-    sheet["flow"] = [(g.getAttribute("data-guid"), w[:3]) for g in of("blender-mcp-iso-flow") for w in paths(g, "mark")]
-    sheet["extra"] = [{t["col"]: t["said"] for t in texts(g)} for g in of("blender-mcp-iso-extra")]
-    sheet["data"] = {t["label"]: t["said"] for g in of("blender-mcp-iso-data") for t in [{t["col"]: t["said"] for t in texts(g)}]}
-    sheet["breaks"] = [w for g in of("blender-mcp-iso-break") for w in paths(g, "gap")]
-    for g in of("blender-mcp-iso-north"):
+    sheet["flow"] = [(g.getAttribute("data-guid"), w[:3]) for g in of("u3d-iso-flow") for w in paths(g, "mark")]
+    sheet["extra"] = [{t["col"]: t["said"] for t in texts(g)} for g in of("u3d-iso-extra")]
+    sheet["data"] = {t["label"]: t["said"] for g in of("u3d-iso-data") for t in [{t["col"]: t["said"] for t in texts(g)}]}
+    sheet["breaks"] = [w for g in of("u3d-iso-break") for w in paths(g, "gap")]
+    for g in of("u3d-iso-north"):
         sheet["north"] = paths(g, "shaft")[0]
-    sheet["table"] = [t["box"] for g in of("blender-mcp-iso-list") for t in texts(g)] + [w for g in of("blender-mcp-iso-list") for w in paths(g, "rule")]
+    sheet["table"] = [t["box"] for g in of("u3d-iso-list") for t in texts(g)] + [w for g in of("u3d-iso-list") for w in paths(g, "rule")]
     return sheet
 
 

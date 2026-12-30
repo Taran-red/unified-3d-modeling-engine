@@ -204,7 +204,7 @@ def drop(doc, cls, which=0):
     return doc
 
 
-@pytest.mark.parametrize("cls,says", [("blender-mcp-iso-piece", "missing"), ("blender-mcp-iso-balloon", "no balloon"), ("blender-mcp-iso-note", ""), ("blender-mcp-iso-north", "north")])
+@pytest.mark.parametrize("cls,says", [("u3d-iso-piece", "missing"), ("u3d-iso-balloon", "no balloon"), ("u3d-iso-note", ""), ("u3d-iso-north", "north")])
 def test_the_check_finds_what_was_left_out(cls, says):
     line, measured = two_lines(RISER, **FULL)
     doc, drawn = sheet(line)
@@ -214,8 +214,8 @@ def test_the_check_finds_what_was_left_out(cls, says):
 def test_the_check_misses_no_dimension_that_was_left_out():
     line, measured = two_lines(RUNS["corner"][0])
     doc, drawn = sheet(line)
-    for i in range(sum(n.getAttribute("class") == "blender-mcp-iso-dim" for n in doc.getElementsByTagName("g"))):
-        assert any("no dimension" in p for p in wrong_with(drop(doc, "blender-mcp-iso-dim", i), drawn, measured))
+    for i in range(sum(n.getAttribute("class") == "u3d-iso-dim" for n in doc.getElementsByTagName("g"))):
+        assert any("no dimension" in p for p in wrong_with(drop(doc, "u3d-iso-dim", i), drawn, measured))
 
 
 def test_a_pipe_drawn_the_wrong_way_is_found():
@@ -251,7 +251,7 @@ def test_print_is_greyer_than_what_lies_on_it(lean):
 
 def test_the_frame_and_the_title_block_of_a_sheet():
     import drawcheck
-    page = """<svg xmlns="http://www.w3.org/2000/svg"><g class="blender-mcp-title"><path class="frame" d="M10,10 L410,10 L410,287 L10,287 Z"/>
+    page = """<svg xmlns="http://www.w3.org/2000/svg"><g class="u3d-title"><path class="frame" d="M10,10 L410,10 L410,287 L10,287 Z"/>
               <path class="frame" d="M133,287 L133,267 L410,267"/></g></svg>"""
     inside, block = drawcheck.frame_and_block(minidom.parseString(page).documentElement)
     assert [list(c) for c in (*inside, *block)] == [[10, 10], [410, 287], [133, 267], [410, 287]]
@@ -273,7 +273,7 @@ def test_an_arrow_that_doesnt_match_the_view_is_found():
     line, measured = two_lines(RUNS["corner"][0])
     doc, drawn = sheet(line)
     turned = isometric._north(doc, np.array([40.0, 40.0]), -90.0)
-    old = next(g for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-iso-north")
+    old = next(g for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "u3d-iso-north")
     old.parentNode.replaceChild(turned, old)
     assert any("another way" in p for p in wrong_with(doc, drawn, measured))
 
@@ -286,7 +286,7 @@ def test_a_line_no_side_shows_says_why():
 
 
 def numbers(doc):
-    return [t.firstChild.data for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-iso-dim" for t in g.getElementsByTagName("text")]
+    return [t.firstChild.data for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "u3d-iso-dim" for t in g.getElementsByTagName("text")]
 
 
 @pytest.mark.parametrize("style", ["eccentric_flat_top", "eccentric_flat_bottom"])
@@ -301,7 +301,7 @@ def test_an_eccentric_reducer_is_in_the_row_of_lengths(style, then):
     assert wrong_with(doc, drawn, measured) == []
     assert str(long) in numbers(doc) and str(round(2000 - min(e[0] for e in one["ends"]))) in numbers(doc), "its length, and the whole straight with it"
     whole = str(round(2000 - min(e[0] for e in one["ends"])))
-    for g in [g for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-iso-dim"]:
+    for g in [g for g in doc.getElementsByTagName("g") if g.getAttribute("class") == "u3d-iso-dim"]:
         if g.getElementsByTagName("text")[0].firstChild.data in (str(long), whole):  # with one of the two left it can still be worked out
             g.parentNode.removeChild(g)
     assert any("no dimension gives the length at P-103 reducer" in p for p in wrong_with(doc, drawn, measured))

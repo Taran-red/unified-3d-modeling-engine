@@ -12,7 +12,7 @@ import numpy as np
 
 from common import planned, solids_only
 
-MARK = "BLENDER-MCP-SECTION"
+MARK = "UNIFIED-3D-SECTION"
 SIDES = {"Elevation East": ((0, 1, 0), (1, 0, 0)), "Elevation North": ((1, 0, 0), (0, -1, 0)),  # right on the paper, towards the viewer; the
          "Elevation South": ((-1, 0, 0), (0, 1, 0)), "Elevation West": ((0, -1, 0), (-1, 0, 0))}  # serializer's names, which view_info() puts right
 CUT = 1.2  # m above a floor, where the serializer cuts plans

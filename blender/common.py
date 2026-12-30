@@ -9,7 +9,7 @@ from pathlib import Path
 
 def progress(stage, call=""):
     """Heartbeat line read by the supervisor."""
-    print(f"BLENDER_MCP_PROGRESS\t{time.time():.1f}\t{stage}\t{str(call)[:120]}", flush=True)
+    print(f"UNIFIED_3D_PROGRESS\t{time.time():.1f}\t{stage}\t{str(call)[:120]}", flush=True)
 
 
 def cli():
@@ -123,6 +123,12 @@ def meetings(model, changed, old):
     return {"into": free(into), "cross": free(cross), "near": {p for p in near | into if p[0] != p[1]}}
 
 
+def our_data(el, name):
+    """The engine's own data on an element, {} where it has none: Unified3D_<name>, or BlenderMCP_<name> in models made before the rename of 2026-12-30."""
+    import ifcopenshell.util.element as ue
+    return ue.get_pset(el, f"Unified3D_{name}") or ue.get_pset(el, f"BlenderMCP_{name}") or {}
+
+
 def quantify(ifc, elements, rules):
     """ifc5d's quantities. A layer or section without a material has no weight: IfcOpenShell 0.9 falls over it, so say so in its place."""
     import ifc5d.qto as qto
@@ -229,7 +235,7 @@ def tint(objects, flagged=()):
     for o, cls in objects.items():
         rgb = FLAGGED if o in flagged else next((c for k, c in TINTS if cls.startswith(k)), (0.72, 0.72, 0.72))
         o.color = (*rgb, 1.0)
-        o["blender_mcp_class"] = cls
+        o["unified_3d_class"] = cls
 
 
 def corners(objects):
@@ -267,7 +273,7 @@ def _render(path, objects, resolution, view, label):
     sc = bpy.context.scene
     cam = sc.camera
     if cam is None:
-        cam = bpy.data.objects.new("blender_mcp_cam", bpy.data.cameras.new("blender_mcp_cam"))
+        cam = bpy.data.objects.new("unified_3d_cam", bpy.data.cameras.new("unified_3d_cam"))
         sc.collection.objects.link(cam)
         sc.camera = cam
     d = Vector(view).normalized()
@@ -353,12 +359,12 @@ def cut_model(objects, height):
                 pair = [ends.get(w) or ends.setdefault(w, caps.verts.new(w.co)) for w in e.verts]
                 if caps.edges.get(pair) is None:
                     caps.edges.new(pair)
-        add("blender_mcp_cut", bm, o.color[:])
+        add("unified_3d_cut", bm, o.color[:])
         bm.free()
-        if caps.edges and not o.get("blender_mcp_class", "").startswith("IfcDoor"):  # a door's leaf is no solid cut
+        if caps.edges and not o.get("unified_3d_class", "").startswith("IfcDoor"):  # a door's leaf is no solid cut
             bmesh.ops.triangle_fill(caps, use_beauty=True, edges=caps.edges[:], normal=(0, 0, 1))
             if caps.faces:
-                add("blender_mcp_caps", caps, (0.12, 0.12, 0.14, 1.0))
+                add("unified_3d_caps", caps, (0.12, 0.12, 0.14, 1.0))
         caps.free()
     bpy.context.view_layer.update()
     return made
@@ -410,7 +416,7 @@ def render_sheet(path, objects, floor=None, cell=(800, 520)):
             row, col = 1 - i // 2, i % 2  # Blender's images start at the bottom
             sheet[row * h:(row + 1) * h, col * w:(col + 1) * w] = px.reshape(h, w, 4)
     sheet[h - 1:h + 1, :, :3] = sheet[:, w - 1:w + 1, :3] = 0.25
-    out = bpy.data.images.new("blender_mcp_sheet", 2 * w, 2 * h)
+    out = bpy.data.images.new("unified_3d_sheet", 2 * w, 2 * h)
     out.pixels.foreach_set(sheet.ravel())
     out.filepath_raw, out.file_format = str(path), "PNG"
     out.save()

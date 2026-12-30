@@ -1,12 +1,12 @@
 """Standard paper sheets: which size and scale a set of drawings gets (blender/paper.py), the title block on wide sheets,
-the picture that holds them all (blender_mcp/render.py), and the verifier's own reading of a sheet (blender/drawcheck.py)."""
+the picture that holds them all (unified_3d_modeling_engine/render.py), and the verifier's own reading of a sheet (blender/drawcheck.py)."""
 import sys
 from xml.dom import minidom
 
 import pytest
 
-from blender_mcp import render, schema
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import render, schema
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]
 import drawcheck as dc  # noqa: E402
@@ -97,8 +97,8 @@ def test_the_picture_never_outgrows_what_a_browser_can_draw():
 def sheet(width="420mm", height="297mm", view="0 0 420 297", line="M100,100 L200,150", dim="M100,90 L200,90"):
     return minidom.parseString(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="{view}">'
-        f'<g class="section"><path d="{line}"/></g><g class="blender-mcp-dims"><path d="{dim}"/></g>'
-        '<g class="blender-mcp-title"><path class="frame" d="M10,10 L410,10 L410,287 L10,287 Z"/>'
+        f'<g class="section"><path d="{line}"/></g><g class="u3d-dims"><path d="{dim}"/></g>'
+        '<g class="u3d-title"><path class="frame" d="M10,10 L410,10 L410,287 L10,287 Z"/>'
         '<path class="frame" d="M133,263 L410,263"/></g></svg>').documentElement
 
 

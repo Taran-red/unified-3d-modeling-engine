@@ -18,15 +18,15 @@ CLEAR = 2.0  # paper: between a tag and a door's swing
 LEADER_FROM = 3.5  # paper: farther than this from its opening, a tag gets a line to it
 CSV_HEAD = ["Mark", "Kind", "Type", "Width_mm", "Height_mm", "Sill_mm", "Quantity", "Storeys", "GlobalIds"]
 CSS = """
-.blender-mcp-tag path, .blender-mcp-tag circle { fill: #fff; stroke: #000; stroke-width: 0.2; }
-.blender-mcp-tag path.leader { fill: none; stroke-width: 0.13; }
-.blender-mcp-tag.high path, .blender-mcp-tag.high circle { stroke-dasharray: 0.9 0.5; }
-.blender-mcp-tag text { font-size: 2px; font-weight: bold; text-anchor: middle; }
-.blender-mcp-schedule path { stroke: #000; stroke-width: 0.13; fill: none; }
-.blender-mcp-schedule path.head { stroke-width: 0.35; }
-.blender-mcp-schedule text { font-size: 2.5px; text-anchor: start; }
-.blender-mcp-schedule text.heading { font-size: 3.5px; font-weight: bold; }
-.blender-mcp-schedule text.head { font-size: 2px; fill: #555; }
+.u3d-tag path, .u3d-tag circle { fill: #fff; stroke: #000; stroke-width: 0.2; }
+.u3d-tag path.leader { fill: none; stroke-width: 0.13; }
+.u3d-tag.high path, .u3d-tag.high circle { stroke-dasharray: 0.9 0.5; }
+.u3d-tag text { font-size: 2px; font-weight: bold; text-anchor: middle; }
+.u3d-schedule path { stroke: #000; stroke-width: 0.13; fill: none; }
+.u3d-schedule path.head { stroke-width: 0.35; }
+.u3d-schedule text { font-size: 2.5px; text-anchor: start; }
+.u3d-schedule text.heading { font-size: 3.5px; font-weight: bold; }
+.u3d-schedule text.head { font-size: 2px; fill: #555; }
 """
 HEIGHT = {"heading": 7.0, "head": 5.0, "row": 6.0, "gap": 6.0}
 COLUMNS = {  # (key, heading, width in mm of paper)
@@ -221,9 +221,9 @@ def _words(doc, x, y, said, **attributes):
 
 def tags(doc, placed):
     """The tags as drawn: a circle for a door, a hexagon for a window, dashed when it is above the plan's cut."""
-    g = _el(doc, "g", cls="blender-mcp-tags")
+    g = _el(doc, "g", cls="u3d-tags")
     for t in placed:
-        one = _el(doc, "g", cls="blender-mcp-tag" + (" high" if t["high"] else ""), data_mark=t["mark"])
+        one = _el(doc, "g", cls="u3d-tag" + (" high" if t["high"] else ""), data_mark=t["mark"])
         x, y, r = t["x"], t["y"], t["r"]
         if t["leader"]:
             (a, b), (c, d) = t["leader"]
@@ -271,14 +271,14 @@ def fit(said, size, width):
 
 def table(doc, page, x0, y0):
     """One page of the schedule, its top left corner at (x0, y0)."""
-    g = _el(doc, "g", cls="blender-mcp-schedule")
+    g = _el(doc, "g", cls="u3d-schedule")
     y = y0
     for ln in page:
         foot, columns = y + ln["h"], ln["columns"]
         if ln["what"] == "heading":
             g.appendChild(_words(doc, x0, foot - 2.2, {"door": "Doors", "window": "Windows"}[ln["kind"]], cls="heading"))
         elif ln["what"] in ("head", "row"):
-            one = _el(doc, "g", cls=f"blender-mcp-{ln['what']}", **({"data_mark": ln["row"]["mark"]} if ln["row"] else {}))
+            one = _el(doc, "g", cls=f"u3d-{ln['what']}", **({"data_mark": ln["row"]["mark"]} if ln["row"] else {}))
             x = x0
             for key, heading, wide in columns:
                 said = ln["row"][key] if ln["row"] else heading

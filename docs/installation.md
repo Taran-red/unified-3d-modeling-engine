@@ -7,7 +7,7 @@ options and fixes for common problems. An AI agent can do the setup for you: see
 
 | Piece | Where | Why |
 |---|---|---|
-| Blender 5.2 LTS | `C:\Program Files\Blender Foundation\Blender 5.2\` (or anywhere, with `BLENDER_MCP_BLENDER`) | Runs every build and every verification, headless |
+| Blender 5.2 LTS | `C:\Program Files\Blender Foundation\Blender 5.2\` (or anywhere, with `UNIFIED_3D_BLENDER`) | Runs every build and every verification, headless |
 | Bonsai 0.9 | Inside Blender (an extension) | Brings IfcOpenShell 0.9, drawings, clash and quantity tools into Blender |
 | Python 3.12 environment | `<repo>\.venv` | Runs the MCP server, the job supervisor and the STEP reader |
 | Results | `<repo>\runs\<job_id>\` | Each job's attempts, evidence and verified files (ignored by git) |
@@ -17,12 +17,12 @@ Nothing is installed globally by the repository itself.
 ## Step by step
 
 ### 1. Blender
-**Other versions of Blender.** Nothing in the code insists on 5.2: `BLENDER_MCP_BLENDER` can point at any Blender. What it needs is the Bonsai extension with IfcOpenShell 0.9, and 5.2 LTS with Bonsai 0.9
-is the only pair that has been tested. A newer Blender should work once Bonsai 0.9 installs on it; an older one with an older Bonsai probably won't, and Blender without Bonsai can't. `python -m blender_mcp env` prints
+**Other versions of Blender.** Nothing in the code insists on 5.2: `UNIFIED_3D_BLENDER` can point at any Blender. What it needs is the Bonsai extension with IfcOpenShell 0.9, and 5.2 LTS with Bonsai 0.9
+is the only pair that has been tested. A newer Blender should work once Bonsai 0.9 installs on it; an older one with an older Bonsai probably won't, and Blender without Bonsai can't. `python -m unified_3d_modeling_engine env` prints
 the versions it found. Blender always runs headless here (`-b`): no window opens, and Blender doesn't have to be running.
 
 Download Blender **5.2 LTS** from <https://www.blender.org/download/> and install it with the defaults, or run
-`winget install BlenderFoundation.Blender`. A portable copy works too: point `BLENDER_MCP_BLENDER` at its
+`winget install BlenderFoundation.Blender`. A portable copy works too: point `UNIFIED_3D_BLENDER` at its
 `blender.exe`.
 
 ### 2. Bonsai
@@ -47,7 +47,7 @@ The download is about 400 MB (mostly the OpenCASCADE kernel); a clean install ta
 
 ### 4. Check
 ```powershell
-.venv\Scripts\python.exe -m blender_mcp env
+.venv\Scripts\python.exe -m unified_3d_modeling_engine env
 ```
 This starts Blender headless, enables Bonsai, and prints JSON. Look for:
 - `"status": "PASS"`
@@ -60,7 +60,7 @@ See the [README](../README.md#connecting-to-an-mcp-client) for Claude Code, Clau
 
 ### 6. First job
 ```powershell
-.venv\Scripts\python.exe -m blender_mcp run jobs\examples\demo-shell-r1.json
+.venv\Scripts\python.exe -m unified_3d_modeling_engine run jobs\examples\demo-shell-r1.json
 ```
 It ends with `"status": "verified"` and the paths of `demo-shell.ifc` and `preview.png` under
 `runs\demo-shell-r1\verified\`. Running it again returns the cached result immediately.
@@ -78,15 +78,15 @@ Written for, but **not yet run on a real one**: please report what you find. The
 ```sh
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python -m blender_mcp env
+.venv/bin/python -m unified_3d_modeling_engine env
 .venv/bin/python -m pytest -q tests/test_system.py tests/test_supervisor.py tests/test_render_browser.py
-.venv/bin/python -m blender_mcp run jobs/examples/demo-shell-r1.json
+.venv/bin/python -m unified_3d_modeling_engine run jobs/examples/demo-shell-r1.json
 ```
 Connect a client with the same command and `PYTHONPATH`, e.g. for Claude Code:
 ```sh
-claude mcp add blender-mcp --scope user -e PYTHONPATH="$PWD" -- "$PWD/.venv/bin/python" -m blender_mcp.mcp_server
+claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH="$PWD" -- "$PWD/.venv/bin/python" -m unified_3d_modeling_engine.mcp_server
 ```
-Set `BLENDER_MCP_BLENDER` when Blender 5.2 is unpacked somewhere else. Drawings are laid out for Arial: install it, or a font with the same
+Set `UNIFIED_3D_BLENDER` when Blender 5.2 is unpacked somewhere else. Drawings are laid out for Arial: install it, or a font with the same
 widths such as Liberation Sans, for text to sit where it was planned.
 
 ## Configuration
@@ -95,10 +95,10 @@ All settings are environment variables, set in the shell or in the MCP client's 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BLENDER_MCP_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (macOS and Linux: see above) | Blender executable |
-| `BLENDER_MCP_BROWSER` | Edge, then Chrome, from the usual install folders | Browser used to render drawings to PNG/PDF |
-| `BLENDER_MCP_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
-| `BLENDER_MCP_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
+| `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (macOS and Linux: see above) | Blender executable |
+| `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | Browser used to render drawings to PNG/PDF |
+| `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
+| `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
 
 Each warm Blender process uses about 415 MB of RAM while it waits.
 
@@ -106,11 +106,11 @@ Each warm Blender process uses about 415 MB of RAM while it waits.
 
 | Symptom | Fix |
 |---|---|
-| `Blender not found at ...` | Set `BLENDER_MCP_BLENDER` to the full path of `blender.exe` |
+| `Blender not found at ...` | Set `UNIFIED_3D_BLENDER` to the full path of `blender.exe` |
 | `Bonsai add-on could not be enabled` | Install Bonsai from *Get Extensions* (step 2); it must come from the official extensions platform. If it is installed, the computer probably ran out of memory: close something or run fewer jobs at once |
 | Jobs fail with `No module named 'ifcopenshell'` (or `shapely`, `lxml`) | Another Blender failed while it loaded an add-on, and Blender then removed the packages that all its add-ons share. Close every Blender and start one: it puts them back from its own copies in about a minute |
 | `uv venv` fails with *Missing expected target directory for Python minor version link* | Pass the interpreter's full path: `uv venv --python C:\...\python.exe .venv` (`uv python find 3.12` prints it) |
-| `drawings_renderer: none` | Install Edge or Chrome, or set `BLENDER_MCP_BROWSER`. Only drawings need it |
+| `drawings_renderer: none` | Install Edge or Chrome, or set `UNIFIED_3D_BROWSER`. Only drawings need it |
 | The client shows the server as failed | Run the client's command by hand in a terminal: it should wait silently for input (Ctrl+C to stop). An import error there means `PYTHONPATH` doesn't point at the repository |
 | First job is slow (~15 s) | Normal: Blender and Bonsai start once; later jobs take ~3–10 s while the server runs |
 | A job ends `blocked` with `not_started` | The PC would not start Blender, most often because too little memory is free. Close other programs and run the same job again |
@@ -118,5 +118,5 @@ Each warm Blender process uses about 415 MB of RAM while it waits.
 
 ## Uninstall
 
-Remove the `blender-mcp` entry from your client (`claude mcp remove blender-mcp --scope user` for Claude Code),
+Remove the `unified-3d-modeling-engine` entry from your client (`claude mcp remove unified-3d-modeling-engine --scope user` for Claude Code),
 then delete the repository folder. Bonsai can be removed from Blender's *Get Extensions* screen.

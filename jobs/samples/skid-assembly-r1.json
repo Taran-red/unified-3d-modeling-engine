@@ -59,7 +59,7 @@
     "element": {
      "query": "IfcBuildingElementProxy, Name=\"PS-1 Pump Skid/Tank\""
     },
-    "pset": "BlenderMCP_Source",
+    "pset": "Unified3D_Source",
     "prop": "SourcePart",
     "value": "Tank"
    }

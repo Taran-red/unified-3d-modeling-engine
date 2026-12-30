@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 RACK = {"op": "pipe_rack", "name": "Rack", "container": "$g", "at_mm": [1000, 2000], "width_mm": 6000, "bay_mm": 6000, "bays": 3, "levels_mm": [4500, 6000], "column": "HEB240", "beam": "HEA240",
         "stringer": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4}, "as": "rack"}

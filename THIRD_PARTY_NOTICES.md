@@ -1,11 +1,11 @@
 # Third-party notices
 
-Blender MCP includes material from the following projects, each used under the MIT License. Their copyright notices
+The Unified 3D Modeling Engine includes material from the following projects, each used under the MIT License. Their copyright notices
 and the licence text are reproduced here as the licence requires.
 
 ## Job supervisor and job schema fields
 
-`blender_mcp/state.py`, `blender_mcp/supervisor.py` and the job schema's field set are adapted from
+`unified_3d_modeling_engine/state.py`, `unified_3d_modeling_engine/supervisor.py` and the job schema's field set are adapted from
 [OmniSolidWorks-Skill](https://github.com/Haruhi764/OmniSolidWorks-Skill)
 (`scripts/sw_supervisor_state.py`, `scripts/sw_supervisor.py`, `schemas/cad-job.schema.json`).
 
@@ -13,7 +13,7 @@ Copyright (c) 2026 Haruhi764
 
 ## IFC reference skills
 
-The 13 `ifc-*` skills in `blender_mcp/skills/` are adapted from the
+The 13 `ifc-*` skills in `unified_3d_modeling_engine/skills/` are adapted from the
 [Blender-Bonsai-ifcOpenshell-Sverchok-Claude-Skill-Package](https://github.com/OpenAEC-Foundation/Blender-Bonsai-ifcOpenshell-Sverchok-Claude-Skill-Package)
 (commit dc56112, 2026-03-30). Changes: renamed (`ifcos-*` to `ifc-*`), cross-references updated, references to
 skills not included replaced, author metadata removed from the front matter.

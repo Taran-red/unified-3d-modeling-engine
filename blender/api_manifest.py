@@ -2,7 +2,7 @@
 
 check_job checks `api` features against it (the sidecar's IfcOpenShell is a different version), and get_skill
 marks the names in the reference skills that this version doesn't have. Regenerate after a Bonsai update:
-  blender -b --python-exit-code 1 --python blender/api_manifest.py -- blender_mcp/data/ifcopenshell-api.json
+  blender -b --python-exit-code 1 --python blender/api_manifest.py -- unified_3d_modeling_engine/data/ifcopenshell-api.json
 """
 import importlib
 import inspect

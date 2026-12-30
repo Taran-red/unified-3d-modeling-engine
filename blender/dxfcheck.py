@@ -1,4 +1,4 @@
-"""The verifier's own reading of the DXF drawings (blender_mcp/dxf.py writes them): the file's raw codes, without a DXF library, compared with the
+"""The verifier's own reading of the DXF drawings (unified_3d_modeling_engine/dxf.py writes them): the file's raw codes, without a DXF library, compared with the
 SVG sheet for places, sizes and words, and with the rendered sheet for what is missing or should be hidden. Plain numpy and shapely."""
 import math
 import re
@@ -97,9 +97,9 @@ def _drawn(root):
     def walk(e, kind, sheet):
         own = e.getAttribute("class")
         if own and e.tagName == "g":
-            found = [c for c in own.split() if c.startswith("Ifc") and c != "IfcBuildingStorey"] or [c for c in own.split() if c.startswith("blender-mcp") or c == "projection"]
+            found = [c for c in own.split() if c.startswith("Ifc") and c != "IfcBuildingStorey"] or [c for c in own.split() if c.startswith("u3d-") or c == "projection"]
             kind = found[0] if found else kind
-        sheet = sheet or any(own.startswith(f"blender-mcp-{n}") for n in ("title", "note", "north"))
+        sheet = sheet or any(own.startswith(f"u3d-{n}") for n in ("title", "note", "north"))
         if e.tagName == "path":
             for part in re.split(r"(?=M)", e.getAttribute("d")):
                 pts, last = [], None
@@ -242,11 +242,11 @@ def problems(root, d, place, scale, gray=None, px=None):
     if any(e["layer"] in ("", "0") or e["layer"] not in d["layers"] for e in entities):
         out.append("something has no layer of its own")
     most = {k: max(set(v), key=v.count) for k, v in layer_of.items() if k}
-    apart = ("IfcWall", "IfcDoor", "IfcWindow", "IfcColumn", "IfcSlab", "IfcValve", "IfcPipeSegment", "blender-mcp-dims", "blender-mcp-dim", "blender-mcp-title")
+    apart = ("IfcWall", "IfcDoor", "IfcWindow", "IfcColumn", "IfcSlab", "IfcValve", "IfcPipeSegment", "u3d-dims", "u3d-dim", "u3d-title")
     names = [(k, most[k]) for k in apart if k in most]
     for i, (k, layer) in enumerate(names):
         for o, other in names[i + 1:]:
-            if layer == other and {k, o} != {"blender-mcp-dims", "blender-mcp-dim"}:
+            if layer == other and {k, o} != {"u3d-dims", "u3d-dim"}:
                 out.append(f"{k} and {o} are on the same layer {layer!r}")
     if gray is None or px is None:
         return _short(out)

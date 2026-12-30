@@ -17,15 +17,15 @@ ROW, HEAD = 4.6, 2.5  # the table's rows and its words, mm
 LEFT, LEAST = 36.0, 15.0  # its first column, and how narrow the others may be
 APART = 4.0  # between two tables, and above the first
 CSS = pid.CSS + """
-.blender-mcp-stream-table path { fill: none; stroke: #000; stroke-width: 0.18; }
-.blender-mcp-stream-table path.head { stroke-width: 0.5; }
-.blender-mcp-stream-table text { font-family: Arial, sans-serif; font-size: 2.5px; fill: #000; text-anchor: middle; }
-.blender-mcp-stream-table text.label { text-anchor: start; }
-.blender-mcp-stream-table text.number { font-weight: bold; }
-.blender-mcp-title path { fill: none; stroke: #000; stroke-width: 0.2; }
-.blender-mcp-title path.frame { stroke-width: 0.5; }
-.blender-mcp-title text { font-family: Arial, sans-serif; font-size: 2.8px; fill: #000; }
-.blender-mcp-title .label { font-size: 1.8px; fill: #555; }
+.u3d-stream-table path { fill: none; stroke: #000; stroke-width: 0.18; }
+.u3d-stream-table path.head { stroke-width: 0.5; }
+.u3d-stream-table text { font-family: Arial, sans-serif; font-size: 2.5px; fill: #000; text-anchor: middle; }
+.u3d-stream-table text.label { text-anchor: start; }
+.u3d-stream-table text.number { font-weight: bold; }
+.u3d-title path { fill: none; stroke: #000; stroke-width: 0.2; }
+.u3d-title path.frame { stroke-width: 0.5; }
+.u3d-title text { font-family: Arial, sans-serif; font-size: 2.8px; fill: #000; }
+.u3d-title .label { font-size: 1.8px; fill: #555; }
 """
 FIELDS = [[("project", "Project"), ("client", "Client")], [("title", "Drawing"), ("number", "Number")], [("drawn_by", "Drawn by"), ("checked_by", "Checked by"), ("date", "Date"), ("revision", "Rev."), ("sheet", "Sheet")]]
 NOTE = "Not to scale. Arrows: direction of flow. Numbers in diamonds: the streams in the table. Lines that cross with a gap aren't joined."
@@ -82,7 +82,7 @@ def tables(table, width):
 
 
 def _table(doc, table, pieces, x0, y0):
-    g = pid._el(doc, "g", "blender-mcp-stream-table")
+    g = pid._el(doc, "g", "u3d-stream-table")
     y = y0
     for first, each, k in pieces:
         xs = [x0, x0 + first]
@@ -103,7 +103,7 @@ def _table(doc, table, pieces, x0, y0):
 
 
 def _title(doc, x0, y0, x1, y1, fields):
-    g = pid._el(doc, "g", "blender-mcp-title")
+    g = pid._el(doc, "g", "u3d-title")
     left, top = max(x0, x1 - BLOCK_W), y1 - TITLE_H
     g.appendChild(pid._el(doc, "path", "frame", d=pid._d([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], True)))
     g.appendChild(pid._el(doc, "path", "frame", d=pid._d([(left, y1), (left, top), (x1, top)])))
@@ -166,7 +166,7 @@ def sheet(job):
     pieces, high = tables(table, w - 2 * edge)
     foot = h - edge - TITLE_H - note
     root.appendChild(_table(doc, table, pieces, edge, foot - high + APART))
-    small = pid._el(doc, "g", "blender-mcp-stream-table")
+    small = pid._el(doc, "g", "u3d-stream-table")
     small.appendChild(pid._text(doc, NOTE + (THIN if any(s.get("utility") for s in job["streams"]) else ""), edge, h - papers.BORDER - TITLE_H - 3.5, 2.0, "label note"))
     small.lastChild.setAttribute("style", "font-size: 2px")
     root.appendChild(small)

@@ -1,15 +1,15 @@
 ---
-name: blender-mcp
+name: unified-3d-modeling-engine
 description: Build, edit and verify IFC models (and bring STEP parts into them) in headless Blender + Bonsai through structured jobs, with fresh-process verification and evidence for every result.
 ---
 
-# Blender MCP (Blender 5.2 + Bonsai 0.9, IFC + STEP)
+# Unified 3D Modeling Engine (Blender 5.2 + Bonsai 0.9, IFC + STEP)
 
 Method: plan → job → build → verify → evidence → fix under a new job_id. Never edit by hand
 what a job can do; never report a result without its evidence.
 
 ## 1. Preflight
-Call `blender_environment` once per session (or `python -m blender_mcp env`). Both `host.status` and `step_sidecar` must
+Call `blender_environment` once per session (or `python -m unified_3d_modeling_engine env`). Both `host.status` and `step_sidecar` must
 pass. If it says BLOCKED, report the reason; don't work around it.
 
 ## 2. Inputs before jobs
@@ -227,7 +227,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   part's +Z to world -X, `[0, 90, 0]` to +X, `[90, 0, 0]` sends +Z to -Y. Then prove it with `expect_bbox_mm`
   (`any_orientation: false`, plus `min_mm`): a part flipped the wrong way has the same size but the wrong min corner.
 - `pset` adds or edits a property set. `insert_step` brings one solid of a STEP file in (`solid`: its index) with a
-  `BlenderMCP_Source` property set (file, SHA-256, solid, part name, `Geometry`). Assembly solids keep their assembly
+  `Unified3D_Source` property set (file, SHA-256, solid, part name, `Geometry`). Assembly solids keep their assembly
   position, so give every part of one assembly the same `location_mm`. Geometry is exact (IfcAdvancedBrep) where the
   model is IFC4 and IfcOpenShell can write the surfaces; otherwise faceted (IfcFacetedBrep, 0.1 mm chord): always in
   IFC2X3 models, and for solids with a cone or a torus (a chamfered or filleted round edge). Report which one each part got.

@@ -60,7 +60,7 @@ def test_a_vessel_is_made_as_asked(which):
     ifc, el, _, verts, faces, asked = built(which, turn=30)
     found = vk.measure(verts, faces, asked)
     assert found["problems"] == [] and len(found["nozzles"]) == len(asked["nozzles"])
-    said = ue.get_pset(el, "BlenderMCP_Vessel")
+    said = ue.get_pset(el, "Unified3D_Vessel")
     assert said["HoldsM3"] == pytest.approx(found["holds_m3"], rel=0.01)
     assert el.is_a("IfcTank") and ue.get_predefined_type(el) == {"vessel": "PRESSUREVESSEL", "lying": "PRESSUREVESSEL"}.get(which, "STORAGE")
 

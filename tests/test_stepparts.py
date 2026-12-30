@@ -36,7 +36,7 @@ def part(prefix, sha=SHA, matrix=None, solid=0):
     m[:3, 3] = 1, 2, 3
     ifcopenshell.api.geometry.edit_object_placement(f, product=el, matrix=m if matrix is None else matrix, is_si=True)
     if sha:
-        ps = ifcopenshell.api.pset.add_pset(f, product=el, name="BlenderMCP_Source")
+        ps = ifcopenshell.api.pset.add_pset(f, product=el, name="Unified3D_Source")
         ifcopenshell.api.pset.edit_pset(f, pset=ps, properties={"SourceSha256": sha, "Solid": solid, "Geometry": "faceted"})
     return f, el
 

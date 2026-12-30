@@ -251,7 +251,7 @@ def test_a_plan_says_what_its_dimensions_run_between(version, tmp_path):
     said = {}
     for v in drawings.make(ifc, tmp_path, {"views": ["plans"]}, "t-r1", "t.ifc")["views"]:
         said[v["name"]] = [t.firstChild.data for t in minidom.parse(str(tmp_path / v["file"])).getElementsByTagName("text")
-                           if t.getAttribute("class") == "blender-mcp-note"]
+                           if t.getAttribute("class") == "u3d-note"]
     assert said == {"Plan Ground": [drawings.COLUMNS_NOTE], "Plan Upper": [drawings.PLAN_NOTE]}
 
 

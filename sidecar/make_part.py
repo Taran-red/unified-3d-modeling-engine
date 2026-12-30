@@ -1,4 +1,4 @@
-"""Make one machine part with the CAD kernel (OpenCASCADE through build123d) from a part job in plain numbers (blender_mcp.partjob.prepare).
+"""Make one machine part with the CAD kernel (OpenCASCADE through build123d) from a part job in plain numbers (unified_3d_modeling_engine.partjob.prepare).
 
 Usage: python -I make_part.py <folder>   reads <folder>/job.json; writes the STEP file, an STL when asked, and native.json (which edges were rounded or cut off, or what went wrong).
 """

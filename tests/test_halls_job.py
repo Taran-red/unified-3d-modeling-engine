@@ -1,7 +1,7 @@
 """What check_job says of a steel_hall step before anything runs."""
 import copy
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 JOB = {"schema_version": 1, "job_id": "t-hall", "document_type": "ifc_new", "units": "mm", "description": "", "parameters": {"bay": 6000}, "dependencies": {},
        "outputs": {"model": "t.ifc"}, "features": [

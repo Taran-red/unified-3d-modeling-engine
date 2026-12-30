@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "blender-mcp": {
+    "unified-3d-modeling-engine": {
       "command": "C:/path/to/Blender-MCP-with-skills/.venv/Scripts/python.exe",
-      "args": ["-m", "blender_mcp.mcp_server"],
+      "args": ["-m", "unified_3d_modeling_engine.mcp_server"],
       "env": {"PYTHONPATH": "C:/path/to/Blender-MCP-with-skills"}
     }
   }

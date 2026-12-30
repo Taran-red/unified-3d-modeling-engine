@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT / "sidecar"), str(ROOT)]
 import drawingcheck  # noqa: E402
 import make_part  # noqa: E402
 import partsheet  # noqa: E402
-from blender_mcp import partjob  # noqa: E402
+from unified_3d_modeling_engine import partjob  # noqa: E402
 from build123d import import_step  # noqa: E402
 
 SHAFT = [
@@ -76,7 +76,7 @@ def test_a_counterbore_says_its_depth_only_in_its_note(tmp_path):
 
 
 def test_a_note_points_at_something_that_is_drawn(housing):
-    there = re.search(r'(<g class="blender-mcp-part-note"><path class="l" d="M[^"]*"/>)(<path class="a" d="M)(-?[\d.]+),(-?[\d.]+)', housing[0])
+    there = re.search(r'(<g class="u3d-part-note"><path class="l" d="M[^"]*"/>)(<path class="a" d="M)(-?[\d.]+),(-?[\d.]+)', housing[0])
     moved = housing[0][:there.start(3)] + f"{float(there[3]) + 1.5:.3f}" + housing[0][there.end(3):]
     assert "nothing is drawn" in " | ".join(problems(housing, moved))
 
@@ -103,8 +103,8 @@ def twice(pattern):
     return do
 
 
-DIM = r'<g class="blender-mcp-part-dim">(?:(?!</g>).)*?>%s</text></g>'
-NOTE = r'<g class="blender-mcp-part-note">(?:(?!</g>).)*?>%s</text>(?:(?!</g>).)*?</g>'
+DIM = r'<g class="u3d-part-dim">(?:(?!</g>).)*?>%s</text></g>'
+NOTE = r'<g class="u3d-part-note">(?:(?!</g>).)*?>%s</text>(?:(?!</g>).)*?</g>'
 
 
 @pytest.mark.parametrize("fault,says", [
@@ -113,9 +113,9 @@ NOTE = r'<g class="blender-mcp-part-note">(?:(?!</g>).)*?>%s</text>(?:(?!</g>).)
     (swap(">1 × 45°<", ">2 × 45°<"), "2 × 45°"), (swap("Ø80 H7", "Ø80 H8"), "H7"), (swap(">1:2<", ">1:5<"), ""),
     (drop(DIM % "22"), "z"), (drop(DIM % "40"), "z"), (drop(DIM % "Ø104"), "Ø104"), (drop(NOTE % "Ø62 THRU"), "Ø62"), (drop(NOTE % "4× R15"), "R15"), (drop(NOTE % "R4"), "R4"),
     (twice(DIM % "22"), "twice"),
-    (swap('class="blender-mcp-part-hatch"', 'class="none"'), "hatch"),
-    (drop(r'(?<=class="blender-mcp-part-lines">)<path [^>]*/>'), "missing"),
-    (swap('class="blender-mcp-part-lines">', 'class="blender-mcp-part-lines"><path d="M150,150 L190,145"/>'), "no edge"),
+    (swap('class="u3d-part-hatch"', 'class="none"'), "hatch"),
+    (drop(r'(?<=class="u3d-part-lines">)<path [^>]*/>'), "missing"),
+    (swap('class="u3d-part-lines">', 'class="u3d-part-lines"><path d="M150,150 L190,145"/>'), "no edge"),
 ])
 def test_a_fault_on_the_sheet_is_named(housing, fault, says):
     out = problems(housing, fault(housing[0]))

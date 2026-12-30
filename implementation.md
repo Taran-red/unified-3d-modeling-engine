@@ -1,6 +1,6 @@
 # Implementation list
 
-What Blender MCP can't do yet, in the order to build it. This file drives the work: whoever picks it up (a person or an
+What the Unified 3D Modeling Engine can't do yet, in the order to build it. This file drives the work: whoever picks it up (a person or an
 AI agent) takes the top open item without needing to be told which.
 
 ## The loop
@@ -210,7 +210,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   curve, curved edges of slabs. The arc sign stands before the number, as CAD forums report for ISO 129-1; the standard itself wasn't read.
 - Loading docks: the leveller's lip, legs and moving range as geometry; dock shelters and seals, wheel guides, lights; sloping yards and saw-tooth docks; canopies dashed on plans, with
   their posts or ties; a door on a curved wall. How a lorry reaches the dock isn't checked.
-- Pipe racks (`blender/racks.py`, `blender_mcp/racklines.py`): two rows of columns of one section, all bays with the same width and levels; no cantilevers, single posts, fireproofing, walkways or
+- Pipe racks (`blender/racks.py`, `unified_3d_modeling_engine/racklines.py`): two rows of columns of one section, all bays with the same width and levels; no cantilevers, single posts, fireproofing, walkways or
   trays; bolts, gussets and welds aren't there. Lines lie on the steel itself: no shoes, guides, anchors, insulation, slopes or expansion loops, one `rack_lines` per level, only on racks along X or Y
   and of the same job. The free height below isn't checked, only reported. Branches are ordinary pipes that you route yourself. Neither the steel nor the pipes' stress is calculated.
 - Tanks, vessels and silos (`blender/vessels.py`): one shell of one width; nozzles DN15 to DN300, square to the shell or straight up and down on the ends, PN16 or class 150, not on the point of a cone; two saddles, upright legs, no
@@ -301,7 +301,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 | 2026-12-27 | Steel hall in one step (`steel_hall`): portal frames, haunches, base plates, eaves beams, braces | The steel was right on the first full run and the job still failed: two checks were wrong about it. One took a haunch that touches its rafter for a hole in it, one measured a grid line's name in a box its digits fill. A new kind of building tests the checks as much as the builder |
 | 2026-12-27 | Grid lines (`grid_lines`): names in the model and on every sheet, points like "B/4" in jobs | The first plan gave every bay twice, once between the grid lines and once between the columns: right, checked, and hard to read. Two correct things that say the same need one of them to step back, and only the picture shows it |
 | 2026-12-26 | Very large models: office blocks of 920 and 4,360 elements timed stage by stage (`samples/make_large_ifc.py`) | Tags and room dimensions compared everything with everything: on 920 elements they took 135 s, now 18 s, with every answer the same as before. Only the largest building showed that 17 large sheets on one picture fade below what can be read, that reading the picture took 6.5 GB, and that a PC short of memory ended a job with a bare error |
-| 2026-12-26 | Everything that differs between Windows, macOS and Linux behind one module (`blender_mcp/system.py`) | Written and tested on Windows only: the other systems' branches are tried with their paths and signals stood in for, which can't show how Blender, Bonsai or the browser really behave there |
+| 2026-12-26 | Everything that differs between Windows, macOS and Linux behind one module (`unified_3d_modeling_engine/system.py`) | Written and tested on Windows only: the other systems' branches are tried with their paths and signals stood in for, which can't show how Blender, Bonsai or the browser really behave there |
 | 2026-12-26 | Dormers and roof windows in a sloping roof (`dormer`, `roof_window`) | Every check passed a dormer whose overhang ended in an upright notch above the main roof; the picture showed it. Trying two older steps on the finished roof found more than the step's own tests: moving a wall wrote the roof's area on plan instead of along its slope, and a new storey lifted a roof window's hole twice, because a set comes in any order |
 | 2026-12-26 | Smaller, exact STEP exports: a part from one of the job's STEP files leaves as that very solid (the skid: 31.8 MB to 0.17 MB, all 8 parts exact) | The old check compared each part's volume and size but never its place, so a part metres away would have passed. A check that says "compared with the model" needs a list of what it compares |
 | 2026-12-25 | Ramps in one step (`ramp`), with landings, turns, railings and an arrow with the slope on plans | A run 7 m long in front of a house moved the engine's section out of the house, and every check passed the drawing: only a picture of it showed the front wall from outside. Whatever makes a model bigger needs a look at all its sheets, not only at its own. Where the arrow check and the arrows drew the same line (a run just at the cut), each needed its own margin |

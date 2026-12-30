@@ -11,12 +11,12 @@ import pipeplan
 R, HIGH, LETTER = 4.0, 3.2, 0.62  # mm of paper: a circle's radius, its name's size, how wide a letter is (of its size)
 PAST, GAP, CLEAR = 3.0, 3.0, 0.5  # how far a line runs past the building, dimensions to bay sizes, round a word
 SAME = 0.9999999  # cosine between directions that are one
-CSS = (".blender-mcp-grid path { fill: none; stroke: #000; stroke-width: 0.13; }\n"
-       ".blender-mcp-grid path.axis { stroke-width: 0.18; stroke-dasharray: 6 1 0.8 1; }\n"
-       ".blender-mcp-grid path.tick { stroke-width: 0.35; }\n"
-       ".blender-mcp-grid circle { fill: #fff; stroke: #000; stroke-width: 0.25; }\n"
-       f".blender-mcp-grid text {{ font-size: {HIGH}px; font-family: Arial, sans-serif; text-anchor: middle; fill: #000; stroke: none; }}\n"
-       f".blender-mcp-grid-dim text {{ font-size: {dimensions.TEXT}px; }}\n")
+CSS = (".u3d-grid path { fill: none; stroke: #000; stroke-width: 0.13; }\n"
+       ".u3d-grid path.axis { stroke-width: 0.18; stroke-dasharray: 6 1 0.8 1; }\n"
+       ".u3d-grid path.tick { stroke-width: 0.35; }\n"
+       ".u3d-grid circle { fill: #fff; stroke: #000; stroke-width: 0.25; }\n"
+       f".u3d-grid text {{ font-size: {HIGH}px; font-family: Arial, sans-serif; text-anchor: middle; fill: #000; stroke: none; }}\n"
+       f".u3d-grid-dim text {{ font-size: {dimensions.TEXT}px; }}\n")
 
 
 def _ends(curve, unit):
@@ -132,7 +132,7 @@ def drawn(doc, lines, box, bare, scale, words):
         mates["lines"].append((float(a @ mates["side"]), n))
     if not families:
         return None
-    group = pipeplan._node(doc, "g", cls="blender-mcp-grid")
+    group = pipeplan._node(doc, "g", cls="u3d-grid")
     for f in families:
         way, side = f["way"], f["side"]
         own = sorted(f["lines"], key=lambda e: e[0])
@@ -141,7 +141,7 @@ def drawn(doc, lines, box, bare, scale, words):
         breaks = [(v * scale, None) for v in places]
         for row in ([breaks] if len(breaks) > 2 else []) + ([[breaks[0], breaks[-1]]] if len(breaks) > 1 else []):
             size = dimensions.height(row, scale)
-            dimensions.row(doc, group, row, (0.0, 0.0), side, way, out, scale, out - 1.0, cls="blender-mcp-grid-dim")
+            dimensions.row(doc, group, row, (0.0, 0.0), side, way, out, scale, out - 1.0, cls="u3d-grid-dim")
             out += size
         sizes = words_of(group)
         rows = []  # the circles' distances out: [last place taken]
@@ -149,7 +149,7 @@ def drawn(doc, lines, box, bare, scale, words):
             tier = next((i for i, last in enumerate(rows) if at - last > 2 * R + 0.6), len(rows))
             rows[tier:tier + 1] = [at]
             centre = side * at + way * (out + R + tier * (2 * R + 0.6))
-            g = pipeplan._node(doc, "g", cls="blender-mcp-axis", data_axis=n["name"], data_grid=n.get("guid", ""))
+            g = pipeplan._node(doc, "g", cls="u3d-axis", data_axis=n["name"], data_grid=n.get("guid", ""))
             for p, q in _outside(side * at + way * start, centre - way * R, [*words, *sizes]):
                 g.appendChild(pipeplan._node(doc, "path", cls="axis", d=f"M{p[0]:.4f},{p[1]:.4f} L{q[0]:.4f},{q[1]:.4f}"))
             high = min(HIGH, (2 * R - 1.4) / (LETTER * len(n["name"])))
@@ -161,7 +161,7 @@ def drawn(doc, lines, box, bare, scale, words):
     return group
 
 
-def words_of(group, cls="blender-mcp-grid-dim"):
+def words_of(group, cls="u3d-grid-dim"):
     """The outlines of the sizes written so far, of one kind."""
     out = []
     for t in group.getElementsByTagName("text"):

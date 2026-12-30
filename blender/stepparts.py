@@ -4,6 +4,8 @@ import ifcopenshell.util.placement as up
 import ifcopenshell.util.unit as uu
 import numpy as np
 
+from common import our_data
+
 
 def like_its_solid(verts, faces, solid):
     """Is the element's shape, in its own axes (mm), still the solid's: size, place and volume? (Triangles lose a little volume on curves.)"""
@@ -21,7 +23,7 @@ def exact(ifc, elements, facts, shape):
     or a source that isn't one of the job's files is left out: the model's own shape is right for it."""
     by_file, k, out = {f["source_sha256"]: (dep, f["solids"]) for dep, f in facts.items()}, 1000 * uu.calculate_unit_scale(ifc), []
     for el in elements:
-        source = ue.get_pset(el, "BlenderMCP_Source") or {}
+        source = our_data(el, "Source")
         dep, solids = by_file.get(source.get("SourceSha256"), (None, []))
         n = source.get("Solid")
         if not isinstance(n, int) or not 0 <= n < len(solids) or getattr(el, "HasOpenings", None):

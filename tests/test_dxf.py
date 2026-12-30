@@ -1,4 +1,4 @@
-"""Drawing sheets as DXF: what blender_mcp/dxf.py writes, and the verifier's own reading of it (blender/dxfcheck.py). No Blender."""
+"""Drawing sheets as DXF: what unified_3d_modeling_engine/dxf.py writes, and the verifier's own reading of it (blender/dxfcheck.py). No Blender."""
 import sys
 from pathlib import Path
 from xml.dom import minidom
@@ -11,7 +11,7 @@ sys.path[:0] = [str(ROOT / "blender"), str(ROOT)]
 pytest.importorskip("ezdxf")
 pytest.importorskip("shapely")
 import dxfcheck as dk  # noqa: E402
-from blender_mcp import dxf  # noqa: E402
+from unified_3d_modeling_engine import dxf  # noqa: E402
 
 # 1:50, the model's origin at paper (100, 100): a wall 4000 x 200, a tank in front of a line, a dashed pipe, a number, a name and a title
 SHEET = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:ifc="http://www.ifcopenshell.org/ns" width="297.000mm" height="210.000mm" viewBox="50.000 0.000 297.000 210.000">
@@ -20,28 +20,28 @@ SHEET = """<svg xmlns="http://www.w3.org/2000/svg" xmlns:ifc="http://www.ifcopen
 .projection path { stroke: #222222; fill: none; stroke-opacity: 0.6; }
 path { stroke-width: 0.3; } text { font-size: 2.5px; fill: #000; }
 .IfcDoor path { stroke: #000; stroke-width: 0.25; fill: none; }
-.blender-mcp-equipment path { fill: #fff; fill-rule: evenodd; stroke: #000; stroke-width: 0.25; }
-.blender-mcp-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
-.blender-mcp-dims path { stroke: #000; stroke-width: 0.13; fill: none; } .blender-mcp-dims text { font-size: 2.2px; text-anchor: middle; }
-.blender-mcp-pipe-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
-.blender-mcp-title text { text-anchor: start; } .blender-mcp-title path { stroke: #000; stroke-width: 0.5; fill: none; }
+.u3d-equipment path { fill: #fff; fill-rule: evenodd; stroke: #000; stroke-width: 0.25; }
+.u3d-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
+.u3d-dims path { stroke: #000; stroke-width: 0.13; fill: none; } .u3d-dims text { font-size: 2.2px; text-anchor: middle; }
+.u3d-pipe-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
+.u3d-title text { text-anchor: start; } .u3d-title path { stroke: #000; stroke-width: 0.5; fill: none; }
 ]]></style>
 <rect x="50.000" y="0.000" width="297.000" height="210.000" fill="#fff"/>
 <g class="IfcBuildingStorey" ifc:guid="s" ifc:plane="[[1,0,0,0],[0,1,0,0],[0,0,1,1.2],[0,0,0,1]]" ifc:matrix3="[[20,0,100],[0,20,100],[0,0,1]]">
 <g class="IfcWall" ifc:guid="w"><path d="M100,100 L180,100 L180,96 L100,96 L100,100"/></g>
 <g class="IfcDoor" ifc:guid="d"><path d="M150,80 L150,90"/></g>
 <g class="projection"><path d="M100,60 L180,60"/></g>
-<g class="IfcTank blender-mcp-equipment" ifc:guid="t"><path d="M120,50 L140,50 L140,70 L120,70 L120,50"/></g>
-<g class="blender-mcp-overheads"><g class="blender-mcp-overhead"><path d="M100,40 L180,40"/></g></g>
-<g class="blender-mcp-pipe-labels"><g class="blender-mcp-pipe-label"><text x="90.000" y="50.000" transform="rotate(-90.000 90.000 50.000)">P-1 DN50</text></g></g>
+<g class="IfcTank u3d-equipment" ifc:guid="t"><path d="M120,50 L140,50 L140,70 L120,70 L120,50"/></g>
+<g class="u3d-overheads"><g class="u3d-overhead"><path d="M100,40 L180,40"/></g></g>
+<g class="u3d-pipe-labels"><g class="u3d-pipe-label"><text x="90.000" y="50.000" transform="rotate(-90.000 90.000 50.000)">P-1 DN50</text></g></g>
 </g>
-<g class="blender-mcp-dims"><g class="blender-mcp-dim"><path d="M100,110 L180,110"/><text x="140.000" y="109.000">4000</text></g></g>
-<g class="blender-mcp-title"><path class="frame" d="M60,10 L337,10 L337,200 L60,200 Z"/><text class="t1" x="62" y="195" style="font-size: 4.00px">Plan Ground</text></g>
+<g class="u3d-dims"><g class="u3d-dim"><path d="M100,110 L180,110"/><text x="140.000" y="109.000">4000</text></g></g>
+<g class="u3d-title"><path class="frame" d="M60,10 L337,10 L337,200 L60,200 Z"/><text class="t1" x="62" y="195" style="font-size: 4.00px">Plan Ground</text></g>
 </svg>"""
 ISO = """<svg xmlns="http://www.w3.org/2000/svg" width="420.000mm" height="297.000mm" viewBox="0.000 0.000 420.000 297.000">
-<style>.blender-mcp-iso path { fill: none; stroke: #000; stroke-width: 0.13; } .blender-mcp-iso path.gap { stroke: #fff; stroke-width: 2.6; } .blender-mcp-iso circle { fill: #000; }</style>
+<style>.u3d-iso path { fill: none; stroke: #000; stroke-width: 0.13; } .u3d-iso path.gap { stroke: #fff; stroke-width: 2.6; } .u3d-iso circle { fill: #000; }</style>
 <rect x="0" y="0" width="420" height="297" fill="#fff"/>
-<g class="blender-mcp-iso"><path class="run" d="M100,100 L200,100"/><path class="gap" d="M150,90 L150,110"/><path class="run" d="M150,90 L150,110"/>
+<g class="u3d-iso"><path class="run" d="M100,100 L200,100"/><path class="gap" d="M150,90 L150,110"/><path class="run" d="M150,90 L150,110"/>
 <path class="run" d="M200,100 Q210,100 210,110"/><circle cx="50" cy="50" r="1"/>
 <text x="0" y="0" style="font-size: 2.4px; text-anchor: middle" transform="matrix(0.00000 -1.00000 0.86603 0.50000 74.000 179.000)">155</text></g></svg>"""
 

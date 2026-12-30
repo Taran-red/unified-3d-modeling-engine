@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:blender-mcp:cad-job:1",
-  "title": "Blender MCP job (Blender + Bonsai, IFC and STEP)",
+  "$id": "urn:unified-3d-modeling-engine:cad-job:1",
+  "title": "Unified 3D Modeling Engine job (Blender + Bonsai, IFC and STEP)",
   "description": "One job = one IFC output, built by a headless Blender worker and checked by a fresh verifier process.",
   "type": "object",
   "required": [

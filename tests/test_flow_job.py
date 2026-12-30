@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
-from blender_mcp import schema, state, supervisor, warm
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import schema, state, supervisor, warm
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]
 import pidcheck  # noqa: E402

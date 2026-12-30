@@ -247,7 +247,7 @@ def rows(root, want):
     """What is wrong with the parts list. want: the rows as measured in the file."""
     out, seen = [], {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-parts-row":
+        if g.getAttribute("class") == "u3d-parts-row":
             cells = {t.getAttribute("data-col"): dc._said(t) for t in g.getElementsByTagName("text")}
             if cells.get("pos") in seen:
                 out.append(f"the parts list has two rows {cells.get('pos')}")
@@ -299,7 +299,7 @@ def _words(t, usual, middle):
 
 def tidy(root, looks, iso):
     out = dc.readable(looks, root)
-    lists = [g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-parts-list"]
+    lists = [g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-parts-list"]
     if len(lists) != 1:
         return out + ["there is no parts list"]
     paths = [dc._vertices(p) for p in lists[0].getElementsByTagName("path")]
@@ -311,7 +311,7 @@ def tidy(root, looks, iso):
             out.append(f"the parts list: {said!r} runs out of it")
         elif any(shapely.LineString(p).intersects(tight) for p in paths) or any(tight.intersects(c) for _, c in texts[n + 1:]):
             out.append(f"the parts list: {said!r} runs into a line or another word")
-    title = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-title")
+    title = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-title")
     frame, block = (dc._vertices(p) for p in title.getElementsByTagName("path") if p.getAttribute("class") == "frame")
     boxes = [("the parts list", whole.buffer(-0.01)), ("the title block", shapely.box(block[:, 0].min(), block[:, 1].min(), frame[:, 0].max(), frame[:, 1].max()).buffer(-0.01))]
     for look in looks + iso:
@@ -368,11 +368,11 @@ def on_paper(root):
     lines = [lines]
     for g in root.getElementsByTagName("g"):
         name = g.getAttribute("class")
-        if name == "blender-mcp-part-exploded":
-            lines.append(dc._along([dc._vertices(p) for h in g.childNodes if h.getAttribute("class") == "blender-mcp-part-lines" for p in h.getElementsByTagName("path")], 2.0))
-        if name == "blender-mcp-parts-list" or name == "blender-mcp-part-balloon" and g.parentNode.parentNode.getAttribute("class") == "blender-mcp-part-exploded":
+        if name == "u3d-part-exploded":
+            lines.append(dc._along([dc._vertices(p) for h in g.childNodes if h.getAttribute("class") == "u3d-part-lines" for p in h.getElementsByTagName("path")], 2.0))
+        if name == "u3d-parts-list" or name == "u3d-part-balloon" and g.parentNode.parentNode.getAttribute("class") == "u3d-part-exploded":
             for t in g.getElementsByTagName("text"):
-                x0, y0, x1, y1 = _words(t, 2.1 if t.getAttribute("class") == "label" else 2.8 if name == "blender-mcp-parts-list" else 3.5, name != "blender-mcp-parts-list").bounds
+                x0, y0, x1, y1 = _words(t, 2.1 if t.getAttribute("class") == "label" else 2.8 if name == "u3d-parts-list" else 3.5, name != "u3d-parts-list").bounds
                 words.append((dc._said(t), (np.array([(x0 + x1) / 2, (y0 + y1) / 2]), (x1 - x0) / 2, (y1 - y0) / 2, np.array([1.0, 0.0]))))
     return words, np.concatenate(lines)
 
@@ -390,7 +390,7 @@ def check(svg, items, job, native, kept=None):
     root = minidom.parseString(svg.encode("utf-8")).documentElement
     spec = job["outputs"]["drawing"] if isinstance(job["outputs"]["drawing"], dict) else {}
     cuts = {s["name"]: s for s in spec.get("sections", [])}
-    looks = [dc.Look(g, dc.scale(root), cuts) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-part-view"]
+    looks = [dc.Look(g, dc.scale(root), cuts) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-part-view"]
     list_ = check_assembly.listed(job, items)
     mass = None if any(r["each_kg"] is None for r in list_) else sum(r["each_kg"] * r["qty"] for r in list_)
     out = titles(root, job, mass) + rows(root, list_)
@@ -404,7 +404,7 @@ def check(svg, items, job, native, kept=None):
         out += dc.lines(scene, look)
         said += pointed(look, scene)
     out += overall(looks, np.min([o.lo for o in ones], 0), np.max([o.hi for o in ones], 0))
-    iso = [Iso(g) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-part-exploded"]
+    iso = [Iso(g) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-part-exploded"]
     if spec.get("exploded", True):
         moved = native.get("exploded") or {}
         out += not_apart(items, job, moved)

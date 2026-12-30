@@ -44,5 +44,5 @@ def test_a_blender_started_in_advance_leaves_the_packages_alone_too(there, tmp_p
     script = Path(__file__).parent.parent / "blender" / "standby.py"
     run = subprocess.run([sys.executable, "-I", "-S", "-c", f"import sys, runpy; sys.path.insert(0, {str(tmp_path)!r}); runpy.run_path({str(script)!r}, run_name='__main__')"],
                          capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    assert f"ENABLE {there}" in run.stdout and "BLENDER_MCP_STANDBY_FAILED bonsai" in run.stdout, run.stderr
+    assert f"ENABLE {there}" in run.stdout and "UNIFIED_3D_STANDBY_FAILED bonsai" in run.stdout, run.stderr
     assert run.returncode == 4

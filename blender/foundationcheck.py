@@ -37,7 +37,7 @@ def read(root):
         elif g.getAttribute("data-column"):
             out["columns"][g.getAttribute("data-column")] = [r for p in g.getElementsByTagName("path") for r in _points(p.getAttribute("d"))]
     out["list"] = {g.getAttribute("data-mark"): {t.getAttribute("data-col"): _said(t) for t in g.getElementsByTagName("text")}
-                   for g in root.getElementsByTagName("g") if g.getAttribute("class") in ("blender-mcp-footing-row", "blender-mcp-total")}
+                   for g in root.getElementsByTagName("g") if g.getAttribute("class") in ("u3d-footing-row", "u3d-total")}
     return {**out, "marks": pk.labels(root, "footing"), "dims": dc.dims(root)}
 
 
@@ -50,7 +50,7 @@ def read_csv(path):
 
 def placing(root):
     """World mm -> paper, as the plan's own group says it lies."""
-    g = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-foundations")
+    g = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-foundations")
     plane, page = np.array(json.loads(g.getAttribute("ifc:plane")), float), np.array(json.loads(g.getAttribute("ifc:matrix3")), float)
 
     def place(p):

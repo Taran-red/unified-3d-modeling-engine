@@ -51,7 +51,7 @@ def problems(slab, want):
 
 def notes(root):
     """What the notes of a sheet say, as one text."""
-    return " ".join("".join(c.data for c in t.childNodes if c.nodeType == 3) for t in root.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")
+    return " ".join("".join(c.data for c in t.childNodes if c.nodeType == 3) for t in root.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note")
 
 
 def lines_missing(root, wanted, place, seen=None):

@@ -13,7 +13,7 @@ NO_WINDOW = system.NO_WINDOW
 
 
 def blender_exe() -> Path:
-    return Path(os.environ.get("BLENDER_MCP_BLENDER") or system.blender_default())
+    return Path(os.environ.get("UNIFIED_3D_BLENDER") or system.blender_default())
 
 
 def blender_command(script: Path, *args) -> list[str]:
@@ -24,7 +24,7 @@ def blender_command(script: Path, *args) -> list[str]:
 def probe(timeout=90) -> dict:
     exe = blender_exe()
     if not exe.is_file():
-        return {"status": "BLOCKED", "error": f"Blender not found at {exe}; set BLENDER_MCP_BLENDER"}
+        return {"status": "BLOCKED", "error": f"Blender not found at {exe}; set UNIFIED_3D_BLENDER"}
     from . import warm
     pool = warm.pool()
     host = pool.host() if pool else None
@@ -40,8 +40,8 @@ def probe(timeout=90) -> dict:
     warm_start = False
     stdout = run.stdout
     for line in stdout.decode("utf-8", "replace").splitlines():
-        if line.startswith("BLENDER_MCP_HOST "):
-            host = json.loads(line[len("BLENDER_MCP_HOST "):])
+        if line.startswith("UNIFIED_3D_HOST "):
+            host = json.loads(line[len("UNIFIED_3D_HOST "):])
             host["blender_exe"] = str(exe)
             host["warm_start"] = warm_start
             return host
@@ -68,5 +68,5 @@ def environment() -> dict:
     from . import warm
     p = warm.pool()
     return {"status": "PASS" if ok else "BLOCKED", "host": host, "step_sidecar": side,
-            "warm_standbys": p.status() if p else "off (BLENDER_MCP_WARM=0)",
-            "drawings_renderer": str(browser) if browser else "none: outputs.drawings will fail (install Edge or Chrome, or set BLENDER_MCP_BROWSER)"}
+            "warm_standbys": p.status() if p else "off (UNIFIED_3D_WARM=0)",
+            "drawings_renderer": str(browser) if browser else "none: outputs.drawings will fail (install Edge or Chrome, or set UNIFIED_3D_BROWSER)"}

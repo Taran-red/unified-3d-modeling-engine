@@ -6,7 +6,7 @@ from xml.dom import minidom
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]
 import angled  # noqa: E402
@@ -212,7 +212,7 @@ def _number(g, i, text):
 
 
 def _drop(g, *which):
-    groups = [n for n in g.getElementsByTagName("g") if "blender-mcp-dim" in n.getAttribute("class").split()]
+    groups = [n for n in g.getElementsByTagName("g") if "u3d-dim" in n.getAttribute("class").split()]
     for i in which:
         groups[i].parentNode.removeChild(groups[i])
 
@@ -280,7 +280,7 @@ def test_a_curved_line_is_looked_for_along_its_whole_length():
 
 
 def _radius(g, change):
-    change(next(n for n in g.getElementsByTagName("g") if n.getAttribute("class") == "blender-mcp-radius"))
+    change(next(n for n in g.getElementsByTagName("g") if n.getAttribute("class") == "u3d-radius"))
 
 
 def _aside(n):

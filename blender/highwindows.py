@@ -6,8 +6,8 @@ import shapely
 
 import pipeplan
 
-CSS = (".blender-mcp-high path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 0.9 0.5; } "
-       ".blender-mcp-high path.gap { fill: #fff; fill-rule: evenodd; }\n")
+CSS = (".u3d-high path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 0.9 0.5; } "
+       ".u3d-high path.gap { fill: #fff; fill-rule: evenodd; }\n")
 
 
 def collect(ifc, model):
@@ -45,7 +45,7 @@ def _solid(g, guid):
 def drawn(g, openings, lo, hi, spot):
     """(the group to add to a plan, the kinds in it). g: the plan as the engine drew it; lo, hi: its cut and the next floor (world mm)."""
     m, o = pipeplan._flat(spot)
-    out, kinds = pipeplan._node(g.ownerDocument, "g", cls="blender-mcp-highs"), []
+    out, kinds = pipeplan._node(g.ownerDocument, "g", cls="u3d-highs"), []
     for guid, w in openings.items():
         z = w["mesh"][0][:, 2]
         if z.min() < lo or z.min() >= hi:
@@ -54,7 +54,7 @@ def drawn(g, openings, lo, hi, spot):
         shapes = {"frame": paper(pipeplan.overhead(*w["mesh"], lo, hi))}
         if w["hole"] is not None:
             shapes = {"gap": paper(pipeplan.overhead(*w["hole"], lo, hi)).intersection(_solid(g, w["host"])), **shapes}
-        one = pipeplan._node(g.ownerDocument, "g", cls="blender-mcp-high", data_window=guid)
+        one = pipeplan._node(g.ownerDocument, "g", cls="u3d-high", data_window=guid)
         for name, shape in shapes.items():
             rings = [r for p in shapely.get_parts(shape) if p.geom_type == "Polygon" and p.area > 0.01 for r in (p.exterior, *p.interiors)]
             if rings:

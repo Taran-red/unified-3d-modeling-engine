@@ -17,13 +17,13 @@ DIGIT = 0.556 * TEXT  # Arial's digit width
 FIRST, ROW, STEP = 8.5, 6.5, 2.6  # paper: drawing to first row (a door's tag fits between), row to row, one label level
 MOST = 60  # no row has more pieces than this
 CSS = """
-.blender-mcp-dims path { stroke: #000; stroke-width: 0.13; fill: none; }
-.blender-mcp-dims path.tick { stroke-width: 0.35; }
-.blender-mcp-dims path.arrow { fill: #000; stroke: none; }
-.blender-mcp-dims path.sign { stroke-width: 0.18; }
-.blender-mcp-dims path.mark { fill: #000; stroke: none; }
-.blender-mcp-dims text { font-size: 2.2px; text-anchor: middle; }
-.blender-mcp-dims text.level { text-anchor: start; }
+.u3d-dims path { stroke: #000; stroke-width: 0.13; fill: none; }
+.u3d-dims path.tick { stroke-width: 0.35; }
+.u3d-dims path.arrow { fill: #000; stroke: none; }
+.u3d-dims path.sign { stroke-width: 0.18; }
+.u3d-dims path.mark { fill: #000; stroke: none; }
+.u3d-dims text { font-size: 2.2px; text-anchor: middle; }
+.u3d-dims text.level { text-anchor: start; }
 """
 
 
@@ -173,7 +173,7 @@ def height(breaks, scale):
 
 def group(doc):
     g = doc.createElement("g")
-    g.setAttribute("class", "blender-mcp-dims")
+    g.setAttribute("class", "u3d-dims")
     return g
 
 
@@ -197,7 +197,7 @@ def _text(doc, g, x, y, text, angle=0.0, cls=None):
     g.appendChild(t)
 
 
-def row(doc, g, breaks, origin, along, out, at, scale, start=None, cls="blender-mcp-dim"):
+def row(doc, g, breaks, origin, along, out, at, scale, start=None, cls="u3d-dim"):
     """One row of dimensions. breaks: [(x mm, y mm of the thing measured there)]; origin: the paper point of (0, 0); along and
     out: paper directions of x and away from the building; at: the row's distance out from origin (paper). Extension lines
     start just off the thing measured, or at `start` (paper, out from origin)."""
@@ -241,7 +241,7 @@ def inside(doc, g, found, origin, ex, ey, scale):
     for f in found:
         at = (lambda v, f=f: p(v, f["at"])) if f["way"] == "x" else (lambda v, f=f: p(f["at"], v))
         d = doc.createElement("g")
-        d.setAttribute("class", "blender-mcp-dim")
+        d.setAttribute("class", "u3d-dim")
         _path(doc, d, [at(f["a"]), at(f["b"])], "line")
         for v in (f["a"], f["b"]):
             x, y = at(v)
@@ -263,7 +263,7 @@ def beside(doc, g, found, origin, ex, ey, scale):
         elif "face" in f:
             _curved_row(doc, g, f, spot, turned, scale)
         else:
-            row(doc, g, [(v, 0) for v in f["breaks"]], spot(f["origin"]), turned(f["along"]), turned(f["out"]), f["at"], scale, cls="blender-mcp-dim angled")
+            row(doc, g, [(v, 0) for v in f["breaks"]], spot(f["origin"]), turned(f["along"]), turned(f["out"]), f["at"], scale, cls="u3d-dim angled")
 
 
 def _arrow(doc, g, tip, way, long):
@@ -283,7 +283,7 @@ def _curved_row(doc, g, f, spot, turned, scale):
     bend = (face.radius + face.side * at * scale) / face.radius  # how much longer the row is than the face
     for a, b, level in zip(stops, stops[1:], angled.arc_levels(face, stops, at, scale)):
         d = doc.createElement("g")
-        d.setAttribute("class", "blender-mcp-dim angled curved")
+        d.setAttribute("class", "u3d-dim angled curved")
         n = max(8, math.ceil(math.degrees((b - a) / face.radius)))
         _path(doc, d, [p(a + (b - a) * i / n, at) for i in range(n + 1)], "line")
         size = (b - a) * bend / scale
@@ -313,7 +313,7 @@ def _radius(doc, g, f, spot, turned):
     tip = spot(face.at(f["s"]))
     p = lambda o: (tip[0] + out[0] * o, tip[1] + out[1] * o)  # noqa: E731
     d = doc.createElement("g")
-    d.setAttribute("class", "blender-mcp-radius")
+    d.setAttribute("class", "u3d-radius")
     _path(doc, d, [tip, p(f["long"])], "line")
     _arrow(doc, d, tip, (-out[0], -out[1]), angled.ARROW)
     words, angle = f"R {face.radius:.0f}", _upright(out)
@@ -325,7 +325,7 @@ def _radius(doc, g, f, spot, turned):
 def level(doc, g, x, y, metres, name):
     """A level mark: a line to the building, a small triangle and "+3.000 Upper", its left edge at x."""
     m = doc.createElement("g")
-    m.setAttribute("class", "blender-mcp-level")
+    m.setAttribute("class", "u3d-level")
     _path(doc, m, [(x, y), (x + LEVEL_W, y)], "line")
     _path(doc, m, [(x + 2.0, y), (x + 1.1, y - 1.5), (x + 2.9, y - 1.5), (x + 2.0, y)], "mark")
     value = "±0.000" if abs(metres) < 0.0005 else f"{metres:+.3f}"

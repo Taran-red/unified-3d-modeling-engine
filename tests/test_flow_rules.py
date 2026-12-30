@@ -1,4 +1,4 @@
-"""Flow diagram jobs (blender_mcp/flowjob.py): what is refused before a run, above all flows that don't add up."""
+"""Flow diagram jobs (unified_3d_modeling_engine/flowjob.py): what is refused before a run, above all flows that don't add up."""
 import copy
 import random
 import sys
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from blender_mcp import schema  # noqa: E402
+from unified_3d_modeling_engine import schema  # noqa: E402
 
 JOB = {"schema_version": 1, "job_id": "t-flow-r1", "document_type": "flow_diagram", "description": "A column with its feed heater",
        "diagram": {"name": "Ethanol column", "kind": "process"},

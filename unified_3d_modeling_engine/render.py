@@ -22,7 +22,7 @@ GAP = 16  # px
 
 
 def browser_exe() -> Path | None:
-    candidates = [os.environ.get("BLENDER_MCP_BROWSER", ""), *system.browsers()]
+    candidates = [os.environ.get("UNIFIED_3D_BROWSER", ""), *system.browsers()]
     for c in candidates:
         if c and Path(c).is_file():
             return Path(c)
@@ -32,9 +32,9 @@ def browser_exe() -> Path | None:
 def _headless(args: list[str], out: Path, timeout: float) -> None:
     exe = browser_exe()
     if exe is None:
-        raise FileNotFoundError("no Edge or Chrome found to render drawings (set BLENDER_MCP_BROWSER)")
+        raise FileNotFoundError("no Edge or Chrome found to render drawings (set UNIFIED_3D_BROWSER)")
     out.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory(prefix="blender-mcp-browser-", ignore_cleanup_errors=True) as profile:
+    with tempfile.TemporaryDirectory(prefix="u3d-browser-", ignore_cleanup_errors=True) as profile:
         proc = subprocess.Popen([str(exe), "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                         "--disable-extensions", "--hide-scrollbars", f"--user-data-dir={profile}", *args],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,

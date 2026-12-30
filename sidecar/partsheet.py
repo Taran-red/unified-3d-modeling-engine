@@ -22,20 +22,20 @@ SMALLEST = 55.0  # mm on paper: a part drawn smaller than this gets larger paper
 CSS = """
 text { font-family: Arial, Helvetica, sans-serif; font-size: 3.5px; fill: #000; }
 path { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
-.blender-mcp-part-lines path { stroke-width: 0.5; }
-.blender-mcp-part-hidden path { stroke-width: 0.25; stroke-dasharray: 2.4 1.1; stroke-linecap: butt; }
-.blender-mcp-part-centre path { stroke-width: 0.18; stroke-dasharray: 7 1.2 1 1.2; stroke-linecap: butt; }
-.blender-mcp-part-hatch path, .blender-mcp-part-thread path { stroke-width: 0.18; }
-.blender-mcp-part-dims path, .blender-mcp-part-notes path { stroke-width: 0.18; }
-.blender-mcp-part-dims path.a, .blender-mcp-part-notes path.a, .blender-mcp-part-cut path.a { fill: #000; stroke: none; }
-.blender-mcp-part-dims text { text-anchor: middle; }
-.blender-mcp-part-cut path { stroke-width: 0.7; stroke-linecap: butt; }
-.blender-mcp-part-cut path.thin { stroke-width: 0.18; stroke-dasharray: 7 1.2 1 1.2; }
-.blender-mcp-part-cut text, .blender-mcp-part-names text { font-size: 5px; text-anchor: middle; }
-.blender-mcp-title path { stroke-width: 0.2; }
-.blender-mcp-title path.frame { stroke-width: 0.5; }
-.blender-mcp-title .label { font-size: 1.8px; fill: #555; }
-.blender-mcp-note { font-size: 2.5px; }
+.u3d-part-lines path { stroke-width: 0.5; }
+.u3d-part-hidden path { stroke-width: 0.25; stroke-dasharray: 2.4 1.1; stroke-linecap: butt; }
+.u3d-part-centre path { stroke-width: 0.18; stroke-dasharray: 7 1.2 1 1.2; stroke-linecap: butt; }
+.u3d-part-hatch path, .u3d-part-thread path { stroke-width: 0.18; }
+.u3d-part-dims path, .u3d-part-notes path { stroke-width: 0.18; }
+.u3d-part-dims path.a, .u3d-part-notes path.a, .u3d-part-cut path.a { fill: #000; stroke: none; }
+.u3d-part-dims text { text-anchor: middle; }
+.u3d-part-cut path { stroke-width: 0.7; stroke-linecap: butt; }
+.u3d-part-cut path.thin { stroke-width: 0.18; stroke-dasharray: 7 1.2 1 1.2; }
+.u3d-part-cut text, .u3d-part-names text { font-size: 5px; text-anchor: middle; }
+.u3d-title path { stroke-width: 0.2; }
+.u3d-title path.frame { stroke-width: 0.5; }
+.u3d-title .label { font-size: 1.8px; fill: #555; }
+.u3d-note { font-size: 2.5px; }
 """
 
 
@@ -148,7 +148,7 @@ def _size(part, item, across, line):
     else:
         out.append(f'<text x="{line - 1:.3f}" y="{middle:.3f}" transform="rotate(-90 {line - 1:.3f} {middle:.3f})">{escape(said)}</text>')
         part.taken.append((line - 1 - 0.75 * WORDS, middle - words / 2, line - 0.6, middle + words / 2))
-    part.dims.append(f'<g class="blender-mcp-part-dim">{"".join(out)}</g>')
+    part.dims.append(f'<g class="u3d-part-dim">{"".join(out)}</g>')
 
 
 def dimension(part, items):
@@ -203,7 +203,7 @@ def note(part, tips, said, home):
     x = box[0] + 0.3
     out = [f'<path class="l" d="{d([tip, knee, knee + [3 * side, 0]])}"/>', arrow(tip, -way)]
     out += [f'<text x="{x:.3f}" y="{box[1] + 0.6 + 0.72 * WORDS + ROW * i:.3f}">{escape(s)}</text>' for i, s in enumerate(said)]
-    part.notes.append(f'<g class="blender-mcp-part-note">{"".join(out)}</g>')
+    part.notes.append(f'<g class="u3d-part-note">{"".join(out)}</g>')
     part.taken.append(box)
     part.strokes.append(shapely.LineString([tip, knee, knee + [3 * side, 0]]))
     return True
@@ -649,25 +649,25 @@ def _svg(job, spec, made, k, paper, look, left, mass, first_angle):
     move = lambda name: (spots[name][0] + dx, spots[name][1] + dy)  # noqa: E731
     for name, p in parts.items():
         x, y = move(name)
-        out.append(f'<g class="blender-mcp-part-view" data-view="{escape(name)}" data-at="{x:.4f} {y:.4f}">')
+        out.append(f'<g class="u3d-part-view" data-view="{escape(name)}" data-at="{x:.4f} {y:.4f}">')
         for cls, inner in (("hatch", "".join(f'<path d="{q}"/>' for q in p.hatch)), ("hidden", "".join(f'<path d="{d(q)}"/>' for q in p.back)),
                            ("lines", "".join(f'<path d="{d(q)}"/>' for q in p.lines)), ("thread", "".join(f'<path d="{q}"/>' for q in p.threads)), ("centre", "".join(p.centres)), ("cut", "".join(p.cuts)),
                            ("dims", "".join(p.dims)), ("notes", "".join(p.notes)), ("names", "".join(p.names))):
             if inner:
-                out.append(f'<g class="blender-mcp-part-{cls}">{_moved(inner, x, y)}</g>')
+                out.append(f'<g class="u3d-part-{cls}">{_moved(inner, x, y)}</g>')
         out.append("</g>")
     if look:
         x, y = move("picture")
         lo, hi = look.box()
         m = (lo + hi) / 2
-        out.append('<g class="blender-mcp-part-picture blender-mcp-part-lines">'
+        out.append('<g class="u3d-part-picture u3d-part-lines">'
                    + "".join(f'<path style="stroke-width:0.3" d="{d((p - m) * [small, -small] + [x, y])}"/>' for p in look.shown) + "</g>")
     out.append("</g>")
     part = job["part"]
     fields = {"part": part["name"], "number": part.get("number", ""), "material": (part.get("material") or {}).get("name", ""), "mass": f"{mass:.3g} kg" if mass else "",
               "general_tolerance": spec.get("general_tolerance", ""), "finish": spec.get("finish", ""), "edges": spec.get("edges", ""), "scale": said_scale(k), "sheet": "1 of 1", "date": date.today().isoformat(),
               **{n: v for n, v in (spec.get("title_block") or {}).items()}}
-    out.append(f'<g class="blender-mcp-title">{_title(BORDER, BORDER, pw - BORDER, ph - BORDER, fields, first_angle)}</g>')
+    out.append(f'<g class="u3d-title">{_title(BORDER, BORDER, pw - BORDER, ph - BORDER, fields, first_angle)}</g>')
     if left:
-        out.append(f'<text class="blender-mcp-note" x="{BORDER + 2}" y="{ph - BORDER - 2}">Not all sizes of {escape(", ".join(left))} are given here: take them from the STEP file.</text>')
+        out.append(f'<text class="u3d-note" x="{BORDER + 2}" y="{ph - BORDER - 2}">Not all sizes of {escape(", ".join(left))} are given here: take them from the STEP file.</text>')
     return "".join(out) + "</svg>"

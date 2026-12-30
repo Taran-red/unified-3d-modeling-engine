@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from blender_mcp import mcp_server
+from unified_3d_modeling_engine import mcp_server
 
 
 @pytest.fixture

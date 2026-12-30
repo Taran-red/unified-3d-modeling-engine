@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, our_data, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
@@ -403,7 +403,7 @@ def c_bbox():
 
 def against_step(el, solid, item, openings=True):
     """One inserted STEP part against its solid as the CAD kernel measured it: faces, volume, size and place in the STEP file's axes."""
-    source = ue.get_pset(el, "BlenderMCP_Source") or {}
+    source = our_data(el, "Source")
     faceted = source.get("Geometry") == "faceted"
     surf = {}
     for fc in (x for x in ifc.traverse(el.Representation) if x.is_a("IfcAdvancedFace")):
@@ -435,9 +435,9 @@ def c_step_match():
         top = res.element(item["element"])
         solids = solids_of(item["dependency"])
         # An IfcElementAssembly from insert_assembly: check every part against its own solid.
-        targets = [top] if ue.get_pset(top, "BlenderMCP_Source") else (ue.get_parts(top) or [top])
+        targets = [top] if our_data(top, "Source") else (ue.get_parts(top) or [top])
         for el in targets:
-            source = ue.get_pset(el, "BlenderMCP_Source") or {}
+            source = our_data(el, "Source")
             good, row = against_step(el, solids[item["solid"] if "solid" in item and len(targets) == 1 else source.get("Solid", 0)], item)
             ok &= good
             rows.append({"element": str(item["element"]) if len(targets) == 1 else el.Name, **row})
@@ -483,13 +483,13 @@ def write_bcf(issues):
     clash and both elements selected, for Bonsai, Solibri, BIMcollab and other BCF tools."""
     import numpy as np
     from bcf.v2.bcfxml import BcfXml
-    bcf = BcfXml.create_new(f"blender-mcp {job['job_id']}")
+    bcf = BcfXml.create_new(f"unified-3d-modeling-engine {job['job_id']}")
     for c in issues:
         (ga, ca, na), (gb, cb, nb) = c["a"], c["b"]
         title = f"Clash: {ca}/{na or ga} and {cb}/{nb or gb}"
         description = (f"{c['type']} clash, depth {c['depth_mm']} mm, from the check {c['set']!r} of job "
                        f"{job['job_id']} (model {job['outputs']['model']}).")
-        topic = bcf.add_topic(title, description, "blender-mcp")
+        topic = bcf.add_topic(title, description, "unified-3d-modeling-engine")
         topic.add_viewpoint_from_point_and_guids(np.array(c["at"]), ga, gb)
     bcf.save(str(folder / "clashes.bcf"))
     return {"file": "clashes.bcf", "topics": len(issues)}
@@ -567,7 +567,7 @@ def c_quantities_csv():
 
 def source_solid(el, files):
     """The STEP solid an element still is, going by its source, its shape and that nothing is cut out of it, or None. files: {sha256: dependency}."""
-    said = ue.get_pset(el, "BlenderMCP_Source") or {}
+    said = our_data(el, "Source")
     dependency, n = files.get(said.get("SourceSha256")), said.get("Solid")
     solids = solids_of(dependency) if dependency else []
     if not isinstance(n, int) or not 0 <= n < len(solids) or getattr(el, "HasOpenings", None):
@@ -2769,7 +2769,7 @@ def said_of(guid, name, line):
         if name and (folder / k).is_file():
             with open(folder / k, newline="", encoding="utf-8") as fh:
                 rows[k] = [r for r in csv.DictReader(fh) if r["Line"] == name]
-    said = rows["lines.csv"][0] if rows["lines.csv"] else ue.get_psets(ifc.by_guid(guid)).get("BlenderMCP_Line", {}) if not name else {}
+    said = rows["lines.csv"][0] if rows["lines.csv"] else our_data(ifc.by_guid(guid), "Line") if not name else {}
     pair = lambda k: ", ".join(f"{float(said[f'{k}_{u}']):g} {s}" for u, s in (("bar", "bar"), ("C", "\u00b0C")) if said.get(f"{k}_{u}"))  # noqa: E731
     data = {"Tag": said.get("Tag"), "Fluid": said.get("Fluid"), "Spec": said.get("Spec"), "Design": pair("Design"), "Operating": pair("Operating"), "Insulation": said.get("Insulation")}
     if name:
@@ -2782,7 +2782,7 @@ def said_of(guid, name, line):
                 flow.update({g: placement_mm(p)[:3, 3] for p in ports if p.FlowDirection == "SINK"})
         pipes = [p["ends"] for p in line["pieces"].values() if p["kind"] == "pipe"]
         for e in scene()["elements"]:
-            if (ue.get_psets(e).get("BlenderMCP_Instrument") or {}).get("Line") == ifc.by_guid(guid).Name:
+            if our_data(e, "Instrument").get("Line") == ifc.by_guid(guid).Name:
                 at = placement_mm(e)[:3, 3]
                 on = [a + np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1) * (b - a) for a, b in pipes]
                 stands.append({"name": e.Name, "at": min(on, key=lambda q: np.linalg.norm(q - at))})  # noqa: B023
@@ -3028,7 +3028,7 @@ def c_pipes():
                                      "pieces": {**{i: ("reducer", narrows[i]) for i in mine if i in narrows}, **{i: (kinds.get(ifc.by_id(i).Name), ifc.by_id(i).Name) for i in mine if i in valves}}}
         problems += gauges_on(f, floor, od, [(i, a, [x["at"] for x in open_at[i]]) for i, _, a, *_ in way if len(open_at[i]) == 2 and not any(i in d for d in (arcs, styles, faces, valves))], props)
         LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
-                                    "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
+                                    "tag": our_data(system, "Line").get("Tag")}
         rows.append({"pipe": f["name"], "size": f["size"], "pipe_m": round(sum(m["pipes"]) / 1000, 3), "bends": len(m["bends"]), "tees": m["tees"],
                      "flanges": m["flanges"], **{k: m[k] for k in ("reducers", "valves") if m[k]}, "ends": held})
     for f, _ in made:  # its line, end to end, as the finished model has it
@@ -3139,7 +3139,7 @@ def gauges_on(f, floor, od, straights, props):
              "temperature_transmitter": ("IfcSensor", "TEMPERATURESENSOR")}
     out, axis = [], lambda say: np.eye(3)["xyz".index(say[1])] * (1 if say[0] == "+" else -1)
     for g in f.get("gauges", []):
-        found = [e for e in scene()["elements"] if e.Name == g["name"] and ue.get_psets(e).get("BlenderMCP_Instrument")]
+        found = [e for e in scene()["elements"] if e.Name == g["name"] and our_data(e, "Instrument")]
         if len(found) != 1:
             out.append(f"{f['name']} has {len(found) or 'no'} instrument{'s' if len(found) > 1 else ''} {g['name']}")
             continue
@@ -3167,7 +3167,7 @@ def gauges_on(f, floor, od, straights, props):
         into = {(h.b if h.a.id() == el.id() else h.a).id() for h in hits} - {i}
         out += [f"{g['name']} runs into {ifc.by_id(j).Name or ifc.by_id(j).is_a()}" for j in sorted(into)]
     asked = {g["name"] for q, _ in built("pipe") for g in q.get("gauges", [])}
-    mine = [e.Name for e in scene()["elements"] if (ue.get_psets(e).get("BlenderMCP_Instrument") or {}).get("Line") == f["name"]]
+    mine = [e.Name for e in scene()["elements"] if our_data(e, "Instrument").get("Line") == f["name"]]
     return out + [f"{f['name']} has an instrument {n} the job doesn't ask for" for n in mine if n not in asked]
 
 

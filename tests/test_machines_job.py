@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 PUMP = {"pump": {"suction": "DN100", "discharge": "DN80", "shaft_mm": 400, "suction_face_mm": 250, "discharge_face_mm": 350, "base_mm": [1400, 550, 120], "motor_mm": [320, 480]}}
 UNIT = {"exchanger": {"shell_mm": 600, "length_mm": 3000, "centre_mm": 1100, "channel_mm": 500, "shell_in": "DN150", "shell_out": "DN100", "tube_in": "DN100", "tube_out": "DN100", "face_mm": 550}}

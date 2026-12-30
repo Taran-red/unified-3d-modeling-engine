@@ -19,22 +19,22 @@ CAP = 0.716  # of Arial's size: the height of a capital, which is what CAD calls
 CURVE = 16  # pieces to a quadratic curve
 LAYERS = {  # the class of a group, or of an element in it -> its layer
     "IfcWall": "Walls", "IfcWallStandardCase": "Walls", "IfcCurtainWall": "Walls", "IfcSlab": "Slabs", "IfcSlabStandardCase": "Slabs", "IfcRoof": "Roofs",
-    "IfcDoor": "Doors", "blender-mcp-gates": "Doors", "IfcWindow": "Windows", "IfcColumn": "Columns", "IfcBeam": "Beams", "IfcMember": "Beams", "IfcPlate": "Plates",
-    "IfcStair": "Stairs", "IfcStairFlight": "Stairs", "blender-mcp-stair": "Stairs", "IfcRamp": "Stairs", "IfcRampFlight": "Stairs", "blender-mcp-ramps": "Stairs", "IfcRailing": "Railings", "IfcSpace": "Rooms",
+    "IfcDoor": "Doors", "u3d-gates": "Doors", "IfcWindow": "Windows", "IfcColumn": "Columns", "IfcBeam": "Beams", "IfcMember": "Beams", "IfcPlate": "Plates",
+    "IfcStair": "Stairs", "IfcStairFlight": "Stairs", "u3d-stair": "Stairs", "IfcRamp": "Stairs", "IfcRampFlight": "Stairs", "u3d-ramps": "Stairs", "IfcRailing": "Railings", "IfcSpace": "Rooms",
     "IfcPipeSegment": "Pipes", "IfcPipeFitting": "Pipes", "IfcFlowSegment": "Pipes", "IfcFlowFitting": "Pipes", "IfcValve": "Valves",
-    "IfcFlowController": "Valves", "IfcDiscreteAccessory": "Supports", "blender-mcp-equipment": "Equipment", "projection": "Outlines",
-    "blender-mcp-overhead": "Pipes above the cut", "blender-mcp-overbeam": "Beams above the cut", "blender-mcp-high": "Windows above the cut", "blender-mcp-dims": "Dimensions",
-    "blender-mcp-level": "Levels", "blender-mcp-grid": "Grid", "blender-mcp-grid-dim": "Grid", "blender-mcp-tags": "Tags", "blender-mcp-pipe-labels": "Pipe names", "blender-mcp-valve-labels": "Valve names", "blender-mcp-height-labels": "Pipe heights", "blender-mcp-equipment-labels": "Equipment names", "blender-mcp-pit-labels": "Pit names",
-    "blender-mcp-footing": "Footings", "blender-mcp-footing-labels": "Footing marks", "blender-mcp-standing": "Columns",
-    "blender-mcp-title": "Title block", "blender-mcp-note": "Notes", "blender-mcp-north": "North arrow", "blender-mcp-schedule": "Schedule",
-    "blender-mcp-pid-equipment": "Equipment", "blender-mcp-pid-valve": "Valves", "blender-mcp-pid-instrument": "Instruments", "blender-mcp-pid-signal": "Signals", "blender-mcp-pid": "Pipes",
-    "blender-mcp-iso": "Pipes", "blender-mcp-iso-dim": "Dimensions", "blender-mcp-iso-witness": "Dimensions", "blender-mcp-iso-list": "Parts list",
-    "blender-mcp-iso-balloon": "Part numbers", "blender-mcp-iso-note": "Notes", "blender-mcp-iso-at": "Notes", "blender-mcp-iso-weld": "Welds",
-    "blender-mcp-part-lines": "Outlines", "blender-mcp-part-hidden": "Hidden edges", "blender-mcp-part-thread": "Threads", "blender-mcp-part-centre": "Centre lines",
-    "blender-mcp-part-hatch": "Hatching", "blender-mcp-part-dims": "Dimensions", "blender-mcp-part-notes": "Notes", "blender-mcp-part-cut": "Section lines", "blender-mcp-part-names": "Section lines",
-    "blender-mcp-part-balloon": "Part numbers", "blender-mcp-parts-list": "Parts list",
-    "blender-mcp-iso-support": "Supports", "blender-mcp-iso-north": "North arrow"}
-ON_THE_SHEET = ("blender-mcp-title", "blender-mcp-note", "blender-mcp-north")  # drawn on the layout, not in the model
+    "IfcFlowController": "Valves", "IfcDiscreteAccessory": "Supports", "u3d-equipment": "Equipment", "projection": "Outlines",
+    "u3d-overhead": "Pipes above the cut", "u3d-overbeam": "Beams above the cut", "u3d-high": "Windows above the cut", "u3d-dims": "Dimensions",
+    "u3d-level": "Levels", "u3d-grid": "Grid", "u3d-grid-dim": "Grid", "u3d-tags": "Tags", "u3d-pipe-labels": "Pipe names", "u3d-valve-labels": "Valve names", "u3d-height-labels": "Pipe heights", "u3d-equipment-labels": "Equipment names", "u3d-pit-labels": "Pit names",
+    "u3d-footing": "Footings", "u3d-footing-labels": "Footing marks", "u3d-standing": "Columns",
+    "u3d-title": "Title block", "u3d-note": "Notes", "u3d-north": "North arrow", "u3d-schedule": "Schedule",
+    "u3d-pid-equipment": "Equipment", "u3d-pid-valve": "Valves", "u3d-pid-instrument": "Instruments", "u3d-pid-signal": "Signals", "u3d-pid": "Pipes",
+    "u3d-iso": "Pipes", "u3d-iso-dim": "Dimensions", "u3d-iso-witness": "Dimensions", "u3d-iso-list": "Parts list",
+    "u3d-iso-balloon": "Part numbers", "u3d-iso-note": "Notes", "u3d-iso-at": "Notes", "u3d-iso-weld": "Welds",
+    "u3d-part-lines": "Outlines", "u3d-part-hidden": "Hidden edges", "u3d-part-thread": "Threads", "u3d-part-centre": "Centre lines",
+    "u3d-part-hatch": "Hatching", "u3d-part-dims": "Dimensions", "u3d-part-notes": "Notes", "u3d-part-cut": "Section lines", "u3d-part-names": "Section lines",
+    "u3d-part-balloon": "Part numbers", "u3d-parts-list": "Parts list",
+    "u3d-iso-support": "Supports", "u3d-iso-north": "North arrow"}
+ON_THE_SHEET = ("u3d-title", "u3d-note", "u3d-north")  # drawn on the layout, not in the model
 WEIGHTS = (5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100)  # hundredths of a mm: those a DXF knows
 INHERITED = ("fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity", "fill-rule", "font-size", "font-weight", "text-anchor", "paint-order")
 
@@ -162,10 +162,10 @@ def _size(value, other):
 def _layer(classes):
     for group in reversed(classes):
         for name in LAYERS:
-            if name in group and not (name == "blender-mcp-equipment" and any(c in LAYERS for c in group if c.startswith("Ifc"))):
+            if name in group and not (name == "u3d-equipment" and any(c in LAYERS for c in group if c.startswith("Ifc"))):
                 return LAYERS[name]
         for c in group:
-            if c.startswith("Ifc") and c != "IfcBuildingStorey" and "blender-mcp-equipment" not in group:
+            if c.startswith("Ifc") and c != "IfcBuildingStorey" and "u3d-equipment" not in group:
                 return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", c[3:]).capitalize()
     return "Other"
 
@@ -215,7 +215,7 @@ def _painted(root):
                         i["white"].append((w, w.bounds))
         if fill is False and not area.is_empty:
             items.append({**item, "kind": "area", "area": area, "white": []})
-            if stroke is None and "blender-mcp" not in " ".join(flat):  # a wall gets its outline too, to snap to
+            if stroke is None and "u3d-" not in " ".join(flat):  # a wall gets its outline too, to snap to
                 items += [{**item, "kind": "line", "points": p, "closed": c, "width": 0.13, "dash": None, "white": []} for p, c in rings]
         if stroke is False:
             dash = [float(v) for v in re.findall(r"[\d.]+", style.get("stroke-dasharray", ""))]

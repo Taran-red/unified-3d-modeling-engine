@@ -1,4 +1,4 @@
-# Setting up Blender MCP: instructions for AI agents
+# Setting up the Unified 3D Modeling Engine: instructions for AI agents
 
 Asked to improve or continue this project instead? Follow the loop in [implementation.md](implementation.md): it has the next
 item and the rules.
@@ -20,7 +20,7 @@ each step, and stop to report if a check fails. Keep the user informed in plain 
 Check: `Test-Path "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"`.
 If it's missing, ask the user to install Blender 5.2 LTS from https://www.blender.org/download/ (or, with their OK,
 `winget install BlenderFoundation.Blender`). If Blender is installed elsewhere, note the full path of
-`blender.exe`: it goes in `BLENDER_MCP_BLENDER` (step 5).
+`blender.exe`: it goes in `UNIFIED_3D_BLENDER` (step 5).
 
 ## 2. Bonsai
 Ask the user to open Blender → *Edit → Preferences → Get Extensions* → allow online access → search **Bonsai** →
@@ -38,34 +38,34 @@ Python 3.12 is required (3.13 and newer aren't supported by the pinned IfcOpenSh
 Check: `<repo>\.venv\Scripts\python.exe -c "import mcp, build123d, ifcopenshell; print('ok')"` prints `ok`.
 
 ## 4. Environment check
-From `<repo>`: `.venv\Scripts\python.exe -m blender_mcp env` (takes 10–30 s; it starts Blender headless).
+From `<repo>`: `.venv\Scripts\python.exe -m unified_3d_modeling_engine env` (takes 10–30 s; it starts Blender headless).
 - `"status": "PASS"`: continue.
-- `Blender not found`: set `BLENDER_MCP_BLENDER` to the full path of `blender.exe` (for this check:
-  `$env:BLENDER_MCP_BLENDER = "..."`) and include it in the client config's `env` in step 5.
+- `Blender not found`: set `UNIFIED_3D_BLENDER` to the full path of `blender.exe` (for this check:
+  `$env:UNIFIED_3D_BLENDER = "..."`) and include it in the client config's `env` in step 5.
 - A Bonsai error: step 2 wasn't completed; ask the user to do it.
 - `drawings_renderer: none`: only drawings to PNG/PDF are affected; Edge or Chrome fixes it.
 
 ## 5. Connect the MCP client
 Ask which client the user uses, then show the change and get their OK.
 - **Claude Code**:
-  `claude mcp add blender-mcp --scope user -e PYTHONPATH=<repo> -- <repo>\.venv\Scripts\python.exe -m blender_mcp.mcp_server`
-  (add `-e BLENDER_MCP_BLENDER=<path>` if needed). Check: `claude mcp list` shows `blender-mcp` as connected.
+  `claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH=<repo> -- <repo>\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server`
+  (add `-e UNIFIED_3D_BLENDER=<path>` if needed). Check: `claude mcp list` shows `unified-3d-modeling-engine` as connected.
 - **Claude Desktop**: add this entry under `mcpServers` in Claude Desktop's config file (the one *Settings → Developer → Edit Config* opens; usually
   `%APPDATA%\Claude\claude_desktop_config.json`). Keep its other entries and back it up first, then ask the user to restart Claude Desktop:
-  `"blender-mcp": {"command": "<repo>\\.venv\\Scripts\\python.exe", "args": ["-m", "blender_mcp.mcp_server"], "env": {"PYTHONPATH": "<repo>"}}`
+  `"unified-3d-modeling-engine": {"command": "<repo>\\.venv\\Scripts\\python.exe", "args": ["-m", "unified_3d_modeling_engine.mcp_server"], "env": {"PYTHONPATH": "<repo>"}}`
 - **Other clients**: the same command, arguments and `PYTHONPATH` in that client's MCP settings.
 
 ## 6. Verify end to end
 In a session where the server is connected (the user may need to restart the client):
 1. Call `blender_environment`: `status` is `PASS`.
-2. Call `get_skill("blender-mcp")` and read it.
+2. Call `get_skill("unified-3d-modeling-engine")` and read it.
 3. Call `run_job` with `job_path` = `<repo>\jobs\examples\demo-shell-r1.json`. Expect `"status": "verified"`
    (about 15 s the first time). Show the user the preview image path from the result.
 
 If the client can't be restarted now, run the same job from the command line instead:
-`.venv\Scripts\python.exe -m blender_mcp run jobs\examples\demo-shell-r1.json`.
+`.venv\Scripts\python.exe -m unified_3d_modeling_engine run jobs\examples\demo-shell-r1.json`.
 
 ## Report
 Tell the user: what was installed, where; which client was configured, and how to undo it (remove the
-`blender-mcp` entry, or `claude mcp remove blender-mcp --scope user`); the verification result. Point them to
+`unified-3d-modeling-engine` entry, or `claude mcp remove unified-3d-modeling-engine --scope user`); the verification result. Point them to
 README.md → *Using it*.
