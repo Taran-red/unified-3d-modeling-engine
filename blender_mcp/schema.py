@@ -573,6 +573,9 @@ def _unbuildable_pipe(f, parameters, pipes):
     twice = sorted({v["name"] for v in f.get("valves", []) if [w["name"] for w in f["valves"]].count(v["name"]) > 1})
     if twice:
         return f"valves: {twice[0]} twice; give each valve its own name"
+    blind = [v["name"] for v in f.get("valves", []) if v["kind"] == "control" and "kv" not in v]
+    if "flow" in f and blind:
+        return f"{blind[0]}: what a control valve loses depends on its make, so give its kv, or leave out the pipe's flow"
     margin = n(f["hole_margin_mm"]) if "hole_margin_mm" in f else None
     if margin is not None and not 0 <= margin <= 300:
         return f"hole_margin_mm must be 0 to 300, not {margin:g}: the free space all round the pipe in the holes cut for it"

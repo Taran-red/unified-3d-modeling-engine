@@ -34,12 +34,38 @@ def _points(pairs, x=10, y=20):
     return np.array(list(zip(xs, ys))).reshape(-1, 2)
 
 
+def bent(points, bulges, closed):
+    """The way an outline really runs: each arc in steps of 2 degrees at most."""
+    pts = [np.asarray(p, float) for p in points]
+    out = [pts[0]] if pts else []
+    for a, b, bulge in zip(pts, pts[1:] + (pts[:1] if closed else []), bulges):
+        if bulge:
+            turn, chord = 4 * math.atan(bulge), complex(*(b - a))
+            n = max(1, math.ceil(abs(turn) / math.radians(2)))
+            for k in range(1, n):  # a point of the arc sees the chord's start and end at the same angle everywhere
+                part = math.sin(turn / 2 * k / n) / math.sin(turn / 2)
+                z = chord * part * complex(math.cos(turn / 2 * (k / n - 1)), math.sin(turn / 2 * (k / n - 1)))
+                out.append(a + (z.real, z.imag))
+        out.append(b)
+    return np.array(out[:-1] if closed and len(out) > 1 else out).reshape(-1, 2)
+
+
 def _entity(pairs):
     kind, get = pairs[0][1], lambda code, other=0.0: next((float(v) for c, v in pairs if c == code), other)
     word = lambda code, other="": next((v for c, v in pairs if c == code), other)  # noqa: E731
     e = {"kind": kind, "layer": word(8), "paper": get(67) == 1, "linetype": word(6, "BYLAYER")}
     if kind == "LWPOLYLINE":
-        e.update(points=_points(pairs), closed=int(get(70)) & 1 == 1)
+        bulges = []
+        for c, v in pairs:  # a point without one is followed by a straight piece
+            if c == 10:
+                bulges.append(0.0)
+            elif c == 42 and bulges:
+                bulges[-1] = float(v)
+        closed = int(get(70)) & 1 == 1
+        e.update(points=bent(_points(pairs), bulges, closed), closed=closed)
+    elif kind == "CIRCLE":
+        a = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+        e.update(kind="LWPOLYLINE", closed=True, points=np.array([get(10), get(20)]) + get(40) * np.stack([np.cos(a), np.sin(a)], 1))
     elif kind == "HATCH":
         first = next(i for i, (c, _) in enumerate(pairs) if c == 91)
         rings, now = [], None

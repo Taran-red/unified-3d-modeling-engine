@@ -26,6 +26,7 @@ import piperoute
 import pipesupport
 import gauges
 import piping
+import pressure
 from common import solids_only
 from elements import OPENING_PAD_MM, contain, declare_radians, model_units, num, set_kind, world_si
 
@@ -315,7 +316,7 @@ def pipe(ifc, res, body, f):
         asked_valves = []
         for v in f.get("valves", []):
             asked = {"name": v["name"], "kind": v["kind"], "near": _point(res, v["near_mm"]) + [0, 0, floor], "stem": piping.FACINGS.get(v.get("stem")),
-                     **{k: num(res, v[f"{k}_mm"]) for k in ("length", "height", "actuator") if f"{k}_mm" in v}}
+                     **{k: num(res, v[f"{k}_mm"]) for k in ("length", "height", "actuator") if f"{k}_mm" in v}, "kv": v.get("kv")}
             asked["standard"] = v.get("flange") or f.get("flange") or a["flange"] or b["flange"] or "PN16"
             asked_valves.append(asked)
             i, new = piping.valve(parts, asked, size, asked["standard"])
@@ -328,7 +329,7 @@ def pipe(ifc, res, body, f):
     run = {"name": f["name"], "size": size, "container": container.GlobalId, "material": f.get("material"),
            "pieces": parts, "meets": (a["meets"], b["meets"]), "hole_margin": num(res, f["hole_margin_mm"]) if "hole_margin_mm" in f else None,
            "supports": None, "held": [], "line": line, "ends": (a, b), "hold": hold, "floor": floor,
-           "valves": [], "standard": f.get("flange") or a["flange"] or b["flange"] or "PN16", "gasket": f.get("gasket"), "data": f.get("data", {}), "level": floor}
+           "valves": [], "standard": f.get("flange") or a["flange"] or b["flange"] or "PN16", "gasket": f.get("gasket"), "data": f.get("data", {}), "flow": f.get("flow"), "level": floor}
     run["valves"] = asked_valves
     run["gauges"] = [{"name": g["name"], "kind": g["kind"], "near": _point(res, g["near_mm"]) + [0, 0, floor], "facing": piping.FACINGS[g["facing"]],
                       "front": piping.FACINGS.get(g.get("front")), **{k: num(res, g[f"{k}_mm"]) for k in ("case", "reach") if f"{k}_mm" in g}} for g in f.get("gauges", [])]
@@ -750,6 +751,63 @@ def write_list(ifc, path):
     rows = [r for run, _, _ in _mine(ifc) for r in _listed(run)]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, ["Line", "Item", "Size", "Quantity", "Unit", "Cut lengths (mm)"])
+        w.writeheader()
+        w.writerows(rows)
+    return len(rows)
+
+
+def _steps(run, guids, sides):
+    """The run as the steps of pressure.line. sides: {tee's GlobalId: m3/h that join there, or leave}."""
+    inside = lambda size: size["od"] - 2 * size["wall"]  # noqa: E731
+    now = next((p["sizes"][0] for p in run["pieces"] if p["kind"] == "reducer"), run["size"])
+    for p, guid in zip(run["pieces"], guids):
+        if p["kind"] == "pipe":
+            yield {"bore": inside(now), "long": float(np.linalg.norm(p["end"] - p["start"]))}
+        elif p["kind"] == "bend":
+            yield {"bore": inside(now), "long": p["radius"] * math.radians(p["angle"]), "heads": pressure.bend(p["angle"])}
+        elif p["kind"] == "tee":
+            yield {"bore": inside(now), "long": 2 * p["half"], "heads": pressure.THROUGH, "add": sides.get(guid, 0.0)}
+        elif p["kind"] == "flange":
+            yield {"bore": inside(p["size"]), "long": p["length"]}
+        elif p["kind"] == "reducer":
+            a, b = p["sizes"]
+            yield {"bore": min(inside(a), inside(b)), "heads": pressure.change(inside(a), inside(b))}
+            now = b
+        else:
+            kv = next((v.get("kv") for v in run["valves"] if v["name"] == p["name"]), None)
+            yield {"bore": inside(now), "valve": True, **({"kv": kv} if kv else {"heads": pressure.HEADS[p["valve"]]})}
+
+
+def write_pressures(ifc, path):
+    """pressure_drop.csv: what each run with a flow loses from its start to its end. Returns how many."""
+    runs, rows = list(_mine(ifc)), []
+    for run, els, _ in runs:
+        flow = run["flow"]
+        if not flow:
+            continue
+        guids, sides, shut = [e.GlobalId for e in els], {}, []
+        for other, _, _ in runs:
+            for tee, sign in zip(other["meets"], (-1, 1)):
+                if tee in guids:
+                    if other["flow"]:
+                        sides[tee] = sign * other["flow"]["m3_h"]
+                    else:
+                        shut.append(other["name"])
+        left = flow["m3_h"]
+        for guid in guids:
+            left += sides.get(guid, 0.0)
+            if left < -1e-9:
+                other = next(o for o, _, _ in runs if guid in o["meets"])
+                raise ValueError(f"pipe '{run['name']}' carries {left - sides[guid]:g} m3/h where '{other['name']}' leaves it with {other['flow']['m3_h']:g}: check their flows")
+        steps = list(_steps(run, guids, sides))
+        tees = {g for o, es, _ in runs for g, p in zip(o["els"], o["pieces"]) if p["kind"] == "tee"}
+        for end, i in ((run["meets"][0], 0), (run["meets"][1], -1)):  # round the corner of another line's tee
+            if end in tees:
+                steps[i] = {**steps[i], "heads": steps[i].get("heads", 0.0) + pressure.BRANCH}
+        got = pressure.line(steps, flow, float(run["line"][-1][2] - run["line"][0][2]))
+        rows.append(pressure.row(run["name"], flow, got, "; ".join(f"{n} counted as closed" for n in dict.fromkeys(shut))))
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, pressure.HEAD)
         w.writeheader()
         w.writerows(rows)
     return len(rows)

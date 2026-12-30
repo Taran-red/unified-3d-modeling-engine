@@ -622,6 +622,14 @@ def c_glb():
     return not problems and bool(wanted), {"problems": problems[:12], "found": len(problems), **said}
 
 
+def c_pressure_drop():
+    """pressure_drop.csv: every line with a flow, worked out again from the lengths, bores, corners and heights of its solids; and none over its limits."""
+    import pressurecheck
+    asked = [{"name": f["name"], "flow": f["flow"], "valves": {v["name"]: v.get("kv") for v in f.get("valves", [])}} for f in job["features"] if f["op"] == "pipe" and f.get("flow")]
+    problems, said = pressurecheck.check(ifc, folder / "pressure_drop.csv", asked, lambda e: scene()["mesh"].get(e.id()) or common.shape_mm(e))
+    return not problems, {"problems": problems[:12], "found": len(problems), "bar": said}
+
+
 def c_pcf():
     """The PCF files, read from their text: every piece of the job's lines as what it is, with its ends, corners and bores where the solids have them."""
     import pcfcheck
@@ -3404,6 +3412,8 @@ try:
         check("glb", c_glb)
     if job["outputs"].get("pcf"):
         check("pcf", c_pcf)
+    if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
+        check("pressure_drop", c_pressure_drop)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):

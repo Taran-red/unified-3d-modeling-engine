@@ -514,6 +514,8 @@ try:
         native["pipe_list_rows"] = pipework.write_list(ifc, folder / "pipes.csv")
         if linelist.wanted(job):
             pipework.write_lines(ifc, folder, job["outputs"].get("lists", {}))
+        if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
+            native["pressure_drops"] = pipework.write_pressures(ifc, folder / "pressure_drop.csv")
         if job["outputs"].get("pcf"):
             native["pcf"] = pipework.write_pcf(ifc, folder)
     if job["outputs"].get("quantities"):

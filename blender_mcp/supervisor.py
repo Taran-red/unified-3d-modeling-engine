@@ -40,7 +40,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
           "blender_mcp/partjob.py", "sidecar/make_part.py", "blender_mcp/asmjob.py", "blender_mcp/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
-          "blender/glb.py", "blender/pcf.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
+          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "blender_mcp/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py"]
 
 
@@ -215,6 +215,8 @@ def declared_outputs(job):
     names = meshes + (["quantities.csv"] if out.get("quantities") else [])
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
+        if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
+            names.append("pressure_drop.csv")
         if out.get("pcf"):
             names += [_shapes("pcf").file_name(f["name"]) for f in job["features"] if f["op"] == "pipe"]
         if _shapes("linelist").wanted(job):

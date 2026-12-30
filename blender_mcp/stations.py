@@ -1,7 +1,7 @@
 """Control stations: a pipe's `stations` become a control valve between two block valves in the pipe, and a bypass pipe round them with a valve
 of its own. The field stays on the pipe, so the verifier can look for the station in the finished model."""
 
-OWN = ("length_mm", "height_mm", "actuator_mm", "stem", "flange")  # of the control valve
+OWN = ("length_mm", "height_mm", "actuator_mm", "stem", "flange", "kv")  # of the control valve
 
 
 def lay(f, number, piping):
