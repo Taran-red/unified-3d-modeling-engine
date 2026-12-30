@@ -2,6 +2,7 @@
 import copy
 import csv
 import json
+import random
 import sys
 
 import pytest
@@ -12,7 +13,7 @@ from blender_mcp.state import ROOT
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]
 import pidcheck  # noqa: E402
 from test_flow_rules import JOB  # noqa: E402
-from test_flow_sheet import BLOCK  # noqa: E402
+from test_flow_sheet import BLOCK, plant  # noqa: E402
 
 
 @pytest.fixture
@@ -78,6 +79,49 @@ def test_a_stream_may_run_through_branches():
     (LINES, JOB, {**KINDS, "T-101": "drum"}, "T-101 is a column on the flow diagram, a drum in the model")])
 def test_a_building_that_differs_from_its_flow_diagram(lines, flow, kinds, says):
     assert says in against(lines, flow, kinds)
+
+
+def test_two_streams_dont_share_one_line():
+    flow = copy.deepcopy(JOB)
+    flow["streams"].append({"number": "9", "name": "Second way out", "from": {"equipment": "T-101"}, "to": {"sheet": "Elsewhere"}})
+    assert "stream 9 leaves T-101" in against(flow=flow)
+    assert against(LINES + [{"name": "L9", "ends": [("equipment", "T-101"), ("open", None)]}], flow) == ""
+    by_branch = LINES + [{"name": "L9", "ends": [("line", "L6", "start"), ("open", None)]}]  # it leaves with stream 6 and goes its own way later
+    assert against(by_branch, flow) == ""
+
+
+def random_model(seed):
+    """A random flow diagram, and lines that lead as its streams do: some off another line that leaves the same equipment, some into one that ends at the same."""
+    r, flow = random.Random(seed), plant(seed, False)
+    lines, first, used = [], {}, {}
+    for s in flow["streams"]:
+        ends = [("equipment", s[w]["equipment"]) if "equipment" in s[w] else ("open", None) for w in ("from", "to")]
+        for n, way in enumerate(("from", "to")):
+            if ends[n][0] == "equipment" and r.random() < 0.3 and used.get(first.get((way, ends[n])), way) == way and (way, ends[n]) in first and not any(e[0] == "line" for e in ends):
+                used[first[way, ends[n]]] = way  # only branches off it, or only ones into it: which tee comes first is nobody's concern here
+                ends[n] = ("line", first[way, ends[n]], ("start", "end")[n])
+        name = f"L{s['number']}"
+        if not any(e[0] == "line" for e in ends):
+            for n, way in enumerate(("from", "to")):
+                if ends[n][0] == "equipment":
+                    first.setdefault((way, ends[n]), name)
+        lines.append({"name": name, "ends": ends})
+    r.shuffle(lines)
+    return r, flow, lines, {e["tag"]: e["kind"] for e in flow["equipment"]}
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_plants_against_their_flow_diagrams(seed):
+    r, flow, lines, kinds = random_model(seed)
+    assert against(lines, flow, kinds) == ""
+    free = [ln for ln in lines if not any(e[:2] == ("line", ln["name"]) for q in lines for e in q["ends"])]
+    gone = r.choice(free)
+    assert "but no line" in against([q for q in lines if q is not gone], flow, kinds)
+    wrong = copy.deepcopy(flow)
+    s, t = r.choice([(s, t) for s in wrong["streams"] if "equipment" in s["from"] for t in kinds if t not in (s["from"]["equipment"], s["to"].get("equipment"))])
+    s["from"]["equipment"] = t
+    s["from"].pop("side", None)
+    assert "but no line" in against(lines, wrong, kinds)
 
 
 def building(**more):

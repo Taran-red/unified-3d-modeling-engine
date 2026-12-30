@@ -55,7 +55,7 @@ Name the diagram in the building's job, under `dependencies`, and ask for the ch
 "validation": {"flow_diagram": "flow"}
 ```
 
-The `flow_diagram` check then wants the same equipment, of the same kinds, on both, and a line of the model for every stream, from its start to its end. Lines without a stream (drains, vents) are fine, and so are relief valves.
+The `flow_diagram` check then wants the same equipment, of the same kinds, on both, and a line of the model for every stream, from its start to its end, each its own. Lines without a stream (drains, vents) are fine, and so are relief valves.
 Copy the diagram from what the user has, not from the model. When they differ, ask which one is right. Example: `jobs/examples/demo-distillation-r2.json`. A block diagram can't be compared.
 
 ## Limits

@@ -70,7 +70,7 @@ sheet back with the same rules as a part's drawing, and also asks what every num
 ## Flow diagrams
 `blender_mcp/flowjob.py` adds up the job's own figures before anything is drawn. `sidecar/flowsheet.py` lays the sheet out with the P&ID's layout (`blender/pid.py`) and sets the table under it. `sidecar/flowcheck.py` reads the finished
 sheet: it knows equipment by the shape of its symbol, follows every line to what it touches, takes the direction from the arrow, finds each number's row and column by its place on the paper, and adds up the
-printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes.
+printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes and gives every stream a route of its own.
 
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of

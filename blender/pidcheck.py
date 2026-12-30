@@ -496,37 +496,55 @@ def unseen(root, ink, word_ink):
 
 def against_flow(lines, flow, kinds):
     """What a flow diagram says otherwise than the model: messages. lines: measured, as from_model() takes them; flow: the flow diagram's job; kinds: {equipment
-    of the model: its kind}. Every stream needs lines that lead from its start to its end without passing other equipment; lines without a stream are fine."""
+    of the model: its kind}. Every stream needs lines of its own that lead from its start to its end
+    without passing other equipment, at least at one of its ends; lines without a stream are fine."""
     if flow["diagram"]["kind"] == "block":
         return ["it is a block diagram, which names no equipment: compare with a process diagram"]
     has = {t: k for t, k in kinds.items() if k != "relief"}  # flow diagrams leave safety valves out
     drawn = {e["tag"]: e["kind"] for e in flow["equipment"]}
     out = [f"{t} is on the flow diagram, not in the model" for t in drawn if t not in has] + [f"{t} is in the model, not on the flow diagram" for t in has if t not in drawn]
     out += [f"{t} is a {drawn[t]} on the flow diagram, a {has[t]} in the model" for t in drawn if t in has and drawn[t] != has[t] and "box" not in (drawn[t], has[t])]
-    after = {}
-    for ln in lines:
-        a, b = [("open", (ln["name"], n)) if end[0] == "open" else tuple(end[:2]) for n, end in enumerate(ln["ends"])]
-        after.setdefault(a, []).append(("line", ln["name"]))
-        after.setdefault(("line", ln["name"]), []).append(b)
-
-    def leads(start, there):
-        seen, left = set(), list(start)
+    ports = [("open", (ln["name"], n)) if end[0] == "open" else tuple(end[:2]) for ln in lines for n, end in enumerate(ln["ends"])]
+    ways = {ln["name"]: ports[2 * k:2 * k + 2] for k, ln in enumerate(lines)}
+    off = {}
+    for name, (a, _) in ways.items():
+        if a[0] == "line":
+            off.setdefault(a[1], []).append(name)
+    routes = []  # (the line it starts with, where that starts, the line it ends with, where that ends)
+    for name, (start, _) in ways.items():
+        if start[0] == "line":
+            continue
+        seen, left = set(), [name]
         while left:
-            for q in after.get(left.pop(), []):
-                if there(q):
+            at = left.pop()
+            if at in seen or at not in ways:
+                continue
+            seen.add(at)
+            left += off.get(at, [])
+            if ways[at][1][0] == "line":
+                left.append(ways[at][1][1])
+            else:
+                routes.append((name, start, at, ways[at][1]))
+    fits = lambda said, end: end == ("equipment", said["equipment"]) if "equipment" in said else end[0] == "open"  # noqa: E731
+    can = {s["number"]: [k for k, (_, a, _, b) in enumerate(routes) if fits(s["from"], a) and fits(s["to"], b)] for s in flow["streams"]}
+    taken = {}  # {route: the stream that has it}: one each, so that two streams can't both be the same pipe
+
+    def give(number, tried):
+        for k in can[number]:
+            if k not in tried:
+                tried.add(k)
+                if k not in taken or give(taken[k], tried):
+                    taken[k] = number
                     return True
-                if q[0] == "line" and q not in seen:
-                    seen.add(q)
-                    left.append(q)
         return False
-    opened = [k for k in after if k[0] == "open"]
     for s in flow["streams"]:
         a, b = s["from"].get("equipment"), s["to"].get("equipment")
         if any(t and t not in has for t in (a, b)):
             continue  # said above
-        if not leads([("equipment", a)] if a else opened, (lambda q: q == ("equipment", b)) if b else (lambda q: q[0] == "open")):
+        if not give(s["number"], set()):
             what = f"goes from {a} to {b}" if a and b else f"leaves {a}" if a else f"comes into {b}"
-            out.append(f"stream {s['number']} {what}, but no line of the model does")
+            others = [taken[k] for k in can[s["number"]] if k in taken]
+            out.append(f"stream {s['number']} {what}, but no line of the model does" + (f" that isn't stream {' or '.join(dict.fromkeys(others))} already" if others else ""))
     return out
 
 
