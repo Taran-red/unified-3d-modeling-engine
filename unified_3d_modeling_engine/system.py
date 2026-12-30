@@ -43,6 +43,20 @@ def browsers(platform=HERE, which=shutil.which) -> list[str]:
     return [p for p in map(which, names) if p]
 
 
+def dwg_converters(platform=HERE, env=os.environ, exists=os.path.isfile) -> list[str]:
+    """Where ODA File Converter puts itself, the newest first; elsewhere it is on the PATH."""
+    if platform == "win32":
+        return [str(p) for p in sorted((Path(env.get("ProgramFiles", r"C:\Program Files")) / "ODA").glob("ODAFileConverter*/ODAFileConverter.exe"), reverse=True)]
+    return [p for p in ["/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter"] if platform == "darwin" and exists(p)]
+
+
+def hidden(platform=HERE) -> dict:
+    """For subprocess.run: a program with a window of its own doesn't show it."""
+    if platform != "win32":
+        return {}
+    return {"startupinfo": subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0)}
+
+
 def crashed(code: int, platform=HERE) -> bool:
     """Did a program end by crashing, rather than by saying that something is wrong?"""
     if platform == "win32":

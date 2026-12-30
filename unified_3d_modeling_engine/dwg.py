@@ -6,7 +6,6 @@ sheet as it does the DXF itself. UNIFIED_3D_DWG_CONVERTER says where the convert
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -27,17 +26,13 @@ def _is(path) -> dict | None:
     return {"kind": "oda", "to_dwg": [str(path)], "to_dxf": [str(path)]}
 
 
-def find(env=os.environ, platform=sys.platform, which=shutil.which, places=None) -> dict | None:
+def find(env=os.environ, which=shutil.which, places=None) -> dict | None:
     """The converter to use, or None."""
     if env.get("UNIFIED_3D_DWG_CONVERTER"):
         return _is(env["UNIFIED_3D_DWG_CONVERTER"])
-    if places is None:
-        places = [Path(env.get("ProgramFiles", r"C:\Program Files")) / "ODA"] if platform == "win32" else []
-    found = [p for base in places for p in sorted(Path(base).glob("ODAFileConverter*/ODAFileConverter.exe"))]
+    found = system.dwg_converters(env=env) if places is None else places
     if found:
-        return _is(found[-1])
-    if platform == "darwin" and Path("/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter").is_file():
-        return _is("/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter")
+        return _is(found[0])
     if which("ODAFileConverter"):
         return _is(which("ODAFileConverter"))
     if which("dxf2dwg") and which("dwg2dxf"):
@@ -56,10 +51,7 @@ def problems(job) -> list[str]:
 
 
 def _run(command):
-    hidden = {}
-    if sys.platform == "win32":  # it has a window of its own
-        hidden["startupinfo"] = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0)
-    done = subprocess.run(command, capture_output=True, timeout=LIMIT, stdin=subprocess.DEVNULL, creationflags=system.NO_WINDOW, **hidden)
+    done = subprocess.run(command, capture_output=True, timeout=LIMIT, stdin=subprocess.DEVNULL, creationflags=system.NO_WINDOW, **system.hidden())
     return (done.stdout + done.stderr).decode("utf-8", "replace").strip()[-300:]
 
 

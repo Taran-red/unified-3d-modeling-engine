@@ -52,11 +52,11 @@ def test_where_it_looks(tmp_path):
     oda.parent.mkdir(parents=True)
     oda.write_text("")
     none = lambda name: None  # noqa: E731
-    assert dwg.find({}, "win32", none, [tmp_path / "ODA"]) == {"kind": "oda", "to_dwg": [str(oda)], "to_dxf": [str(oda)]}
-    assert dwg.find({}, "linux", none, []) is None
-    assert dwg.find({}, "linux", lambda n: f"/usr/bin/{n}" if n in ("dxf2dwg", "dwg2dxf") else None, [])["to_dxf"] == ["/usr/bin/dwg2dxf"]
-    assert dwg.find({}, "linux", lambda n: "/usr/bin/dxf2dwg" if n == "dxf2dwg" else None, []) is None, "it couldn't be read back"
-    assert dwg.find({"UNIFIED_3D_DWG_CONVERTER": str(oda)}, "win32", none, [])["kind"] == "oda"
+    assert dwg.find({}, none, [str(oda)]) == {"kind": "oda", "to_dwg": [str(oda)], "to_dxf": [str(oda)]}
+    assert dwg.find({}, none, []) is None
+    assert dwg.find({}, lambda n: f"/usr/bin/{n}" if n in ("dxf2dwg", "dwg2dxf") else None, [])["to_dxf"] == ["/usr/bin/dwg2dxf"]
+    assert dwg.find({}, lambda n: "/usr/bin/dxf2dwg" if n == "dxf2dwg" else None, []) is None, "it couldn't be read back"
+    assert dwg.find({"UNIFIED_3D_DWG_CONVERTER": str(oda)}, none, [])["kind"] == "oda"
 
 
 def job(**outputs):
