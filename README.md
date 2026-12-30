@@ -88,6 +88,7 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   element must survive.
 - A **bearing housing made from sketches**: flange, boss, bearing seat, bolt holes, tapped holes, a rounded root and a chamfer, driven by parameters, out as an exact STEP
   file and an STL. Points on both sides of every face are compared with the job by separate maths, so a hole 0.1 mm off is named.
+- A **sensor bracket for a 3D printer**: the finished STL is measured for thin walls, narrow gaps, holes that are too small, anything hanging in the air and the printer's bed, and each problem names its feature.
 - An **8-part pump skid from a STEP assembly**: parts matched to their STEP solids by volume and size (within
   0.05 %), inch and mm units converted, a flange rotated onto a nozzle and proven to sit on it.
 - **Plans, elevations and sections** (SVG, PNG and PDF, at scale). The checker reads them back: every cut wall sits
@@ -430,6 +431,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 |---|---|
 | `unified-3d-modeling-engine` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
+| `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |
 | `flow-diagrams` | Process flow diagrams and block diagrams: streams, the stream table, what has to add up |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |

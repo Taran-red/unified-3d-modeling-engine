@@ -249,6 +249,10 @@ def _bends(f, what):
     return out + [f"{what}: no room for the bends between points {i + 1} and {i + 2}" for i, u in enumerate(used) if u > ways[i][1] + 1e-6]
 
 
+def _list(x):
+    return x if isinstance(x, list) else [x]
+
+
 def prepare(job):
     """(the job in plain numbers, problems). Only a job without problems may be made."""
     problems = [w for err in sorted(_validator().iter_errors(job), key=lambda e: list(map(str, e.absolute_path))) for w in _said(err)]
@@ -269,6 +273,11 @@ def prepare(job):
         problems.append(f"{names[0]}: the first feature must add something to begin with: an extrude, revolve, loft or sweep")
     for f in out["features"]:
         problems += _feature(f, f["name"])
+    wanted = out.get("validation", {}).get("print")
+    if wanted and not out["outputs"].get("stl"):
+        problems.append("validation/print: a part for a 3D printer needs its file too: say \"stl\": true in outputs")
+    if isinstance(wanted, dict):
+        problems += [f"validation/print: {k} must be more than 0" for k in ("nozzle_mm", "bed_mm") if k in wanted and min(_list(wanted[k])) <= 0]
     asked = out["outputs"].get("drawing")
     if isinstance(asked, dict):
         problems += [f"outputs/drawing/tolerances: there is no feature {t['of']!r}" for t in asked.get("tolerances", []) if t["of"] not in names]

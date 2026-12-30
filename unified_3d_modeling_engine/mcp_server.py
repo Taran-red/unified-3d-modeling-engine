@@ -20,7 +20,7 @@ server = FastMCP("unified-3d-modeling-engine", instructions=(
     "Builds and edits IFC models (and brings STEP parts into them) in headless Blender + Bonsai, and makes machine parts as "
     "exact STEP files, puts them together in assemblies, and draws flow diagrams, through verified jobs. "
     "Before writing the first job of a session, call get_skill('unified-3d-modeling-engine'): how to write, run and fix jobs; for a machine "
-    "part (a bracket, housing, shaft), get_skill('machine-parts'); for parts put together (bolts, bearings, a machine on its "
+    "part (a bracket, housing, shaft), get_skill('machine-parts'), and get_skill('3d-printing') too when it will be printed; for parts put together (bolts, bearings, a machine on its "
     "frame), get_skill('assemblies'); for a process flow or block diagram, get_skill('flow-diagrams'). "
     "For IFC work the one-step ops don't cover (`api` features: profiles, columns, beams, materials, types, MEP, "
     "relationships), call get_skill() for the reference skills and read the one that covers it before writing the "
@@ -46,7 +46,7 @@ def _load(job, job_path):
 @server.tool()
 def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'unified-3d-modeling-engine': the main skill (read it before the first job).
-    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. 'assemblies': jobs that put parts together.
+    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,
     materials, relationships, MEP, selectors, schema errors); each comes with a note on how to write its examples as
@@ -101,7 +101,7 @@ def job_status(job_id: str) -> dict:
 
 @server.tool()
 def render_model(job_id: str, view: str = "front_right", quality: str = "draft"):
-    """A presentation picture of a verified job's model: sun, sky, shadows, plain materials by class. Only when the user
+    """A presentation picture of a verified job's model: sun, sky, shadows, plain colours by material or class. Only when the user
     wants one (run_job's previews are for checking). Returns at once: Blender renders in the background at low priority,
     one picture at a time. Go on with other work, then call again with the same values: status running, finished (with
     the picture and its path), failed or busy (another render is running). Don't call in a loop.

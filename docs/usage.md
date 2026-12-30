@@ -398,6 +398,10 @@ measured against the job by separate maths: every face, every hole and every rou
 features and checks, is in the [machine-parts skill](../unified_3d_modeling_engine/skills/machine-parts/SKILL.md). A finished part can go into a building or plant as a dependency:
 `{"kind": "step", "job": "demo-bearing-housing-r1"}`.
 
+For a part that will be 3D printed, add `"print": {"material": "PETG", "bed_mm": [220, 220, 250], "supports": false}` to `validation`. The STL is then read back and measured: walls and gaps
+against the nozzle, small and lying holes, what would hang in the air and which way up is best, and the bed. [`jobs/examples/demo-sensor-bracket-r1.json`](../jobs/examples/demo-sensor-bracket-r1.json)
+is an example, and the [3d-printing skill](../unified_3d_modeling_engine/skills/3d-printing/SKILL.md) has the clearances, insert holes and shapes to start from. Strength isn't calculated.
+
 With `"drawing": true` in its outputs, a part also gets a dimensioned drawing: views in first or third angle, sections with hatching, centre lines, hole notes, fits, plus-minus tolerances,
 surface finish and a title block, as PDF, PNG, SVG and DXF. A second program reads the finished sheet and compares every line and number with the solid; a size that is missing, given twice or
 wrong fails the job. The skill lists the options.

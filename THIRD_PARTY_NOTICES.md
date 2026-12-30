@@ -20,7 +20,22 @@ skills not included replaced, author metadata removed from the front matter.
 
 Copyright (c) 2026 OpenAEC Foundation
 
-## MIT License (applies to both)
+## 3D printing guidance
+
+`unified_3d_modeling_engine/skills/3d-printing/SKILL.md` and the limits in `sidecar/printcheck.py` use figures from two skills: `pre-3d-print-check` (fits, hardware, printable sizes)
+and `3dp-compliant-mechanisms` (snap arms, orientation), both as included in [open-maker](https://github.com/afterlight-engineering/open-maker). Changes: shortened and rewritten,
+the checks written anew. Nothing of open-maker's own work, which has another licence, is used.
+
+Copyright (c) 2026 José Ignacio Correa (210nacho)
+Copyright (c) 2026 Shane Bremseth
+
+## Colours of materials in pictures
+
+The material colours in `blender/present.py` follow the measured values listed in [blender-skills](https://github.com/EL4CTEO/blender-skills) (`blender-pbr-materials`).
+
+Copyright (c) 2026 EL4CTEO
+
+## MIT License (applies to all of the above)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation the

@@ -56,6 +56,7 @@ A job with `document_type: "part"` never starts Blender. `sidecar/make_part.py` 
 `sidecar/check_part.py`, opens only the STEP file and the job. It works out by itself, with plain numpy (`sidecar/partpoints.py`), whether any point in space should be solid, and asks the file the same at points
 just inside and outside every face and every feature. Holes are looked for by axis and size, a rounding by the curvature of the face where its middle should be, a cut-off edge by its depth. Where the two disagree at a
 few points only, both are asked again in a slower and surer way, because the kernel's own quick answer is now and then wrong beside a spline face. Size, volume, mass and centre come from the file.
+The STL is read back too (`sidecar/printcheck.py`): it has to be closed and the size and volume of the solid. For a part to be printed, rays through its triangles measure every wall and gap.
 
 The drawing is made from the same solid: `sidecar/partviews.py` asks the CAD kernel for the lines of each view and cuts the sections, `sidecar/partsizes.py` picks the sizes (from the features, plus what
 only the solid shows, each place tied once) and `sidecar/partsheet.py` sets them out on the paper. `sidecar/drawingcheck.py` shares no code with them. It reads the sheet back in millimetres of the part, sends

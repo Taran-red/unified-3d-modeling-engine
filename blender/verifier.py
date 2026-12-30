@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, enable_bonsai, meetings, our_data, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, load_model, meetings, our_data, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
@@ -3322,20 +3322,25 @@ def c_layout():
 def c_bonsai_and_preview():
     import bpy
     t = time.time()
-    for o in list(bpy.data.objects):  # drop the startup scene (cube, light, camera)
-        bpy.data.objects.remove(o, do_unlink=True)
-    enable_bonsai()
-    bpy.ops.bim.load_project(filepath=str(model_path))
-    loaded = {}
-    for o in bpy.data.objects:
-        props = getattr(o, "BIMObjectProperties", None)
-        if props and props.ifc_definition_id:
-            loaded[props.ifc_definition_id] = o
+    loaded = load_model(model_path)
     need = [p for p in ifc.by_type("IfcProduct") if p.Representation and p.is_a() not in NOT_LOADED]
     missing = [f"{p.is_a()}/{p.Name}" for p in need if p.id() not in loaded]
     detail = {"products_with_geometry": len(need), "loaded": len(need) - len(missing), "missing": missing[:10],
               "seconds": round(time.time() - t, 1)}
-    checks["bonsai_loads"] = {"ok": not missing, **detail}
+    short = []
+    for p in need:
+        real, o = scene()["mesh"].get(p.id()), loaded.get(p.id())
+        if real is None or o is None or o.type != "MESH" or getattr(p, "HasOpenings", None):  # Bonsai may leave many holes uncut: no fault of the shape
+            continue
+        o.data.calc_loop_triangles()
+        at, tri = np.empty(3 * len(o.data.vertices)), np.empty(3 * len(o.data.loop_triangles), np.int64)
+        o.data.vertices.foreach_get("co", at)
+        o.data.loop_triangles.foreach_get("vertices", tri)
+        turn = np.array(o.matrix_world)
+        said = partly(((at.reshape(-1, 3) @ turn[:3, :3].T + turn[:3, 3]) * 1000, tri.reshape(-1, 3)), (np.asarray(real[0]), np.asarray(real[1])))
+        if said:
+            short.append(f"{p.is_a()}/{p.Name}: Blender shows only {said}")
+    checks["bonsai_loads"] = {"ok": not missing and not short, **detail, **({"shown_in_part": short[:10], "shown_in_part_count": len(short)} if short else {})}
     previews = {}
     if job["outputs"].get("preview", True):
         shown = [loaded[p.id()] for p in need if p.id() in loaded]

@@ -7,10 +7,10 @@ import math
 import sys
 from pathlib import Path
 
-from build123d import Axis, Compound, Edge, Face, GeomType, Solid, Vector, Wire, export_step, export_stl, import_step
+from build123d import Axis, Compound, Edge, Face, GeomType, Solid, Vector, Wire, export_step, import_step
 
 AXES = {"xy": (0, 1, 2), "xz": (0, 2, 1), "yz": (1, 2, 0)}  # the sketch's u and v, and the third axis
-STL_MM, STL_RAD = 0.05, 0.1
+STL_MM, STL_RAD = 0.009, 0.2  # how far a triangle may lie off the solid, so that a round hole loses less than 0.02 mm of its diameter
 ALIKE = 1e-4
 
 
@@ -262,6 +262,19 @@ def single(shape):
     return solids[0] if len(solids) == 1 else Compound(solids)
 
 
+def mesh(body, file):
+    """The STL for a printer. The limit is in mm (not relative to each edge's length), measured on a copy without triangles from elsewhere."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.StlAPI import StlAPI_Writer
+    shape = BRepBuilderAPI_Copy(body.wrapped, True, False).Shape()
+    BRepMesh_IncrementalMesh(shape, STL_MM, False, STL_RAD, True)
+    writer = StlAPI_Writer()
+    writer.ASCIIMode = False
+    if not writer.Write(shape, str(file)):
+        raise RuntimeError(f"{file.name} could not be written")
+
+
 def make(job, folder):
     """Make the job's part in the folder. Returns {"edges": {feature: lines of the edges it changed}}. Raises ValueError with what the job must change."""
     body, edges, apart = None, {}, []
@@ -294,7 +307,7 @@ def make(job, folder):
     body.label = job["part"]["name"]
     export_step(body, str(folder / job["outputs"]["model"]))
     if job["outputs"].get("stl"):
-        export_stl(body, str(folder / Path(job["outputs"]["model"]).with_suffix(".stl").name), STL_MM, STL_RAD)
+        mesh(body, folder / Path(job["outputs"]["model"]).with_suffix(".stl").name)
     return {"edges": edges}
 
 

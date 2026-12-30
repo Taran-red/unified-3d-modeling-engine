@@ -219,6 +219,33 @@ def enable_bonsai():
     return mod
 
 
+def load_model(path):
+    """The model through Bonsai in an emptied scene: {entity id: object}. Bonsai's usual geometry engine leaves out solids made by cutting one
+    from another (a vessel's shell), without a word; the exact one, which everything else here measures with, doesn't."""
+    import bpy
+    for o in list(bpy.data.objects):  # the startup scene: cube, light, camera
+        bpy.data.objects.remove(o, do_unlink=True)
+    enable_bonsai()
+    bpy.context.scene.BIMProjectProperties.geometry_library = "opencascade"
+    bpy.ops.bim.load_project(filepath=str(path), should_start_fresh_session=False)  # a fresh session would forget the engine
+    linked = ((o, getattr(o, "BIMObjectProperties", None)) for o in bpy.data.objects)
+    return {p.ifc_definition_id: o for o, p in linked if p and p.ifc_definition_id}
+
+
+def partly(shown, real):
+    """What is wrong when a loaded shape isn't all of the model's, else None. Both (corners in mm, triangles); round things may differ a little."""
+    import numpy as np
+    (a, f), (b, g) = shown, real
+    if not len(f):
+        return "nothing of it"
+    area = [float(np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum()) for v, t in (shown, real)]
+    if area[0] < 0.9 * area[1]:
+        return f"{100 * area[0] / area[1]:.0f}% of its surface"
+    a, b = a[np.unique(f)], b[np.unique(g)]
+    off = max(np.abs(a.min(0) - b.min(0)).max(), np.abs(a.max(0) - b.max(0)).max())
+    return f"it, {off:.0f} mm short at one end" if off > max(5.0, 0.03 * float(np.ptp(b, axis=0).max())) else None
+
+
 TINTS = (  # preview colours by class, first match wins (r, g, b)
     ("IfcSlab ROOF", (0.62, 0.30, 0.24)), ("IfcDoor", (0.55, 0.33, 0.16)), ("IfcWindow", (0.35, 0.62, 0.85)), ("IfcRoof", (0.62, 0.30, 0.24)),
     ("IfcSlab", (0.62, 0.62, 0.60)), ("IfcWall", (0.86, 0.83, 0.76)), ("IfcStair", (0.80, 0.62, 0.30)), ("IfcRamp", (0.62, 0.62, 0.60)),

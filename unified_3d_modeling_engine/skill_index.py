@@ -1,7 +1,7 @@
 """Skills that ship with Unified 3D Modeling Engine, served to the agent by the MCP server (get_skill).
 
 `skills/unified-3d-modeling-engine/` is the main skill: how to write, run and fix jobs. The `skills/ifc-*` reference skills cover
-the IfcOpenShell API for `api` features, `skills/machine-parts` part jobs, `skills/assemblies` assembly jobs, `skills/flow-diagrams` flow diagram jobs. The IFC skills' examples are Python for IfcOpenShell 0.8, so every time one is read it
+the IfcOpenShell API for `api` features, `skills/machine-parts` part jobs, `skills/3d-printing` parts for a 3D printer, `skills/assemblies` assembly jobs, `skills/flow-diagrams` flow diagram jobs. The IFC skills' examples are Python for IfcOpenShell 0.8, so every time one is read it
 is checked against the IfcOpenShell API of this Blender (`data/ifcopenshell-api.json`, written by
 `blender/api_manifest.py`) and served with a note on writing its calls as job features and listing the names and
 arguments that don't exist here.

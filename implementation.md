@@ -61,6 +61,9 @@ Already here: clash checks, clearances, quantities, DXF of every sheet, title bl
 Parts from sketches and features are done (M1). Left of it: threads as a helix, free-form surfaces, drafts, gear teeth, lettering, several radii in one rounding, sweeps of other shapes than a round bar, and
 measuring an edge that an earlier rounding made.
 
+Parts for a 3D printer are checked (`validation.print`, skill `3d-printing`). Left of it: a wall that is thin only along a line (over the tip of a pointed roof) isn't seen; clearances between the parts of an assembly
+against the table in the skill; snap arms aren't calculated, only a rule of thumb is given; resin and powder printers, 3MF files, lettering; and no part has been printed to try the limits.
+
 Part drawings are done (M2). Left of it: sizes of lofts, sweeps, arcs in a path, tapered turned shapes and slots at an angle (the sheet and the result say that they are left out); form and position tolerances with
 their frames and datums; detail views, broken views and half sections; welding symbols; more than one sheet per part; dimensions that a CAD program can edit as dimensions; and hidden lines that the CAD kernel
 takes for visible where shapes poke through each other by a hair (the check stops such a job; drawing the views from our own hidden lines, as buildings do, would end it).
@@ -255,9 +258,9 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   filed as one isn't filled; round faces of other parts made of flat strips (a column from a STEP file) still show every strip; no hatching by
   material. The check looks for stray lines on the 40 largest parts made of flat faces and warns when there are more.
 - Schedule marks (D1, W1) written into the model.
-- Presentation renders (`blender/present.py`): the model's own colours and materials (now one plain colour per class, and a window is one dark
-  pane, frame included), textures, trees and people, a terrain, rooms from inside, before and after from the same spot, a time of day. The
-  ground lies under the lowest part, so a basement stands above it. One house was tried; large models and plant rooms weren't.
+- Presentation renders (`blender/present.py`): finer materials (now one plain colour per material or class, or the model's own surface colour; a window
+  without colours of its own is one dark pane, frame included), textures, trees and people, a terrain, rooms from inside, before and after from the same spot, a time of day. The
+  ground lies under the lowest part, so a basement stands above it. A house, a warehouse and a distillation plant were tried; models of thousands of parts weren't.
 - Conditions (if/else) inside a job.
 
 ## Not planned
@@ -274,6 +277,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-30 | A print check for machine parts, truer pictures, and a new name: Unified 3D Modeling Engine | Looking at a picture of the plant found what no check had: the column was missing from it, and from every preview of a vessel. Blender's add-on had loaded a tenth of its surface and said nothing. `bonsai_loads` now compares what is shown with the model |
 | 2026-12-30 | Flow diagrams (D1): `document_type: "flow_diagram"`, `validation.flow_diagram` | Every number was right and the sheet still read wrong: a column's vapour left from its side. No check says that; looking did. The real distillation example had no line for its product, which only showed when the flows had to add up. And a word is only seen on black by its edge, so the check has to look a little round it. On the real plant a stream moved to the wrong pump went unnoticed, because two streams could count the same pipe: each needs one of its own |
 | 2026-12-30 | Relief valves, gauges and transmitters on their pipe (P5, second part), with an instrument list | A relief valve whose type in the model was wrong passed every check until that fault was planted: what a part is called and what it is are two checks |
 | 2026-12-30 | Fuller isometrics (P7, first part): weld numbers and `welds.csv`, cut pieces, flow arrows, gaskets and bolts, gauges, line data | Which way a tee is entered came out wrong at first: the port of a branch that flows in also says "in". 30 random lines found what the designed ones hadn't: a gauge at half a millimetre was refused, because the check compared words and not numbers. So a fix or a new check is also tried on random cases that it wasn't made with |
