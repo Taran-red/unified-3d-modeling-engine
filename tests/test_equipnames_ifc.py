@@ -222,3 +222,23 @@ def test_a_name_inside_a_hollow_skirt_is_as_near_as_the_check_wants():
     half = pipeplan.wide("S-1") / 2
     middle = shapely.LineString([(t["at"][0] - half, t["at"][1]), (t["at"][0] + half, t["at"][1])])
     assert t["leader"] or middle.distance(shape) <= pk.BESIDE / 2, t
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_names_of_silos_of_any_size_are_as_near_as_the_check_wants(seed):
+    """Not one silo that the code was made to pass, but 40 a seed: sizes, what shows of them and where their point lies are random."""
+    shapely = pytest.importorskip("shapely")
+    rng, circle = np.random.default_rng(seed), lambda r: shapely.Point(0, 0).buffer(r, 32)
+    for _ in range(40):
+        name, out = str(rng.choice(["S-1", "TK-104", "V-2001", "SILO A"])), rng.uniform(5, 30)
+        skirt, cone = out - rng.uniform(0.3, 2), rng.uniform(0.6, 0.45 * out)
+        hole, a = rng.uniform(0.2, 0.8) * cone, rng.uniform(0, 2 * np.pi)
+        shape = shapely.union(circle(cone).difference(circle(hole)), circle(out).difference(circle(skirt)))
+        box = (*(-out + rng.uniform(0, 0.8, 2)), *(out - rng.uniform(0, 0.8, 2)))
+        rings = [np.array(circle(r).exterior.coords) for r in (hole, cone, skirt, out)]
+        run = {"text": name, "guid": "s", "line": "s", "straights": [], "spots": [], "boxes": [box], "on": ((hole + cone) / 2 * np.cos(a), (hole + cone) / 2 * np.sin(a)), "within": True,
+               "body": shape.intersection(shapely.box(*box)), "shape": shape}
+        t = pipeplan.place([run], [], [(tuple(p), tuple(q)) for c in rings for p, q in zip(c, c[1:])], [])[0]
+        half = 0.56 * len(name)  # the words as the check measures them
+        middle = shapely.LineString([(t["at"][0] - half, t["at"][1]), (t["at"][0] + half, t["at"][1])])
+        assert t["leader"] or middle.distance(shape) <= pk.BESIDE / 2, (name, out, skirt, cone, hole, t["at"])
