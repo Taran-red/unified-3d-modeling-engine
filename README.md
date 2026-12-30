@@ -1,7 +1,6 @@
 # Unified 3D Modeling Engine
 
-**Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026, and still in the repository
-*Blender-MCP-with-skills*) is an MCP server that lets an AI agent
+**Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
 and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, using headless **Blender + Bonsai** and an open CAD kernel.
 
@@ -34,8 +33,8 @@ On Windows 10 or 11, with [Blender 5.2 LTS](https://www.blender.org/download/), 
 [uv](https://docs.astral.sh/uv/) installed:
 
 ```powershell
-git clone https://github.com/Taran-red/Blender-MCP-with-skills.git
-cd Blender-MCP-with-skills
+git clone https://github.com/Taran-red/unified-3d-modeling-engine.git
+cd unified-3d-modeling-engine
 uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 .venv\Scripts\python.exe -m unified_3d_modeling_engine env          # should report "status": "PASS"
@@ -287,8 +286,8 @@ far: a typed steel column.
    **Bonsai** and click *Install*. Close Blender.
 3. **Get the code**:
    ```powershell
-   git clone https://github.com/Taran-red/Blender-MCP-with-skills.git
-   cd Blender-MCP-with-skills
+   git clone https://github.com/Taran-red/unified-3d-modeling-engine.git
+   cd unified-3d-modeling-engine
    ```
 4. **Create the Python environment** (Python 3.12):
    ```powershell
@@ -316,11 +315,11 @@ Open the cloned folder in an AI coding agent (Claude Code, Cursor, Codex...) and
 ## Connecting to an MCP client
 
 The server runs over stdio: `<repo>\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server`, with `PYTHONPATH` set to
-the repository folder. Replace `C:\path\to\Blender-MCP-with-skills` below with your clone's full path.
+the repository folder. Replace `C:\path\to\unified-3d-modeling-engine` below with your clone's full path.
 
 **Claude Code** (once, for all your projects):
 ```powershell
-claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH=C:\path\to\Blender-MCP-with-skills -- C:\path\to\Blender-MCP-with-skills\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server
+claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH=C:\path\to\unified-3d-modeling-engine -- C:\path\to\unified-3d-modeling-engine\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server
 ```
 Or copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json` in the repository and fix the paths: it then works
 for Claude Code opened in this folder.
@@ -331,9 +330,9 @@ and restart Claude Desktop:
 {
   "mcpServers": {
     "unified-3d-modeling-engine": {
-      "command": "C:\\path\\to\\Blender-MCP-with-skills\\.venv\\Scripts\\python.exe",
+      "command": "C:\\path\\to\\unified-3d-modeling-engine\\.venv\\Scripts\\python.exe",
       "args": ["-m", "unified_3d_modeling_engine.mcp_server"],
-      "env": {"PYTHONPATH": "C:\\path\\to\\Blender-MCP-with-skills"}
+      "env": {"PYTHONPATH": "C:\\path\\to\\unified-3d-modeling-engine"}
     }
   }
 }
