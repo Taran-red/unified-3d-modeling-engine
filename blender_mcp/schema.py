@@ -742,8 +742,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
             return expanded, problems
         expanded = {**expanded, "features": features}
     if looped:
-        return expanded, [_relabel(p, origins) for p in _rules(expanded)]
-    return expanded, _rules(expanded)
+        return expanded, [_relabel(p, origins) for p in _rules(expanded)] + _strength(expanded)
+    return expanded, _rules(expanded) + _strength(expanded)
 
 
 def check(job) -> list[str]:
@@ -765,6 +765,19 @@ def report(job, show_expanded=False) -> dict:
         if show_expanded:
             out["expanded_features"] = expanded["features"]
     return out
+
+
+STEEL = {"column", "beam", "pipe_rack", "platform", "steel_hall", "hall_cladding"}
+
+
+def _strength(job) -> list[str]:
+    """What is wrong with the job's strength cases; whether the names in them exist shows in the run."""
+    cases, problems = job.get("strength", []), []
+    names = [c["name"] for c in cases]
+    problems += [f"strength: two cases are called '{n}'" for n in dict.fromkeys(names) if names.count(n) > 1]
+    if cases and not job["dependencies"] and not any(f["op"] in STEEL for f in job["features"]):
+        problems.append("strength: the job makes no columns or beams to work out")
+    return problems
 
 
 def _rules(job) -> list[str]:

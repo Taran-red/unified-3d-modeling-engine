@@ -622,18 +622,26 @@ def c_glb():
     return not problems and bool(wanted), {"problems": problems[:12], "found": len(problems), **said}
 
 
+def c_strength():
+    """strength.csv and support_loads.csv: that the forces balance the job's loads everywhere and the movements follow from them and fit together,
+    on bars measured from their solids; and that no member is over its limits."""
+    import strengthcheck
+    problems, said = strengthcheck.check(ifc, folder, job["strength"], native["strength"], lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
+    return not problems, {"problems": problems[:12], "found": len(problems), "most_used": said}
+
+
 def c_pressure_drop():
     """pressure_drop.csv: every line with a flow, worked out again from the lengths, bores, corners and heights of its solids; and none over its limits."""
     import pressurecheck
     asked = [{"name": f["name"], "flow": f["flow"], "valves": {v["name"]: v.get("kv") for v in f.get("valves", [])}} for f in job["features"] if f["op"] == "pipe" and f.get("flow")]
-    problems, said = pressurecheck.check(ifc, folder / "pressure_drop.csv", asked, lambda e: scene()["mesh"].get(e.id()) or common.shape_mm(e))
+    problems, said = pressurecheck.check(ifc, folder / "pressure_drop.csv", asked, lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
     return not problems, {"problems": problems[:12], "found": len(problems), "bar": said}
 
 
 def c_pcf():
     """The PCF files, read from their text: every piece of the job's lines as what it is, with its ends, corners and bores where the solids have them."""
     import pcfcheck
-    problems, said = pcfcheck.check(ifc, folder, lambda e: scene()["mesh"].get(e.id()) or common.shape_mm(e), {f["name"] for f in job["features"] if f["op"] == "pipe"})
+    problems, said = pcfcheck.check(ifc, folder, lambda e: scene()["mesh"].get(e.id()) or shape_mm(e), {f["name"] for f in job["features"] if f["op"] == "pipe"})
     return not problems and said["lines"] > 0, {"problems": problems[:12], "found": len(problems), **said}
 
 
@@ -3415,6 +3423,8 @@ try:
         check("step_export", c_step_export)
     if job["outputs"].get("glb"):
         check("glb", c_glb)
+    if job.get("strength"):
+        check("strength", c_strength)
     if job["outputs"].get("pcf"):
         check("pcf", c_pcf)
     if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):

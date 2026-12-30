@@ -512,6 +512,242 @@
     },
     "validation": {
       "$ref": "#/$defs/validation"
+    },
+    "strength": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "Works out the steel columns, beams and braces under loads: strength.csv (forces, bending, stress, how much of its strength each member uses, deflection) and support_loads.csv (what the foundations carry). Elastic, small movements, members fastened to each other where one ends within 25 mm of another. Careful buckling and tipping sideways after EN 1993-1-1 are counted; connections, plates, slabs, earthquakes, fatigue and sway of the whole frame are not. A first check: an engineer has to approve the result.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "joints",
+          "yield_mpa",
+          "loads"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Only these members (as in a load's on). Default: every column, beam and brace in the model."
+          },
+          "joints": {
+            "enum": [
+              "rigid",
+              "pinned"
+            ],
+            "description": "How beams are fastened: rigid carries bending into the column, pinned doesn't. Ask the user when they haven't said. Columns run through; braces are always pinned."
+          },
+          "pinned": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "With rigid joints: members whose ends are hinged after all, e.g. joists."
+          },
+          "held_sideways": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Beams whose top can't move sideways because a deck, slab or roof sheet is fastened to it all along, so they can't tip over. Ask the user; every other I beam is judged as free between its joints."
+          },
+          "feet": {
+            "enum": [
+              "pinned",
+              "fixed",
+              "none"
+            ],
+            "default": "pinned",
+            "description": "How columns that stand on nothing in the model are held; none = only the supports given."
+          },
+          "supports": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "on",
+                "end",
+                "kind"
+              ],
+              "properties": {
+                "on": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Which members."
+                },
+                "end": {
+                  "enum": [
+                    "start",
+                    "end",
+                    "both"
+                  ],
+                  "description": "A column starts at its foot."
+                },
+                "kind": {
+                  "enum": [
+                    "fixed",
+                    "pinned",
+                    "sliding"
+                  ],
+                  "description": "sliding: held sideways and upright, free along the member."
+                }
+              }
+            },
+            "description": "Where members rest on something that isn't one of them, such as a wall."
+          },
+          "yield_mpa": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 1200,
+            "description": "The steel's yield strength: S235 has 235, S355 has 355 (less when thicker than 16 mm)."
+          },
+          "e_gpa": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 250,
+            "default": 210,
+            "description": "Its stiffness."
+          },
+          "density_kg_m3": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 20000,
+            "default": 7850,
+            "description": "For its own weight, which is always counted; 0 leaves it out."
+          },
+          "load_factor": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3,
+            "default": 1.5,
+            "description": "On every load, own weight included, for strength and support loads. Deflections are without it."
+          },
+          "buckling_factor": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 10,
+            "default": 1.0,
+            "description": "Buckling length of a member between its joints, over that length. 1 is for a frame that is braced; a frame that can sway needs 2 or more. A free end always counts as 2."
+          },
+          "loads": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "on",
+                    "kn_m"
+                  ],
+                  "properties": {
+                    "on": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Which members: their names, * for any letters (\"Rack beam *\"), or the name of the rack, platform or hall they belong to."
+                    },
+                    "kn_m": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "kN per metre of the member, along the model's x, y, z; down is negative z, e.g. [0, 0, -5]."
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "on",
+                    "kn"
+                  ],
+                  "properties": {
+                    "on": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 200,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "Which members: their names, * for any letters (\"Rack beam *\"), or the name of the rack, platform or hall they belong to."
+                    },
+                    "kn": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "One force in kN, along the model's x, y, z."
+                    },
+                    "at_mm": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "From the member's start (default: its middle)."
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "max_use": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1,
+            "default": 1.0,
+            "description": "The job fails when a member uses more of its strength."
+          },
+          "max_deflection_ratio": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 5000,
+            "description": "The job fails when a member bends more than its length over this, e.g. 250."
+          },
+          "max_move_mm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The job fails when anything moves further than this."
+          }
+        }
+      }
     }
   },
   "$defs": {

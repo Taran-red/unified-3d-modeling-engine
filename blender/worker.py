@@ -27,6 +27,7 @@ try:
     import elements  # noqa: E402  (needs ifcopenshell, so imported here)
     import dormerparts  # noqa: E402
     import pipework  # noqa: E402
+    import strength  # noqa: E402
     from elements import curved_quantities, railing_length, ramp_quantities  # noqa: E402
     native["ifcopenshell"] = ifcopenshell.version
 except Exception as exc:  # Bonsai/IfcOpenShell missing: the host is not ready
@@ -518,6 +519,10 @@ try:
             native["pressure_drops"] = pipework.write_pressures(ifc, folder / "pressure_drop.csv")
         if job["outputs"].get("pcf"):
             native["pcf"] = pipework.write_pcf(ifc, folder)
+    if job.get("strength"):
+        native["stage"] = "strength"
+        progress("strength")
+        native["strength"] = strength.write(ifc, job["strength"], folder)
     if job["outputs"].get("quantities"):
         progress("quantities", "ifc5d")
         native["quantities"] = take_quantities(job["outputs"]["quantities"])
