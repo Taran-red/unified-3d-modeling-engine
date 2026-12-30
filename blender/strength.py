@@ -81,7 +81,7 @@ def _touch(a, b):
         points = a["start"] + a["axes"] @ np.array([0, 0, z]) + grid @ a["axes"][:, :2].T
         seen = (points - b["start"]) @ b["axes"]
         room = np.maximum(np.abs(seen[:, :2]) - (b["section"]["width"] / 2, b["section"]["depth"] / 2), 0)
-        if along_it and (room.max(1) > 0).all():
+        if along_it and not (np.abs(seen[:, :2]) < (b["section"]["width"] / 2 - 1, b["section"]["depth"] / 2 - 1)).all(1).any():  # a shared face is still beside it
             continue
         along = np.maximum(np.maximum(-seen[:, 2], seen[:, 2] - b["length"]), 0)
         if np.sqrt((room**2).sum(1) + along**2).min() <= GAP:

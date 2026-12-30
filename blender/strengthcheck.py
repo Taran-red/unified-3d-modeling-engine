@@ -110,7 +110,7 @@ def _ends_at(a, b):
         u, v = np.meshgrid(np.linspace(-0.5, 0.5, 9) * a["w"], np.linspace(-0.5, 0.5, 9) * a["d"])
         p = a["a"] + z * a["way"][:, 2] + np.outer(u, a["way"][:, 0]) + np.outer(v, a["way"][:, 1])
         q = (p - b["a"] - b["way"][:, 2] * b["long"] / 2) @ b["way"]
-        if np.linalg.norm(np.cross(a["way"][:, 2], b["way"][:, 2])) < 0.045 and not ((np.abs(q[:, 0]) <= b["w"] / 2) & (np.abs(q[:, 1]) <= b["d"] / 2)).any():
+        if np.linalg.norm(np.cross(a["way"][:, 2], b["way"][:, 2])) < 0.045 and not ((np.abs(q[:, 0]) < b["w"] / 2 - 1) & (np.abs(q[:, 1]) < b["d"] / 2 - 1)).any():
             continue  # parallel and beside it: not fastened
         if np.linalg.norm(np.clip(np.abs(q) - (b["w"] / 2, b["d"] / 2, b["long"] / 2), 0, None), axis=1).min() <= NEAR:
             out.append(name)

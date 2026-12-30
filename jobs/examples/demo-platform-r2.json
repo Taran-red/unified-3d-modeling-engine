@@ -3,7 +3,7 @@
   "job_id": "demo-platform-r2",
   "document_type": "ifc_new",
   "units": "mm",
-  "description": "The equipment platform of demo-platform-r1 with stronger joists, worked out under a floor load of 5 kN/m2 and a pump standing on it: strength.csv, support_loads.csv, and the model as GLB.",
+  "description": "The equipment platform of demo-platform-r1 with stronger joists, worked out under a floor load of 3 kN/m2 and a pump standing on it: strength.csv, support_loads.csv, and the model as GLB.",
   "parameters": {
     "up": 3600
   },
@@ -181,10 +181,10 @@
   },
   "strength": [
     {
-      "name": "Floor load 5 kN/m2",
+      "name": "Floor load 3 kN/m2",
       "joints": "pinned",
       "feet": "fixed",
-      "yield_mpa": 235,
+      "yield_mpa": 355,
       "held_sideways": [
         "PF-1 joist *",
         "WW-1 joist *"
@@ -198,7 +198,7 @@
           "kn_m": [
             0,
             0,
-            -5
+            -3
           ]
         },
         {
@@ -217,7 +217,7 @@
       "name": "Pump on a joist",
       "joints": "pinned",
       "feet": "fixed",
-      "yield_mpa": 235,
+      "yield_mpa": 355,
       "held_sideways": [
         "PF-1 joist *",
         "WW-1 joist *"

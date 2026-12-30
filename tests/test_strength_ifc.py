@@ -171,7 +171,7 @@ def test_halls_and_racks_are_worked_out_whole(tmp_path, kind, seed):
     assert problems == [] and not haunches & set(got) and set(said["Snow"]["left_out"]) == haunches and bool(haunches) == (kind == "hall")
 
 
-@pytest.mark.parametrize("gap, low, feet", [(210, 0, 3), (210, -900, 3), (201, 1000, 3), (0, 4000, 2)])
+@pytest.mark.parametrize("gap, low, feet", [(200, 0, 3), (200, 700, 3), (199.9999999, 0, 3), (210, 0, 3), (210, -900, 3), (201, 1000, 3), (0, 4000, 2)])
 def test_a_column_beside_another_keeps_its_own_foot(tmp_path, gap, low, feet):
     """Beside it, also when that one starts lower; but one on top of it stands on it."""
     p = portal()
