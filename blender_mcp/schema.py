@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, flowjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
+from . import asmjob, dwg, flowjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -754,6 +754,7 @@ def check(job) -> list[str]:
 def report(job, show_expanded=False) -> dict:
     """check_job's answer: the problems, and for a job with loops how many features it expands to."""
     expanded, problems = prepare(job)
+    problems = problems or dwg.problems(expanded)  # what this computer lacks
     out = {"problems": problems}
     if expanded is not None and job.get("document_type") == "flow_diagram":
         if not problems and (left := flowjob.balance(expanded)[1]):

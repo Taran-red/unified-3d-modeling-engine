@@ -30,13 +30,15 @@ def files(file, root, words, lines, scale, what):
             wrong.append(f"only {shown:.0%} of the {what} lines show on the rendered sheet")
     out["drawing_picture"] = (wrong, {})
 
-    wrong, dxf = [], file.with_suffix(".dxf")
-    if (folder / "dxf_error.json").is_file():
-        wrong.append("writing the DXF failed: " + json.loads((folder / "dxf_error.json").read_text(encoding="utf-8"))["error"])
-    elif not dxf.is_file():
-        wrong.append(f"there is no {dxf.name}")
-    else:
-        high = float(root.getAttribute("viewBox").split()[3])
-        wrong += dxfcheck.problems(root, dxfcheck.read(dxf), (lambda p: (p[0] * scale, high - p[1] * scale)) if scale else None, 1 / scale if scale else 1.0, gray, px)
-    out["drawing_dxf"] = (wrong, {})
+    asked = json.loads((folder / "job.json").read_text(encoding="utf-8"))["outputs"] if (folder / "job.json").is_file() else {}
+    for kind, dxf in (("dxf", file.with_suffix(".dxf")), *([("dwg", folder / "dwg_readback" / file.with_suffix(".dxf").name)] if asked.get("dwg") else [])):
+        wrong = []  # a DWG is judged by what it says when the converter turns it back
+        if (folder / f"{kind}_error.json").is_file():
+            wrong.append(f"writing the {kind.upper()} failed: " + json.loads((folder / f"{kind}_error.json").read_text(encoding="utf-8"))["error"])
+        elif not dxf.is_file() or not file.with_suffix(f".{kind}").is_file():
+            wrong.append(f"there is no {file.with_suffix(f'.{kind}').name}")
+        else:
+            high = float(root.getAttribute("viewBox").split()[3])
+            wrong += dxfcheck.problems(root, dxfcheck.read(dxf), (lambda p: (p[0] * scale, high - p[1] * scale)) if scale else None, 1 / scale if scale else 1.0, gray, px)
+        out[f"drawing_{kind}"] = (wrong, {})
     return out

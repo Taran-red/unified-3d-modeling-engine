@@ -477,6 +477,10 @@
             }
           ]
         },
+        "dwg": {
+          "type": "boolean",
+          "description": "Also each drawing as DWG, AutoCAD's own format. Needs a converter on this computer (ODA File Converter or LibreDWG); without one the job is refused. The DXF files are always written, and AutoCAD opens those too."
+        },
         "lists": {
           "type": "object",
           "additionalProperties": false,
@@ -2776,6 +2780,9 @@
                   },
                   "data": {
                     "$ref": "#/$defs/line_data"
+                  },
+                  "flow": {
+                    "$ref": "#/$defs/flow"
                   }
                 }
               },
@@ -4449,48 +4456,7 @@
               "$ref": "#/$defs/line_data"
             },
             "flow": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "m3_h",
-                "density_kg_m3",
-                "viscosity_mpa_s"
-              ],
-              "description": "The liquid that flows from its from end to its to end, for pressure_drop.csv: friction, fittings, valves and height, with what each branch takes or brings. For liquids. What is lost going in and out of equipment isn't counted, and an engineer has to approve the result.",
-              "properties": {
-                "m3_h": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "maximum": 100000,
-                  "description": "Flow at its from end, m3/h."
-                },
-                "density_kg_m3": {
-                  "type": "number",
-                  "minimum": 300,
-                  "maximum": 20000
-                },
-                "viscosity_mpa_s": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "maximum": 100000,
-                  "description": "Dynamic viscosity; water at 20 degrees C has 1.0."
-                },
-                "roughness_mm": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 5,
-                  "description": "Of the pipe's inside (default 0.045, new steel)."
-                },
-                "max_drop_bar": {
-                  "type": "number",
-                  "description": "The job fails when the line loses more than this, height included."
-                },
-                "max_velocity_m_s": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "description": "The job fails when it flows faster than this anywhere in the line."
-                }
-              }
+              "$ref": "#/$defs/flow"
             }
           },
           "required": [
@@ -5487,6 +5453,50 @@
     "pipe_size": {
       "type": "string",
       "pattern": "^DN(15|20|25|32|40|50|65|80|100|125|150|200|250|300)$"
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "m3_h",
+        "density_kg_m3",
+        "viscosity_mpa_s"
+      ],
+      "description": "The liquid that flows from its from end to its to end, for pressure_drop.csv: friction, fittings, valves and height, with what each branch takes or brings. For liquids. What is lost going in and out of equipment isn't counted, and an engineer has to approve the result.",
+      "properties": {
+        "m3_h": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "Flow at its from end, m3/h."
+        },
+        "density_kg_m3": {
+          "type": "number",
+          "minimum": 300,
+          "maximum": 20000
+        },
+        "viscosity_mpa_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000,
+          "description": "Dynamic viscosity; water at 20 degrees C has 1.0."
+        },
+        "roughness_mm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Of the pipe's inside (default 0.045, new steel)."
+        },
+        "max_drop_bar": {
+          "type": "number",
+          "description": "The job fails when the line loses more than this, height included."
+        },
+        "max_velocity_m_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The job fails when it flows faster than this anywhere in the line."
+        }
+      }
     }
   }
 }

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import host as hostmod
-from . import render, skill_index
+from . import dwg, render, skill_index
 from . import system, warm
 from .schema import _shapes, prepare
 from . import state as _state
@@ -287,6 +287,7 @@ def inspect(job_id: str) -> dict:
 
 def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
     expanded, problems = prepare(job)  # repeat/grid loops become ordinary features here, before hashing
+    problems = problems or dwg.problems(expanded)
     if problems:
         return {"job_id": job.get("job_id"), "status": "rejected", "problems": problems}
     job = expanded
@@ -409,6 +410,12 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                     dxf.write(attempt)
                 except Exception as exc:  # the verifier's dxf check fails and passes this on
                     atomic(attempt / "dxf_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
+                if pinned["outputs"].get("dwg"):
+                    progress(stage="dwg")
+                    try:
+                        dwg.write(attempt)
+                    except (OSError, subprocess.SubprocessError) as exc:  # the verifier's dwg check fails and passes this on
+                        atomic(attempt / "dwg_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
             try:
                 vcode, vtimed = bounded(cad_command(cad[1], attempt) if cad else hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
                                         attempt / "verify.log", verify_timeout, progress)
@@ -431,7 +438,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 names = ["job.json", "native.json", "evidence.json", *([pinned["outputs"]["model"]] if "model" in pinned["outputs"] else [])]
                 names += [p.name for p in attempt.glob("preview*.png")]
                 names += declared_outputs(pinned)
-                names += [p.name for kind in ("svg", "dxf") for p in attempt.glob(f"drawing-*.{kind}")]
+                names += [p.name for kind in ("svg", "dxf", "dwg") for p in attempt.glob(f"drawing-*.{kind}")]
                 names += [p.name for p in attempt.glob("drawings-*.png")]  # many large sheets need several pictures
                 names += [p.name for p in attempt.glob("clashes.bcf")]  # allowed clashes (max > 0) still get issues
                 accepted = snapshot(attempt, names)

@@ -2497,22 +2497,27 @@ def mixed_up(pipes, valves):
     return [f"the labels {t['text']!r} and {o['text']!r} are drawn over each other" for t in pipes for o in valves if pk.meet(t["box"], o["box"])]
 
 
-def c_dxf():
+def c_dwg():
+    """The DWG of every sheet, turned back into DXF by the converter and compared like the DXF itself."""
+    return c_dxf("dwg", folder / "dwg_readback")
+
+
+def c_dxf(kind="dxf", where=None):
     """The DXF of every sheet: read back on its own and compared with the sheet it was made from and with how that looks."""
     from xml.dom import minidom
 
     import dxfcheck as dk
-    problems, rows, error = [], [], folder / "dxf_error.json"
+    problems, rows, error = [], [], folder / f"{kind}_error.json"
     if error.is_file():
-        problems.append("writing the DXF files failed: " + json.loads(error.read_text(encoding="utf-8"))["error"])
+        problems.append(f"writing the {kind.upper()} files failed: " + json.loads(error.read_text(encoding="utf-8"))["error"])
     placed = {v["name"]: v for v in sheets["views"]}
     if sheets["foundations"]:
         import foundationcheck as fo
         placed.update({s["name"]: {"place": fo.placing(s["root"])[0]} for s in sheets["foundations"]})
     for view in native["drawings"]["views"]:
-        file = folder / Path(view["file"]).with_suffix(".dxf").name
-        if not file.is_file():
-            problems.append(f"{view['name']} has no DXF")
+        file = (where or folder) / Path(view["file"]).with_suffix(".dxf").name
+        if not file.is_file() or not (folder / file.with_suffix(f".{kind}").name).is_file():
+            problems.append(f"{view['name']} has no {kind.upper()}")
             continue
         root, flat = minidom.parse(str(folder / view["file"])).documentElement, view["kind"] in ("schedule", "isometric", "equipment", "list", "pid")
         if not flat and view["name"] not in placed:
@@ -3427,6 +3432,8 @@ try:
         if sheets:
             check("schedule", c_schedule)
             check("dxf", c_dxf)
+            if job["outputs"].get("dwg"):
+                check("dwg", c_dwg)
         if sheets and (sheets["foundations"] or ifc.by_type("IfcFooting")):
             check("foundation_plan", c_foundation_plan)
         if sheets.get("views") and any(e.is_a(k) for e in scene()["elements"] for k in ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy")):
