@@ -187,3 +187,24 @@ def test_a_pump_in_front_of_a_drum_s_legs_isn_t_named_beside_a_leg():
     half = pipeplan.wide("P-101") / 2
     words = shapely.box(t["at"][0] - half, t["at"][1] - 0.8, t["at"][0] + half, t["at"][1] + 0.8)
     assert t["leader"] or words.distance(pump["body"]) == 0 or words.distance(pump["body"]) < words.distance(drum["shape"]), t
+
+
+def test_a_silo_s_shape_on_a_plan_ends_at_the_cut():
+    """Its cone starts below the cut and widens above it: on the plan there is bare floor between the cone and the skirt it stands in."""
+    shapely = pytest.importorskip("shapely")
+    turn = np.arange(48) * 2 * np.pi / 48
+    ring = lambda r, z: np.c_[r * np.cos(turn), r * np.sin(turn), np.full(48, z)]  # noqa: E731
+    skin = lambda a, b: np.concatenate([[(a[i], a[i - 1], b[i - 1]), (a[i], b[i - 1], b[i])] for i in range(48)])  # noqa: E731
+    outer, inner = ring(1500, -1200), ring(1494, -1200)
+    skirt = [skin(outer, ring(1500, 2000)), skin(ring(1494, 2000), inner), skin(inner, outer)]
+    silo = np.concatenate([*skirt, skin(ring(150, -600), ring(1500, 2000))])
+    shape = equipnames._shape(silo, lambda q: (q[0] / 100, -q[1] / 100), 0.0)
+    at_cut = 1.5 + 13.5 * 600 / 2600
+    assert shape.distance(shapely.Point(0, 14.96)) < 0.05 and shape.distance(shapely.Point(0, at_cut - 0.1)) < 0.05
+    assert abs(shape.distance(shapely.Point(0, 10)) - min(10 - at_cut, 14.94 - 10)) < 0.1, "nothing of it is drawn there"
+
+
+def test_a_shape_wholly_below_the_cut_stays_whole():
+    verts, faces = drum(24, r=500, h=1000)
+    shape = equipnames._shape((verts - [0, 0, 2000])[np.array(faces)], lambda q: (q[0] / 100, q[1] / 100), 0.0)
+    assert abs(shape.area - 12 * np.sin(np.pi / 12) * 25) < 0.05
