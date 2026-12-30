@@ -411,7 +411,8 @@ def note_problems(sheet, known, line):
             continue
         x, y, z = g["at"]
         got = NUM.findall(said[1]) if len(said) > 1 else []
-        if len(got) != 2 or abs(float(got[0]) - x) > 1.01 or abs(float(got[1]) - y) > 1.01 or said[-1] != _metres(z):
+        level = re.fullmatch(r"EL ([+-]\d+\.\d{3})", said[-1])
+        if len(got) != 2 or abs(float(got[0]) - x) > 1.01 or abs(float(got[1]) - y) > 1.01 or level is None or abs(float(level.group(1)) * 1000 - z) > 1.01:
             wrong.append(f"{said[0]} is said to be at {' '.join(said[1:])!r}, it is at x {x:.0f}, y {y:.0f}, {_metres(z)}")
         on = min((k for k, p in line["pieces"].items() if p["kind"] == "pipe"), key=lambda k: _off(np.asarray(g["at"], float), *map(np.asarray, line["pieces"][k]["ends"][:2])))  # noqa: B023
         ways = sheet["pieces"].get(on, {}).get("ways")
