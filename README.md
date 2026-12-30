@@ -3,7 +3,7 @@
 **Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026, and still in the repository
 *Blender-MCP-with-skills*) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
-and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, using headless **Blender + Bonsai** and an open CAD kernel.
+and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams** and the **electrical diagrams** of motor control panels, using headless **Blender + Bonsai** and an open CAD kernel.
 
 The agent doesn't drive Blender step by step. It writes a *job*: a JSON description of what to build and how to
 prove it. The server then:
@@ -13,7 +13,7 @@ prove it. The server then:
 3. **verifies the result in a separate, fresh Blender process** against the checks the job declared;
 4. returns evidence: pass or fail per check, measured numbers, preview images, and the files.
 
-It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, one for flow diagrams, and 13 IFC reference skills (profiles,
+It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, one for flow diagrams, one for electrical diagrams, and 13 IFC reference skills (profiles,
 materials, geometry, MEP, relationships...). The server serves them over MCP, so every client gets them, including
 clients that can't read files from disk.
 
@@ -114,6 +114,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
 - A small **distillation unit** without a STEP file: column, condenser, reflux drum and two pumps from the sizes on their data sheets, nine pipes and their valves, and the P&ID read back from the model. The
   checker looks for metal where each size says there is some, and for none beside it, and measures every nozzle. Its **flow diagram** is a job of its own, with ten streams and their table: the checker adds up what flows into
   and out of every machine from the printed numbers, and follows each stream along the pipes of the 3D model.
+- The **electrical diagrams of a motor control panel**: a pump, a reversing conveyor, a star-delta blower and a pump started by a controller, from their ratings. Nine A3 sheets (single line, power, control, lists), which the
+  checker reads by their lines alone and then operates: every button, trip, timer and the emergency stop, looking at which phases reach which motor.
 - A **flow control station** from one field of a pipe: control valve with its actuator, two block valves and a bypass with a globe valve, on the P&ID with its transmitter and controller. The checker follows the
   finished line from end to end and wants tee, block valve, control valve, block valve, tee, in that order.
 - A **pump line with its instruments on the pipe**: pressure gauge, thermometer and pressure transmitter, each with its coupling and, for pressure, a root valve. The same three are on the P&ID in their
@@ -177,6 +179,10 @@ read back and compared with the file. Tried on two examples (a bearing unit with
 **New: flow diagrams.** Process flow diagrams and block diagrams with numbered streams and a stream table, as PDF, PNG, SVG and DXF. A diagram whose flows don't add up is refused. A second program reads the finished sheet back,
 and a plant model can be held against its diagram. About 350 random plants came out right, and 707 faults planted on 80 more were all found; against 1,500 random models a missing line or a stream moved to other equipment was named every time.
 
+**New: electrical diagrams.** The single line, power and control diagrams of a motor control panel (direct, reversing and star-delta starters, interlocks, lamps, emergency stop) with standard symbols, wire numbers and references between sheets,
+and its wire, terminal, cable and parts lists. Ratings that can't carry a motor's current are refused. A second program recognises every symbol by its shape, follows every wire and operates the panel as drawn; it was tried on 73 random
+panels, and on faults planted on more of them. Nothing is calculated, and a qualified electrician has to check a panel before it is built.
+
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong
 storey or lie outside the building. The stair limits (headroom, riser, going) and the railing defaults (1,000 mm high, 100 mm gaps) are common rules of thumb, **not a building
@@ -226,6 +232,8 @@ far: a typed steel column.
   be told from a plain hole: that gives a warning. An assembly used inside another loses its inner names and has no mass. The sheet has overall sizes only, no detail views, and takes one to two minutes for 25 items.
 - Flow diagrams: one sheet per job, mass flows in kg/h only, no heat balance and no control loops; nothing is calculated but the sums. Held against a model, lines without a stream aren't mentioned, and the order of branches along a
   line isn't compared.
+- Electrical diagrams: one motor control panel per job, A3 only. Cables, voltage drop, short-circuit currents and selectivity aren't calculated, and the emergency stop is a plain contact, not a rated safety circuit. No frequency drives, soft
+  starters, two-speed or single-phase motors, controller cards or panel layouts. Tags and wire numbers follow the engine's own scheme, the symbols weren't compared with the text of IEC 60617, and the motors aren't compared with a 3D model's.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, a relief valve's set
   pressure isn't shown, and interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so). They have no spools, revisions or continuation over several sheets yet, and no welds of branches: those are on the branch's own sheet.
@@ -434,6 +442,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |
 | `flow-diagrams` | Process flow diagrams and block diagrams: streams, the stream table, what has to add up |
+| `electrical-diagrams` | A motor control panel: starters, interlocks, control voltage, the lists, and what has to come from the user |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |
 | `ifc-concepts` | IFC data model: spatial structure, placements, representations, relationships |
 | `ifc-elements` | IFC classes and how to traverse them |

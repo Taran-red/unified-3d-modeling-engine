@@ -73,6 +73,11 @@ sheet back with the same rules as a part's drawing, and also asks what every num
 sheet: it knows equipment by the shape of its symbol, follows every line to what it touches, takes the direction from the arrow, finds each number's row and column by its place on the paper, and adds up the
 printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes and gives every stream a route of its own.
 
+## Electrical diagrams
+`unified_3d_modeling_engine/elecjob.py` refuses ratings, cables and interlocks that can't work. `sidecar/elecnet.py` works out every device, contact, wire, terminal and cable core, and `sidecar/elecsheet.py` draws them.
+`sidecar/elecdrawing.py` reads the finished sheets without either: it knows a symbol by its lines, joins wires only where they end on each other or cross at a dot, takes tags and pin numbers from the words beside them, and follows a wire number
+from sheet to sheet. `sidecar/eleccheck.py` then puts that circuit under power, presses its buttons, trips its relays and runs its timers, and looks at which phases reach which motor. The lists are compared with the drawing, both ways.
+
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
 an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind

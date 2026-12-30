@@ -427,6 +427,15 @@ A building's job can name the diagram (`"dependencies": {"flow": {"kind": "flow"
 from its start to its end. Examples: [`demo-distillation-flow-r1.json`](../jobs/examples/demo-distillation-flow-r1.json) and the plant [`demo-distillation-r2.json`](../jobs/examples/demo-distillation-r2.json). The
 [flow diagrams skill](../unified_3d_modeling_engine/skills/flow-diagrams/SKILL.md) has the format and the limits.
 
+### Electrical diagrams
+
+A job with `"document_type": "electrical_diagram"` draws a motor control panel: what feeds it, its control voltage, and a feeder for each motor or outgoing circuit with its ratings. The result is a set of A3 sheets (single line diagram, power
+circuits, control circuits, lists) as PDF, PNG, SVG and DXF, and `wires.csv`, `terminals.csv`, `cables.csv` and `parts.csv`. The engine works out contacts, wire numbers, terminals and cable cores; the ratings are yours, and one that can't
+carry its motor's current is refused. The finished sheets are read back by their lines, the panel is operated as drawn, and every wire has to be on the list and the other way round. No Blender is needed.
+
+Nothing is calculated (cable sizes, short-circuit currents, selectivity), and a qualified electrician has to check a panel before it is built. Example: [`demo-motor-panel-r1.json`](../jobs/examples/demo-motor-panel-r1.json). The
+[electrical diagrams skill](../unified_3d_modeling_engine/skills/electrical-diagrams/SKILL.md) has the format and the limits.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

@@ -44,7 +44,7 @@ def _box(x0, y0, x1, y1):
 OPEN = [[(0, -6), (0, -3)], [(0, 6), (0, 3), (-3, -3.5)]]  # a contact that is open at rest: its blade stands off to the left
 SHUT = [[(0, -6), (0, -3), (2.8, -3)], [(0, 6), (0, 3), (2.6, -4)]]  # one that is closed at rest: its blade lies on the foot at the right
 PUSH = [(-4.4, -1.2), (-5.2, -1.2), (-5.2, 1.2), (-4.4, 1.2)]
-SLOW = [_arc(-5.4, 0, 1.6, -60, 60, 6)]  # what holds a delayed contact back
+SLOW = [_arc(-2.4, 0, 2, 120, 240, 6)]  # what holds a delayed contact back: slow towards the arc's centre, the way it moves when it is operated
 SYMBOLS = {  # what each symbol is drawn with, round its middle; its ends are at (0, -6) and (0, 6). Dashed lines, circles and filled shapes are kept apart
     "no": {"lines": OPEN}, "nc": {"lines": SHUT},
     "contactor": {"lines": [*OPEN, _arc(0, -4, 1, 90, 270)]},
@@ -53,8 +53,8 @@ SYMBOLS = {  # what each symbol is drawn with, round its middle; its ends are at
     "button_no": {"lines": [*OPEN, PUSH], "dashed": [[(-1.5, 0), (-5.2, 0)]]},
     "button_nc": {"lines": [*SHUT, PUSH], "dashed": [[(1.1, 0), (-5.2, 0)]]},
     "estop": {"lines": [*SHUT, [*_arc(-4.6, 0, 1.8, 90, 270), (-4.6, 1.8)]], "dashed": [[(1.1, 0), (-4.6, 0)]]},
-    "no_delay": {"lines": [*OPEN, *SLOW, [(-1.6, -0.3), (-3.9, -0.3)], [(-1.4, 0.3), (-3.9, 0.3)]]},
-    "nc_delay": {"lines": [*SHUT, *SLOW, [(1.2, -0.3), (-3.9, -0.3)], [(1.0, 0.3), (-3.9, 0.3)]]},
+    "no_delay": {"lines": [*OPEN, *SLOW, [(-1.6, -0.3), (-4.35, -0.3)], [(-1.4, 0.3), (-4.35, 0.3)]]},
+    "nc_delay": {"lines": [*SHUT, *SLOW, [(1.2, -0.3), (-4.35, -0.3)], [(1.0, 0.3), (-4.35, 0.3)]]},
     "heater": {"lines": [[(0, -6), (0, -1.5), (2, -1.5), (2, 1.5), (0, 1.5), (0, 6)]]},
     "coil": {"lines": [[(0, -6), (0, -3)], [(0, 3), (0, 6)], _box(-5, -3, 5, 3)]},
     "timer": {"lines": [[(0, -6), (0, -3)], [(0, 3), (0, 6)], _box(-5, -3, 5, 3), _box(-8, -3, -5, 3), [(-8, -3), (-5, 3)], [(-8, 3), (-5, -3)]]},
@@ -248,15 +248,15 @@ class _Set:
             for x, _, draw, more in these:
                 draw(p, x + 17, *more)
 
-    def _poles(self, p, kind, tag, xs, y, tops, bottoms, words=()):
+    def _poles(self, p, kind, tag, xs, y, tops, bottoms, words=(), fed_below=False):
         """Poles of one device side by side: tops and bottoms are the y at which their wires begin and end."""
         these = self.at[kind, tag]
         for q, x, a, b in zip(these, xs, tops, bottoms):
             p.wire((x, a), (x, y - 6), kind="power")
             p.symbol(kind, x, y)
             p.wire((x, y + 6), (x, b), kind="power")
-            p.word(q["pins"][0], x + 0.8, y - 5, 1.6, cls="pin")
-            p.word(q["pins"][1], x + 0.8, y + 5, 1.6, cls="pin")
+            p.word(q["pins"][fed_below], x + 0.8, y - 5, 1.9, cls="pin")
+            p.word(q["pins"][not fed_below], x + 0.8, y + 5, 1.9, cls="pin")
         if kind == "heater":
             p.draw(xs[0], y, lines=[_box(-2, -3, xs[-1] - xs[0] + 4, 3)])
         elif len(xs) > 1:
@@ -281,7 +281,7 @@ class _Set:
             p.wire((x, a), (x, y - 0.9), kind="power")
             p.terminal(x, y)
             p.wire((x, y + 0.9), *b, kind="power")
-            p.word(name, x + 1.4, y, 1.6, cls="terminal")
+            p.word(name, x + 1.4, y, 1.9, cls="terminal")
         p.word("-X1", ends[0][0] - 2, y, 2.2, "end", True, "strip")
 
     def _wire_size(self, p, x0, x1, tag):
@@ -293,17 +293,17 @@ class _Set:
 
     def _numbers(self, p, xs, y, names):
         for x, n in zip(xs, names):
-            p.word(n, x + 0.8, y, 1.7, cls="number")
+            p.word(n, x + 0.8, y, 1.9, cls="number")
 
     def _incomer(self, p, x):
         names = ["L1", "L2", "L3"] + [n for n in self.rails if n in ("N", "PE")]
         xs = [x + PITCH * k for k in range(len(names))]
-        self._poles(p, "switch", "-Q0", xs[:3], 94, [self.rails["1" + n] for n in names[:3]], [137.1] * 3, ["Main switch", f"{self.job['supply']['main_switch_a']:g} A"])
+        self._poles(p, "switch", "-Q0", xs[:3], 94, [self.rails["1" + n] for n in names[:3]], [137.1] * 3, ["Main switch", f"{self.job['supply']['main_switch_a']:g} A"], fed_below=True)
         for xx, n in zip(xs[3:], names[3:]):
             p.wire((xx, self.rails[n]), (xx, 137.1), kind="power")
         for xx, n in zip(xs, names):
             p.terminal(xx, 138)
-            p.word(n, xx + 1.4, 138, 1.6, cls="terminal")
+            p.word(n, xx + 1.4, 138, 1.9, cls="terminal")
             p.wire((xx, 138.9), (xx, 160), kind="power")
         self._numbers(p, xs, 131, names)
         p.word("-X0", x - 2, 138, 2.2, "end", True, "strip")
@@ -333,14 +333,14 @@ class _Set:
             else:
                 p.draw(x, 96, lines=[[(0, -8), (0, -5)], [(PITCH, -8), (PITCH, -5)], [(0, 5), (0, 8)], [(PITCH, 5), (PITCH, 8)], _box(-3, -5, PITCH + 3, 5), [(-3, 5), (PITCH + 3, -5)]])
             for pin, xx, y in zip(q["pins"], (x, x + PITCH) * 2, (89.5, 89.5, 102.8, 102.8)):
-                p.word(pin, xx + 0.8, y, 1.6, cls="pin")
+                p.word(pin, xx + 0.8, y, 1.9, cls="pin")
             self._beside(p, x - 4, 96, tag, [q["rating"], q["size"]])
             self.seen(p, x, tag, kind)
             self._poles(p, "fuse", "-F91", [x], 122, [104], [140 if stop else end], [f"{c['fuse_a']:g} A"])
             self._numbers(p, [x, x + PITCH], 108, ["1", "0"])
             self._numbers(p, [x], 132, [live])
             p.wire((x + PITCH, 104), (x + PITCH, end), kind="power")
-            self._poles(p, "link", "-XE", [x + 24], 122, [self.rails["PE"]], [128], [])
+            self._poles(p, "link", "-XE", [x + 24], 122, [self.rails["PE"]], [128], [], fed_below=True)
             p.wire((x + 24, 128), (x + 24, 136), (x + PITCH, 136), kind="power")
         if stop:
             self._poles(p, "estop", "-S0", [x], 146, [140], [end], ["Emergency", "stop"])
@@ -366,7 +366,7 @@ class _Set:
             self._strip(p, f"-E{n}", [(xx, e, 80, [(xx, 162)]) for xx, e in zip(at, ends)], 138)
             p.draw(x, 166, lines=[_box(-4, -4, at[-1] - x + 5, 4)])
             for xx, e in zip(at, ends):
-                p.word(e, xx + 0.8, 160, 1.6, cls="pin")
+                p.word(e, xx + 0.8, 160, 1.9, cls="pin")
             p.word(f"-E{n}", x - 5, 166, 2.5, "end", True, "tag")
             self._wire_size(p, at[0], at[-1], f"-W{n}")
             self._load(p, x - 14, 178, f, 34)
@@ -398,23 +398,23 @@ class _Set:
         rim = lambda xx: 172 - math.sqrt(100 - (xx - x - PITCH) ** 2)  # noqa: E731
         self._strip(p, f"-M{n}", [*((xx, e, 128, [(xx, rim(xx))]) for xx, e in zip(xs, names)), (pe, "PE", 128, [(pe, 172), (x + PITCH + 10, 172)])], 138)
         for xx, e in zip(xs, names):
-            p.word(e, xx + 0.8, 158, 1.6, cls="pin")
-        p.word("PE", pe + 0.8, 158, 1.6, cls="pin")
+            p.word(e, xx + 0.8, 158, 1.9, cls="pin")
+        p.word("PE", pe + 0.8, 158, 1.9, cls="pin")
         self._wire_size(p, xs[0], pe, f"-W{n}")
         if lower:
             star = [x + 76 + PITCH * k for k in range(3)]
             self._poles(p, "contactor", f"-K{n}.2", other, 94, [88] * 3, [128] * 3, [*rated("Delta"), coil(f"-K{n}.2")])
-            self._poles(p, "contactor", f"-K{n}.3", star, 122, [116] * 3, [128] * 3, ["Star", coil(f"-K{n}.3")])
+            self._poles(p, "contactor", f"-K{n}.3", star, 122, [116] * 3, [128] * 3, [*rated("Star"), coil(f"-K{n}.3")])
             for a, b, y in zip(other, star, under):
                 p.wire((a, y), (b, y), (b, 116), kind="power")
             p.wire(*((v, 128) for v in star[:1]), (star[0], 131), (star[2], 131), (star[2], 128), kind="power")
             p.wire((star[1], 128), (star[1], 131), kind="power")
-            p.word(f"{n}40", star[2] + 0.8, 132.5, 1.7, cls="number")
+            p.word(f"{n}40", star[2] + 0.8, 132.5, 1.9, cls="number")
             self._numbers(p, other, 131.5, [f"{n}43", f"{n}41", f"{n}42"])
             back = [(o, e, 128, [(o, y), (t, y), (t, 344 - rim(t))]) for o, e, y, t in zip(other, ("W2", "U2", "V2"), (188, 191, 194), xs[::-1])]
             self._strip(p, f"-M{n}", back, 138)
             for (_, e, _, _), t in zip(back, xs[::-1]):
-                p.word(e, t + 0.8, 185, 1.6, cls="pin")
+                p.word(e, t + 0.8, 185, 1.9, cls="pin")
             p.draw(other[0], 146, lines=[[(-1.5, 0), (2 * PITCH + 1.5, 0)]])
             p.word(f"-W{n}", other[0] - 3, 146, 2.2, "end", True, "cable")
         p.draw(x + PITCH, 172, rings=[(0, 0, 10)])
@@ -447,14 +447,18 @@ class _Set:
             for name, y in (("3", 34.0), (self.net["back"], self.BACK)):
                 p.wire((LEFT, y), (end, y))
                 p.word(name, LEFT + 0.5, y - 1.6, 2.2, cls="number")
-                p.word((self.ref("-S0", "estop") or self.ref("-F91", "fuse") or self.ref("-Q91", "breaker")) if k == 0 else f"/{first + k - 1}", LEFT + 0.5, y + 1.8, 1.6, cls="ref")
+                p.word((self.ref("-S0", "estop") or self.ref("-F91", "fuse") or self.ref("-Q91", "breaker")) if k == 0 else f"/{first + k - 1}", LEFT + 0.5, y + 1.8, 1.9, cls="ref")
                 if k < len(sheets) - 1:
                     p.word(f"/{first + k + 1}", end + 1, y, cls="ref")
             self.seen(p, LEFT, "3", "rail")
             for at, n, trees, wide in these:
                 f = self.job["feeders"][n - 1]
                 x = LEFT + 20 + self.WIDE * at
-                p.word(" ".join(v for v in (f["tag"], f.get("name")) if v), x - 14, 27, 3, bold=True, cls="equipment")
+                said = " ".join(v for v in (f["tag"], f.get("name")) if v)
+                size = _fit(said, 3, self.WIDE * sum(wide) - 1)
+                if size < 2:  # in two lines where one would be too small
+                    p.word(f["name"], x - 14, 27.5, _fit(f["name"], 1.9, self.WIDE * sum(wide) - 1), cls="load")
+                p.word(*((said, x - 14, 27, size) if size >= 2 else (f["tag"], x - 14, 24, 2.5)), bold=True, cls="equipment")
                 for t, w in zip(trees, wide):
                     self._tree(p, t, x, 0, 34.0)
                     x += self.WIDE * w
@@ -480,7 +484,7 @@ class _Set:
             if side[0]["kind"] in loads:
                 p.wire((x, y), (x, self.BACK))
             else:
-                p.word(side[0]["nets"][1], x + 1.4, y - 1.3, 1.7, cls="number")
+                p.word(side[0]["nets"][1], x + 1.4, y - 1.3, 1.9, cls="number")
         for t, w in zip(tree["then"], [0, *map(self._width, tree["then"])]):
             x += self.WIDE * w
             if w:
@@ -493,7 +497,7 @@ class _Set:
         if q.get("field"):
             for terminal, d, sign in zip(q["terminals"], (-8, 8), (-1, 1)):
                 p.terminal(x, y + d)
-                p.word(f"{terminal[0]}:{terminal[1]}", x - 1.6, y + d, 1.6, "end", cls="terminal")
+                p.word(f"{terminal[0]}:{terminal[1]}", x - 1.6, y + d, 1.9, "end", cls="terminal")
             p.wire(*way, (x, y - 8.9))
             p.wire((x, y - 7.1), *above)
             p.wire(*below, (x, y + 7.1))
@@ -502,14 +506,14 @@ class _Set:
             p.wire(*way, *above)
             p.wire(*below, *on)
         p.symbol(q["kind"], x, y)
-        p.word(q["pins"][0], x + 0.8, y - 5, 1.6, cls="pin")
-        p.word(q["pins"][1], x + 0.8, y + 5, 1.6, cls="pin")
+        p.word(q["pins"][0], x + 0.8, y - 5, 1.9, cls="pin")
+        p.word(q["pins"][1], x + 0.8, y + 5, 1.9, cls="pin")
         coil = {"no_delay": "timer", "nc_delay": "timer"}.get(q["kind"]) or ("coil" if q["tag"].startswith("-K") else "heater" if q["tag"].startswith("-F") else None)
         words = _wrap(q["fn"], 12)
         if q["kind"] in ("coil", "timer"):
             self.seen(p, x, q["tag"], q["kind"])
             for k, line in enumerate(self._mirror(q["tag"])):
-                p.word(line, x - 9, self.BACK + 4 + 2.5 * k, 1.7, cls="mirror")
+                p.word(line, x - 9, self.BACK + 4 + 2.5 * k, 1.9, cls="mirror")
         else:
             self.seen(p, x, q["tag"], "-".join(q["pins"]))
             if coil and q["kind"] != "lamp":
