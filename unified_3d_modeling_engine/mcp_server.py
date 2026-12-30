@@ -46,7 +46,7 @@ def _load(job, job_path):
 @server.tool()
 def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'unified-3d-modeling-engine': the main skill (read it before the first job).
-    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.
+    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.  'strength-and-pressure': steel frames under loads, and pressure drop in pipes.
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
     'electrical-diagrams': a motor control panel's single line, power and control diagrams with their lists.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,

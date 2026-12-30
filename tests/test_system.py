@@ -101,3 +101,15 @@ def test_nothing_else_asks_for_windows():
         text = p.read_text(encoding="utf-8")
         if p.name != "system.py":
             assert not any(w in text for w in ("msvcrt", "WinDLL", "st_file_attributes", "taskkill", "os.O_BINARY)", "Program Files")), p.name
+
+
+def test_each_system_has_its_own_place_for_the_dwg_converter(tmp_path):
+    for n in ("ODAFileConverter 25.12.0", "ODAFileConverter 26.4.0"):
+        (tmp_path / "ODA" / n).mkdir(parents=True)
+        (tmp_path / "ODA" / n / "ODAFileConverter.exe").touch()
+    found = system.dwg_converters("win32", {"ProgramFiles": str(tmp_path)})
+    assert [Path(p).parent.name for p in found] == ["ODAFileConverter 26.4.0", "ODAFileConverter 25.12.0"], "the newest first"
+    assert system.dwg_converters("linux", {"ProgramFiles": str(tmp_path)}) == []
+    assert system.dwg_converters("darwin", {}, exists=lambda p: True)[0].endswith("MacOS/ODAFileConverter")
+    assert system.dwg_converters("darwin", {}, exists=lambda p: False) == []
+    assert system.hidden("linux") == {}

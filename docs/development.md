@@ -14,6 +14,9 @@
 | `unified_3d_modeling_engine/render.py` | Drawings to PNG/PDF through headless Edge/Chrome |
 | `unified_3d_modeling_engine/renders.py`, `blender/present.py` | Presentation renders: the background process and its folder (`runs/<job_id>/renders/`), and the scene Blender renders. The tests start no Blender: after a change, make one `draft` by hand |
 | `unified_3d_modeling_engine/dxf.py` | Drawings to DXF, with `ezdxf` (installed by build123d) and `shapely` (by IfcOpenShell) |
+| `unified_3d_modeling_engine/dwg.py` | DXF to DWG and back through a converter the user has installed |
+| `blender/frames.py`, `blender/strength.py` | Steel frames under loads: the solver in plain numbers, and the members taken from the model. `blender/strengthcheck.py` proves the answer |
+| `blender/pressure.py`, `blender/pcf.py`, `blender/glb.py` | Pressure drop, PCF and GLB, each with its own checker (`pressurecheck.py`, `pcfcheck.py`, `meshcheck.py`) |
 | `unified_3d_modeling_engine/skill_index.py` | Skill catalogue, served text, API checks |
 | `unified_3d_modeling_engine/skills/` | The skills (`unified-3d-modeling-engine` is the main one) |
 | `unified_3d_modeling_engine/data/ifcopenshell-api.json` | Every `ifcopenshell.api` function and argument in the supported Blender |
@@ -46,7 +49,7 @@ End-to-end checks with Blender: run the example jobs, e.g.
 ```powershell
 foreach ($j in Get-ChildItem jobs\examples\demo-*.json) { .venv\Scripts\python.exe -m unified_3d_modeling_engine run $j.FullName }
 ```
-`demo-bracket-r1` is expected to fail (it demonstrates a clash); the others end `verified`. Change the `job_id` (or
+`demo-bracket-r1` is expected to fail (it demonstrates a clash), and so is `office-skid-r1` (a storey name with a space and no quotes, put right in `-r2`); the others end `verified`. Change the `job_id` (or
 delete `runs\<job_id>`) to force a re-run.
 
 ## After a Blender or Bonsai update

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from . import host as hostmod
-from . import render, skill_index
+from . import dwg, render, skill_index
 from . import system, warm
 from .schema import _shapes, prepare
 from . import state as _state
@@ -40,6 +40,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "unified_3d_modeling_engine/dxf.py", "blender/dxfcheck.py",
           "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
+          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py",
           "unified_3d_modeling_engine/elecjob.py", "sidecar/make_electrical.py", "sidecar/elecnet.py", "sidecar/elecsheet.py", "sidecar/check_electrical.py", "sidecar/elecdrawing.py", "sidecar/eleccheck.py"]
 
@@ -204,18 +205,25 @@ def cad_command(script, attempt):
 def declared_outputs(job):
     """Extra files a job's outputs ask for; each must exist and be non-empty to publish."""
     out = job["outputs"]
+    meshes = [f"{Path(out['model']).stem}.{kind}" for kind in ("glb", "3mf") if out.get(kind)]
     if job["document_type"] == "part":
-        return (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
+        return meshes + (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
             ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "assembly":
-        return ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
+        return meshes + ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "flow_diagram":
         return ["streams.csv", "drawings.png", "drawings.pdf"]
     if job["document_type"] == "electrical_diagram":
         return ["wires.csv", "terminals.csv", "cables.csv", "parts.csv", "drawings.png", "drawings.pdf"]
-    names = ["quantities.csv"] if out.get("quantities") else []
+    names = meshes + (["quantities.csv"] if out.get("quantities") else [])
+    if job.get("strength"):
+        names += ["strength.csv", "support_loads.csv"]
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
+        if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
+            names.append("pressure_drop.csv")
+        if out.get("pcf"):
+            names += [_shapes("pcf").file_name(f["name"]) for f in job["features"] if f["op"] == "pipe"]
         if _shapes("linelist").wanted(job):
             names += ["lines.csv", "valves.csv"] + (["instruments.csv"] if any(f.get("gauges") for f in job["features"] if f["op"] == "pipe") else [])
     if any(f["op"] in ("move_wall", "add_storey", "remove_wall", "split_room", "change_opening") for f in job["features"]):
@@ -257,7 +265,7 @@ def summary(job_id: str, state: dict, folder: Path | None = None) -> dict:
     files = {}
     if base.is_dir():
         for p in sorted(base.iterdir()):
-            if p.suffix in (".ifc", ".png", ".step", ".stp", ".stl", ".csv", ".bcf", ".pdf") and p.is_file():
+            if p.suffix in (".ifc", ".png", ".step", ".stp", ".stl", ".glb", ".3mf", ".pcf", ".csv", ".bcf", ".pdf") and p.is_file():
                 files[p.name] = str(p)
         for name in ("evidence.json", "worker.log", "verify.log"):
             if (base / name).is_file():
@@ -284,6 +292,7 @@ def inspect(job_id: str) -> dict:
 
 def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
     expanded, problems = prepare(job)  # repeat/grid loops become ordinary features here, before hashing
+    problems = problems or dwg.problems(expanded)
     if problems:
         return {"job_id": job.get("job_id"), "status": "rejected", "problems": problems}
     job = expanded
@@ -406,6 +415,12 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                     dxf.write(attempt)
                 except Exception as exc:  # the verifier's dxf check fails and passes this on
                     atomic(attempt / "dxf_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
+                if pinned["outputs"].get("dwg"):
+                    progress(stage="dwg")
+                    try:
+                        dwg.write(attempt)
+                    except (OSError, subprocess.SubprocessError) as exc:  # the verifier's dwg check fails and passes this on
+                        atomic(attempt / "dwg_error.json", {"error": shorten(f"{type(exc).__name__}: {exc}", 600)})
             try:
                 vcode, vtimed = bounded(cad_command(cad[1], attempt) if cad else hostmod.blender_command(ROOT / "blender" / "verifier.py", attempt),
                                         attempt / "verify.log", verify_timeout, progress)
@@ -428,7 +443,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                 names = ["job.json", "native.json", "evidence.json", *([pinned["outputs"]["model"]] if "model" in pinned["outputs"] else [])]
                 names += [p.name for p in attempt.glob("preview*.png")]
                 names += declared_outputs(pinned)
-                names += [p.name for kind in ("svg", "dxf") for p in attempt.glob(f"drawing-*.{kind}")]
+                names += [p.name for kind in ("svg", "dxf", "dwg") for p in attempt.glob(f"drawing-*.{kind}")]
                 names += [p.name for p in attempt.glob("drawings-*.png")]  # many large sheets need several pictures
                 names += [p.name for p in attempt.glob("clashes.bcf")]  # allowed clashes (max > 0) still get issues
                 accepted = snapshot(attempt, names)

@@ -1,7 +1,7 @@
 """Every drawing-*.svg of a job also as a DXF file, to work on in CAD. A plan, an elevation or a section is drawn at real size in mm in model
 space, where it is in the model (a plan at the model's x and y, the others at their heights), with its title block on a layout that shows it at
 the sheet's scale. Sheets without a scale (isometrics, the schedule, the equipment list) are drawn in the size of their paper. Lines, filled areas and words
-have named layers, and words stay words. What a white part of the sheet covers is cut away, since a DXF has no white paint.
+have named layers, words stay words, and what is round is a circle or an arc. What a white part of the sheet covers is cut away, since a DXF has no white paint.
 
 The verifier reads the files back in blender/dxfcheck.py, which shares no code with this."""
 import json
@@ -241,6 +241,55 @@ def _way(e):
     raise ValueError(f"words with {turn.group(1)} can't be written as DXF")
 
 
+# ---- round lines
+
+STEP = math.radians(16)  # between two points of an arc, at most: what turns more at a point has a corner there
+SAG = 0.025  # mm of paper between a true arc and the straight pieces it replaces, at most
+
+
+def _round(p):
+    """(middle, radius) of the circle through points that turn one way in small steps, or None."""
+    a, b, c = p[0], p[len(p) // 2], p[-1]
+    if np.linalg.norm(c - a) < 1e-6:  # all the way round
+        c = p[3 * len(p) // 4]
+    m = 2 * np.array([b - a, c - a])
+    if abs(np.linalg.det(m)) < 1e-9:
+        return None
+    mid = np.linalg.solve(m, [b @ b - a @ a, c @ c - a @ a])
+    r = float(np.linalg.norm(a - mid))
+    turn = np.unwrap(np.arctan2(p[:, 1] - mid[1], p[:, 0] - mid[0]))
+    steps = np.diff(turn)
+    if np.abs(np.linalg.norm(p - mid, axis=1) - r).max() > 0.004 or np.abs(steps).max() > STEP or not (np.all(steps > 0) or np.all(steps < 0)):
+        return None
+    return (mid, r, float(turn[-1] - turn[0])) if r * (1 - math.cos(np.abs(steps).max() / 2)) <= SAG else None
+
+
+def rounded(points, closed):
+    """An outline on paper with its arcs as arcs: {"circle": (middle, radius) or None, "points", "bulges"}; a bulge is the tangent of a quarter of the
+    turn from its point to the next, as DXF has it."""
+    pts = np.asarray(points, float)
+    if closed and len(pts) >= 12:
+        whole = _round(np.vstack([pts, pts[:1]]))
+        if whole and abs(abs(whole[2]) - 2 * math.pi) < 1e-3:
+            return {"circle": whole[:2], "points": pts, "bulges": np.zeros(len(pts))}
+    line = np.vstack([pts, pts[:1]]) if closed else pts
+    keep, bulges, i = [], [], 0
+    while i < len(line) - 1:
+        best, j = None, i + 5
+        while j < len(line):
+            got = _round(line[i:j + 1])
+            if got is None or abs(got[2]) > 1.9 * math.pi:
+                break
+            best, j = (j, got[2]), j + 1
+        keep.append(line[i])
+        bulges.append(math.tan(best[1] / 4) if best and abs(best[1]) > 0.2 else 0.0)
+        i = best[0] if bulges[-1] else i + 1
+    if not closed:
+        keep.append(line[-1])
+        bulges.append(0.0)
+    return {"circle": None, "points": np.array(keep), "bulges": np.array(bulges)}
+
+
 # ---- writing the file
 
 class _Out:
@@ -263,7 +312,13 @@ class _Out:
                 self.doc.linetypes.add(name, [sum(sizes), *(v * (-1) ** i for i, v in enumerate(sizes))], description="Above the cut")
             attribs.update(linetype=name, flags=128)  # the dashes run on round its corners
         for points, closed in _seen(item["points"], item["closed"], item["white"]):
-            self.space.add_lwpolyline(self.place(points), close=closed, dxfattribs=attribs)
+            shape = rounded(points, closed)
+            if shape["circle"]:
+                mid, r = shape["circle"]
+                self.space.add_circle(self.place(mid[None])[0], r * self.scale, dxfattribs={k: v for k, v in attribs.items() if k != "flags"})
+                continue
+            at = self.place(shape["points"])  # paper runs down and CAD up, so an arc turns the other way
+            self.space.add_lwpolyline([(x, y, -b) for (x, y), b in zip(at, shape["bulges"])], format="xyb", close=closed, dxfattribs=attribs)
 
     def area(self, item):
         area = item["area"]

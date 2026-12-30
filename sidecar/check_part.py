@@ -335,6 +335,17 @@ def holes(features, bores):
     return rows, problems
 
 
+def meshes(folder, outputs, shapes):
+    """The GLB and 3MF files against the solids of the STEP file, cut into triangles here."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
+    import meshcheck
+
+    def triangles(s):
+        points, faces = s.tessellate(0.02, 0.1)
+        return np.array([(p.X, p.Y, p.Z) for p in points]), np.array(faces)
+    return meshcheck.files(folder, outputs, shapes, triangles)
+
+
 def check(job, step, made):
     """{"status", "failed", "checks": {name: {"ok", "problems", ...}}, "measured", "holes"} of the STEP file against its job (in plain numbers)."""
     rng, checks, features = np.random.default_rng(SEED), {}, job["features"]
@@ -401,6 +412,8 @@ def check(job, step, made):
     if job["outputs"].get("drawing"):
         for name, (problems, more) in drawing(job, s, step.parent).items():
             told(name, problems, **more)
+    for name, (problems, more) in meshes(step.parent, job["outputs"], {job["part"]["name"]: s}).items():
+        told(name, problems, **more)
     failed = [k for k, c in checks.items() if not c["ok"]]
     return {"status": "FAIL" if failed else "PASS", "failed": failed, "checks": checks, "measured": measured, "holes": rows}
 

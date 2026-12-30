@@ -60,3 +60,13 @@ def test_the_drive_set_is_made_checked_and_drawn(runs):
     assert out["status"] == "verified", out
     rows = list(csv.DictReader(open(out["files"]["parts.csv"], encoding="utf-8")))
     assert out["measured"]["items"] == 22 == sum(int(r["Qty"]) for r in rows) and len(rows) == 10
+
+
+def test_an_assembly_goes_out_for_a_browser_and_for_printing(runs):
+    job = copy.deepcopy(UNIT)
+    job["outputs"] = {"model": "bearing-unit.step", "glb": True, "3mf": True}
+    out = supervisor.run_job(job)
+    assert out["status"] == "verified", out
+    assert {"glb", "3mf"} <= set(out["checks_passed"]) and {"bearing-unit.glb", "bearing-unit.3mf"} <= set(out["files"])
+    said = json.loads((runs / job["job_id"] / "verified" / "evidence.json").read_text(encoding="utf-8"))["checks"]
+    assert said["glb"]["things"] == said["3mf"]["bodies"] == 25

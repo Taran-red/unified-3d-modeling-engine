@@ -175,6 +175,10 @@ Each can come with its **dimensioned workshop drawing** (views, sections, hole n
 program measures every mate in that file, looks for clashes, and checks that every screw sits far enough in its thread or nut. The sheet has views, sections, the items drawn apart with numbers, and a parts list; it is
 read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on about 100 random ones.
 
+**New: loads, pressure drop and more file types.** A job can work out its steel frame under loads (stress, buckling, deflection, foundation loads) and the pressure lost in its lines of pipe. The checker doesn't trust the solver: it
+proves that all forces balance and that the bars bend the way those forces bend them. Models also come as GLB for a web browser, pipe lines as PCF, parts and assemblies as 3MF, and drawings as DWG when a converter is installed.
+First checks only: an engineer has to approve the result.
+
 **New: flow diagrams.** Process flow diagrams and block diagrams with numbered streams and a stream table, as PDF, PNG, SVG and DXF. A diagram whose flows don't add up is refused. A second program reads the finished sheet back,
 and a plant model can be held against its diagram. About 350 random plants came out right, and 707 faults planted on 80 more were all found; against 1,500 random models a missing line or a stream moved to other equipment was named every time.
 
@@ -210,9 +214,10 @@ far: a typed steel column.
   an arch, a diagonal bar or separate parts can only be moved.
 - Another storey: on top only, a copy of the top storey, one per job. The stair up to it is a step of its own. Walls that run up into the roof in one piece, a flat
   roof between parapets and a top storey without a floor slab are refused. Whether the walls and foundations below carry another storey is not checked.
-- Structural design: no loads, strengths or connections. A beam end that rests on nothing is mentioned, not judged. Steel by
+- Structural design: steel columns, beams and braces can be worked out under given loads, as a first check that an engineer has to approve. Connections, plates, slabs, foundations, haunches,
+  sway of the whole frame, earthquakes, fatigue and load combinations are not. A beam end that rests on nothing is mentioned, not judged. Steel by
   name is HEA, HEB and IPE; other series need their sizes.
-- Pipe design: no pressure, flow, stress or insulation, and no slope, gaskets or bolts. A run
+- Pipe design: pressure drop for liquids only, one line at a time with its branches; no gas or steam, no stress or insulation, and no slope, gaskets or bolts. A run
   goes where the job sends it. When it runs into something the check fails and suggests `via` moves that go round, square to the axes only;
   it knows nothing of doors and walkways, and changes nothing by itself.
   Bends are 90° or 45°; tees leave square only. A reducer goes on a nozzle; a line can't change size halfway or at an open end. Valves
@@ -221,8 +226,8 @@ far: a typed steel column.
   simple posts, hung clamps and wall brackets at a set spacing, on level pipe only: their strength isn't calculated, risers get none, and there are no
   guides, anchors or shared frames. Plans, elevations and sections name every line and valve they show and give the heights of level pipe, but no lengths (the isometrics
   have them). Pipes from another tool's file are drawn, but not named.
-- Drawings come as DXF for CAD, not DWG. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions; curves are short straight
-  pieces, there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
+- Drawings come as DXF for CAD. DWG needs a converter that you install yourself; the step was tested with a stand-in, not with a real converter. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions;
+  there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
 - Machine parts: drawings give all sizes of extruded shapes, turned shapes, holes, rounded and cut-off edges; for lofts, sweeps, arcs in a path and corners that later cuts leave, the sheet says that sizes are left out. No detail views, no form and position tolerances. On a few odd parts, where shapes poke through each other, the CAD kernel draws a hidden line as visible: the check then stops the job. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
   a rounding has one radius, a loft is straight between two shapes, a sweep is a round bar. How deep an edge is cut that an earlier rounding made can't be measured, and the result says so. Under the rim
   of a shell that opens through a slanting face the wall may be thicker than asked for. Strength isn't calculated.
@@ -244,7 +249,8 @@ far: a typed steel column.
 - Watching the model being built live in an open Blender window.
 - Your own title-block template, or paper other than A4 to A0 (US Letter, for example). Spaces too
   small on paper for a readable number get no dimension, and neither do openings in walls that are neither straight nor round. The schedule's columns and marks (D1, W1) are fixed, and the marks aren't written into the model.
-- Strength of anything: steel halls, beams, foundations, floors and pits have the sizes you give them, and nobody has calculated whether they hold. The skin of a hall
+- PCF files are written, not read back in as pipes, and none was opened in another piping program. They have no gaskets, bolts, welds or gauges.
+- Strength without being asked: steel halls, beams, foundations, floors and pits have the sizes you give them, and unless the job has a `strength` case nobody has calculated whether they hold. The skin of a hall
   has flat panels and box or I sections: no Z or C purlins, gutters or flashings.
 - Floors: joints run along X and Y only, with none round columns, and pits have square corners, a level base and no covers, sumps or ladders. Plans name pits and bunds but don't give the distance to
   them or to the joints, and the foundation plan leaves them out.
@@ -413,7 +419,7 @@ prove it. Lengths in a job are millimetres. This one (it passes `check_job`) mak
 | Part | What you can use |
 |---|---|
 | Features (`op`) | `new_project`, `open_model`, `wall`, `slab`, `opening`, `slab_opening`, `column`, `beam`, `stair`, `ramp`, `railing`, `roof`, `dormer`, `roof_window`, `pipe`, `move_wall`, `remove_wall`, `split_room`, `change_opening`, `add_storey`, `insert_step`, `insert_assembly`, `place`, `pset`, `remove`, `api` (any checked `ifcopenshell.api` call), and the loops `repeat` and `grid` |
-| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
+| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `glb` (3D for a web browser), `pcf` (a file per line of pipe), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD, and DWG through a converter you install; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
 | Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `pid`, `flow_diagram`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
 
 The complete format, with every field, unit rule and the run, read, fix loop, is in the main skill:
@@ -437,6 +443,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | Skill | Covers |
 |---|---|
 | `unified-3d-modeling-engine` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
+| `strength-and-pressure` | Steel frames under loads and pressure drop in pipes: the job, what is counted, what an engineer still has to approve |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
 | `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |

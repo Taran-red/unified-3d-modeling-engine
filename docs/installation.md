@@ -97,6 +97,7 @@ All settings are environment variables, set in the shell or in the MCP client's 
 |---|---|---|
 | `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (macOS and Linux: see above) | Blender executable |
 | `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | Browser used to render drawings to PNG/PDF |
+| `UNIFIED_3D_DWG_CONVERTER` | ODA File Converter in its usual folder, or `dxf2dwg` and `dwg2dxf` on the PATH | Optional program that turns drawings into DWG |
 | `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
 | `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
 

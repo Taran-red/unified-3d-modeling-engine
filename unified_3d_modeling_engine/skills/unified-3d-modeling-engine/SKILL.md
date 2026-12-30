@@ -204,7 +204,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     larger `spacing_mm`, which is a warning when it is more than the table's. A nozzle or tee counts as holding its end. Say that their
     sizes are rules of thumb and that loads, expansion and fixings are the engineer's.
     Keep free space with `validation.clearance`. Sizes and routes are the user's; say that this checks fit and connection, not
-    pressure, flow, stress or the strength of supports. Examples:
+    stress or the strength of supports; a `flow` on the pipe works out its pressure drop (skill `strength-and-pressure`). Examples:
     `jobs/examples/demo-plant-room-r1.json`, `demo-plant-room-r2.json` with reducers, `demo-plant-room-r3.json` with valves, `demo-plant-room-r4.json` with holes cut by the pipes, `demo-plant-room-r5.json` with a diagonal, `demo-plant-room-r6.json` with supports, and `demo-plant-room-r7.json` round two columns.
   Not covered: butterfly and safety valves, control valves smaller than their line, a change of size halfway along a line or at an open end, supports on risers, pipe guides and anchors, sloping pipes, insulation, beams rolled about their own line, curved or notched over a support, spiral and winding stairs, curved ramps, handrails fixed to walls, other railing styles, dormers in roofs made of layers or wider than their slope, eyebrow and hipped dormers, wings with another pitch or eaves height,
   curved slabs and walls curved in height. Say so rather than faking them.
@@ -251,7 +251,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   "column": "HEA400", "rafter": "IPE450", "eaves_beam": "HEA160", "brace": {"shape": "pipe", "diameter_mm": 114.3, "wall_mm": 5}, "material": "S355"}` makes portal frames with haunches
   and base plates, eaves beams, and braces in the first and last bay (`braced_bays` for others, `bays_mm` for uneven ones). `at_mm` is the middle of the first column; the hall runs along +X
   (`direction_deg`) with its span to the left of that. Put `grid_lines` with the same span and bays under it. Clear width is one column depth less than the span, and clear height is
-  under the haunch: the `steel_halls` check gives both, with the steel's weight, so compare them with what the user needs inside. **Nothing is calculated for strength**: the
+  under the haunch: the `steel_halls` check gives both, with the steel's weight, so compare them with what the user needs inside. **Nothing is calculated for strength** unless the job has a `strength` case (skill `strength-and-pressure`): the
   sections are the user's or your guess, so say so. Example: `jobs/examples/demo-hall-r1.json`.
 - **The skin of a hall** (`hall_cladding`): purlins, rails, gable posts, roof and wall panels and framed openings for a `steel_hall` of the same job, in one step.
   `{"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}, "rail": {...}, "post": "IPE300", "roof_mm": 100, "wall_mm": 80,
@@ -331,10 +331,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     came from a STEP file goes out as that exact solid, small and with true curves, when its file is one of this job's `dependencies` (add the
     file again when a later job exports the model) and nothing is cut out of it. Other faceted parts go out as triangles and
     make big files (a filleted tank: ~30 MB); say so.
+  - `glb: true`: the model as `<model>.glb` for a web browser. `pcf: true`: every line of pipe as a PCF file for isometric and fabrication programs.
   - `drawings: true` (or `{"views": ["plans", "elevations", "sections"], "scale": 50}`, default all at 1:100): one
     true-scale SVG per view (`drawing-plan-level-1.svg`, `drawing-south-elevation.svg`, ...), `drawings.png` (every
     view on one sheet; many large sheets go on in `drawings-2.png`, ...: look at those too), `drawings.pdf` (one page per view, at scale) and a DXF per sheet for AutoCAD and other CAD programs
-    (`drawing-plan-level-1.dxf`: real size in mm, named layers, text as text, title block on a layout; no DWG, and
+    (`drawing-plan-level-1.dxf`: real size in mm, named layers, text as text, circles and arcs as such, title block on a layout; `"dwg": true` adds DWG when the user has a converter installed, and
     dimensions there are plain lines and text; what is seen beyond the cut is all on the layer *Outlines*). Plans come per storey with room names and
     areas; elevations are named for the compass side they show (`drawing-north-east-elevation.svg` when the model
     is turned). The model's TrueNorth is read: set it on a new model with `new_project.true_north_deg` (degrees

@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, elecjob, flowjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
+from . import asmjob, dwg, elecjob, flowjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -573,6 +573,9 @@ def _unbuildable_pipe(f, parameters, pipes):
     twice = sorted({v["name"] for v in f.get("valves", []) if [w["name"] for w in f["valves"]].count(v["name"]) > 1})
     if twice:
         return f"valves: {twice[0]} twice; give each valve its own name"
+    blind = [v["name"] for v in f.get("valves", []) if v["kind"] == "control" and "kv" not in v]
+    if "flow" in f and blind:
+        return f"{blind[0]}: what a control valve loses depends on its make, so give its kv, or leave out the pipe's flow"
     margin = n(f["hole_margin_mm"]) if "hole_margin_mm" in f else None
     if margin is not None and not 0 <= margin <= 300:
         return f"hole_margin_mm must be 0 to 300, not {margin:g}: the free space all round the pipe in the holes cut for it"
@@ -741,8 +744,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
             return expanded, problems
         expanded = {**expanded, "features": features}
     if looped:
-        return expanded, [_relabel(p, origins) for p in _rules(expanded)]
-    return expanded, _rules(expanded)
+        return expanded, [_relabel(p, origins) for p in _rules(expanded)] + _strength(expanded)
+    return expanded, _rules(expanded) + _strength(expanded)
 
 
 def check(job) -> list[str]:
@@ -753,6 +756,7 @@ def check(job) -> list[str]:
 def report(job, show_expanded=False) -> dict:
     """check_job's answer: the problems, and for a job with loops how many features it expands to."""
     expanded, problems = prepare(job)
+    problems = problems or dwg.problems(expanded)  # what this computer lacks
     out = {"problems": problems}
     if expanded is not None and job.get("document_type") == "flow_diagram":
         if not problems and (left := flowjob.balance(expanded)[1]):
@@ -767,6 +771,19 @@ def report(job, show_expanded=False) -> dict:
         if show_expanded:
             out["expanded_features"] = expanded["features"]
     return out
+
+
+STEEL = {"column", "beam", "pipe_rack", "platform", "steel_hall", "hall_cladding"}
+
+
+def _strength(job) -> list[str]:
+    """What is wrong with the job's strength cases; whether the names in them exist shows in the run."""
+    cases, problems = job.get("strength", []), []
+    names = [c["name"] for c in cases]
+    problems += [f"strength: two cases are called '{n}'" for n in dict.fromkeys(names) if names.count(n) > 1]
+    if cases and not job["dependencies"] and not any(f["op"] in STEEL for f in job["features"]):
+        problems.append("strength: the job makes no columns or beams to work out")
+    return problems
 
 
 def _rules(job) -> list[str]:
@@ -793,6 +810,15 @@ def _rules(job) -> list[str]:
     problems += [f"outputs.drawings.pid: {p}" for p in pidasked.problems(asked.get("pid") if isinstance(asked, dict) else None, features)]
     if (job.get("validation") or {}).get("pid") and not any(f["op"] == "pipe" for f in features):
         problems.append("validation.pid is compared with the lines of the job's pipe features, and it has no pipe")
+    if job["outputs"].get("pcf"):
+        lines, files = [f["name"] for f in features if f["op"] == "pipe"], {}
+        if not lines:
+            problems.append("outputs.pcf writes a file for each pipe of the job, and it has none")
+        name_of = _shapes("pcf").file_name
+        for line in lines:
+            other = files.setdefault(name_of(line).lower(), line)
+            if other != line:
+                problems.append(f"outputs.pcf: the lines {other} and {line} would both be {name_of(other)}: give them names that differ in letters or digits")
     lists = job["outputs"].get("lists", {})
     said = _shapes("linelist").problem([{"name": f["name"], "size": f["size"], "data": f.get("data", {})} for f in features if f["op"] == "pipe"],
                                        **{k: lists[v] for k, v in (("fmt", "line_tag"), ("first", "first_number")) if v in lists})

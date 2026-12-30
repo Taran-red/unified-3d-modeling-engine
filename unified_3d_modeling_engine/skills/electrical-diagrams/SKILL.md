@@ -25,6 +25,8 @@ if the user wants typical values to start with, say in your answer that they are
  "outputs": {"drawing": true}}
 ```
 
+`"dwg": true` in `outputs` turns every sheet's DXF into DWG too, when the user has a converter installed.
+
 ## Supply and control
 - `supply`: three phases and a protective conductor; `"neutral": true` when the supply has one. Its cable's `cores` count the protective one.
 - `control` is needed as soon as a feeder has a starter. `source`: `transformer` (from two phases), `power_supply` (DC), or `phase` (L1 and neutral as they come: needs the neutral, no `fuse_a`).

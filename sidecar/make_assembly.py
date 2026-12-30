@@ -258,6 +258,10 @@ def put(job, folder):
             raise ValueError(f"{step['name']}: {exc}") from exc
         items.update({i.name: i for i in new})
     write(job["assembly"]["name"], items.values(), folder / job["outputs"]["model"])
+    if job["outputs"].get("glb") or job["outputs"].get("3mf"):
+        import threemf
+        from build123d import Location
+        threemf.out(folder, job["outputs"], {i.name: (i.of, i.part.shape.moved(Location(i.place()))) for i in items.values()})
     out = draw(job, folder, items.values(), parts) if job["outputs"].get("drawing") else {}
     return {**out, "items": [{"name": i.name, "of": i.of, "turn": i.turn.tolist(), "move": i.move.tolist(), "free": None if i.free is None else i.free.tolist()} for i in items.values()]}
 

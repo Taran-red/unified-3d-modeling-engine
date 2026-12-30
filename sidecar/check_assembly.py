@@ -537,6 +537,8 @@ def check(job, folder):
         measured["centre_mm"] = [round(sum(m * getattr(c, k)() for m, c in middles) / total, 3) for k in "XYZ"]
     if job.get("validation"):
         told("asked", asked(job["validation"], items, measured, rows))
+    for name, (problems, more) in check_part.meshes(folder, job["outputs"], {i.name: Compound(i.shape) for i in there}).items():
+        told(name, problems, **more)
     return done()
 
 

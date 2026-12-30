@@ -35,7 +35,7 @@ def on_paper(s):
 def check(folder, job):
     out = elecdrawing.check(folder, job)
     asked = job["outputs"]["drawing"].get("title_block", {}) if isinstance(job["outputs"]["drawing"], dict) else {}
-    block, sheet, picture, dxf, titles = [], [], [], [], {}
+    block, sheet, files, titles = [], [], {}, {}
     for file in sorted(folder.glob("drawing-*.svg")):
         root = minidom.parse(str(file)).documentElement
         s = elecdrawing.Sheet(file.name, root)
@@ -46,9 +46,9 @@ def check(folder, job):
         titles[title] = s.number
         sheet += [f"sheet {s.number}: {p}" for p in drawcheck.sheet_problems(root, "A3")]
         got = sheetcheck.files(file, root, *on_paper(s), None, "diagram's")
-        picture += [f"sheet {s.number}: {p}" for p in got["drawing_picture"][0]]
-        dxf += [f"sheet {s.number}: {p}" for p in got["drawing_dxf"][0]]
-    return out | {"title_block": (block, {}), "sheet": (sheet, {"paper": "A3"}), "drawing_picture": (picture, {}), "drawing_dxf": (dxf, {})}
+        for k, (problems, _) in got.items():  # drawing_picture, drawing_dxf, and drawing_dwg when it is asked for
+            files.setdefault(k, ([], {}))[0].extend(f"sheet {s.number}: {p}" for p in problems)
+    return out | {"title_block": (block, {}), "sheet": (sheet, {"paper": "A3"})} | files
 
 
 def main(folder):

@@ -3,7 +3,7 @@ itself stays in the job, before its pipes, so the verifier can measure them agai
 import math
 
 WAYS = {0: ("-x", "+x"), 90: ("-y", "+y"), 180: ("+x", "-x"), 270: ("+y", "-y")}  # the way the ends point, by the way the rack runs
-PASSED = ("as", "material", "wall_mm", "valves", "hole_margin_mm", "data")
+PASSED = ("as", "material", "wall_mm", "valves", "hole_margin_mm", "data", "flow")
 
 
 def lay(f, rack, made, number, modules):

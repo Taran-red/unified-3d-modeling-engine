@@ -5,9 +5,10 @@ import json
 import sys
 
 import pytest
+from test_dwg import converter
 from test_elec_rules import JOB, random_panel
 
-from unified_3d_modeling_engine import schema, state, supervisor, warm
+from unified_3d_modeling_engine import dwg, schema, state, supervisor, warm
 from unified_3d_modeling_engine.state import ROOT
 
 sys.path[:0] = [str(ROOT / "sidecar")]
@@ -54,6 +55,42 @@ def test_what_is_changed_after_drawing_is_found(runs, tmp_path, file, old, new, 
     assert old in text
     (tmp_path / file).write_text(text.replace(old, new, 1), encoding="utf-8")
     assert check_electrical.check(tmp_path, EXAMPLE)[check][0]
+
+
+def test_every_sheet_also_comes_as_dwg_and_is_read_back(runs, tmp_path, monkeypatch):
+    tool = converter(tmp_path, "oda")  # a stand-in that only copies
+    monkeypatch.setattr(dwg, "find", lambda: tool)
+    job = {**random_panel(902), "job_id": "t-panel-dwg-r1"}
+    job["outputs"] = {**job["outputs"], "dwg": True}
+    out = supervisor.run_job(copy.deepcopy(job))
+    assert out["status"] == "verified", out
+    assert set(out["checks_passed"]) == CHECKS | {"drawing_dwg"}
+    names = {p.name for p in (runs / job["job_id"] / "verified").iterdir()}
+    sheets = {n[:-4] for n in names if n.startswith("drawing-") and n.endswith(".svg")}
+    assert len(sheets) > 3 and {f"{n}.dwg" for n in sheets} <= names
+
+
+def test_a_dwg_that_is_missing_or_says_something_else_is_found(runs, tmp_path):
+    src = runs / EXAMPLE["job_id"] / "verified"
+    if not src.is_dir():
+        supervisor.run_job(copy.deepcopy(EXAMPLE))
+    for p in src.iterdir():
+        if p.is_file():
+            (tmp_path / p.name).write_bytes(p.read_bytes())
+    job = copy.deepcopy(EXAMPLE)
+    job["outputs"]["dwg"] = True
+    (tmp_path / "job.json").write_text(json.dumps(job), encoding="utf-8")
+    back = tmp_path / dwg.BACK
+    back.mkdir()
+    for p in list(tmp_path.glob("drawing-*.dxf")):
+        (back / p.name).write_bytes(p.read_bytes())
+        p.with_suffix(".dwg").write_bytes(p.read_bytes())
+    assert check_electrical.check(tmp_path, job)["drawing_dwg"][0] == []
+    turned = back / "drawing-control-1.dxf"
+    turned.write_text(turned.read_text(encoding="utf-8").replace("Overload", "Overlord", 1), encoding="utf-8")
+    (tmp_path / "drawing-power-1.dwg").unlink()
+    said = " ".join(check_electrical.check(tmp_path, job)["drawing_dwg"][0])
+    assert "Overlo" in said and "drawing-power-1.dwg" in said
 
 
 def test_a_word_that_vanished_from_the_picture_or_stands_on_black_is_found(runs, tmp_path):
