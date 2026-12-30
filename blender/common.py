@@ -219,6 +219,29 @@ def enable_bonsai():
     return mod
 
 
+def keep_solids():
+    """Bonsai is given an element once for every shape in a context, and keeps the last one. In a file with the axis and the solid of a wall in
+    one context that was a matter of luck: the threads finish in any order. Here an outline never takes the place of a solid."""
+    from bonsai.bim import import_ifc
+    usual = import_ifc.IfcImporter.create_product
+    if getattr(usual, "keeps_solids", False):
+        return
+
+    def create_product(self, element, shape=None, mesh=None):
+        if shape is not None and element is not None:
+            solid = self.__dict__.setdefault("_solid_of", {})
+            if len(shape.geometry.faces):
+                solid[element.id()] = None
+            elif element.id() in solid:
+                return solid[element.id()]
+        made = usual(self, element, shape, mesh)
+        if shape is not None and element is not None and element.id() in solid:
+            solid[element.id()] = made
+        return made
+    create_product.keeps_solids = True
+    import_ifc.IfcImporter.create_product = create_product
+
+
 def load_model(path):
     """The model through Bonsai in an emptied scene: {entity id: object}. Bonsai's usual geometry engine leaves out solids made by cutting one
     from another (a vessel's shell), without a word; the exact one, which everything else here measures with, doesn't."""
@@ -226,6 +249,7 @@ def load_model(path):
     for o in list(bpy.data.objects):  # the startup scene: cube, light, camera
         bpy.data.objects.remove(o, do_unlink=True)
     enable_bonsai()
+    keep_solids()
     bpy.context.scene.BIMProjectProperties.geometry_library = "opencascade"
     bpy.ops.bim.load_project(filepath=str(path), should_start_fresh_session=False)  # a fresh session would forget the engine
     linked = ((o, getattr(o, "BIMObjectProperties", None)) for o in bpy.data.objects)
@@ -237,10 +261,10 @@ def partly(shown, real):
     import numpy as np
     (a, f), (b, g) = shown, real
     if not len(f):
-        return "nothing of it"
+        return "no surface of it"
     area = [float(np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum()) for v, t in (shown, real)]
     if area[0] < 0.9 * area[1]:
-        return f"{100 * area[0] / area[1]:.0f}% of its surface"
+        return f"only {100 * area[0] / area[1]:.0f}% of its surface"
     a, b = a[np.unique(f)], b[np.unique(g)]
     off = max(np.abs(a.min(0) - b.min(0)).max(), np.abs(a.max(0) - b.max(0)).max())
     return f"it, {off:.0f} mm short at one end" if off > max(5.0, 0.03 * float(np.ptp(b, axis=0).max())) else None
