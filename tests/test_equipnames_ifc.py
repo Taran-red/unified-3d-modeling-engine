@@ -208,3 +208,17 @@ def test_a_shape_wholly_below_the_cut_stays_whole():
     verts, faces = drum(24, r=500, h=1000)
     shape = equipnames._shape((verts - [0, 0, 2000])[np.array(faces)], lambda q: (q[0] / 100, q[1] / 100), 0.0)
     assert abs(shape.area - 12 * np.sin(np.pi / 12) * 25) < 0.05
+
+
+def test_a_name_inside_a_hollow_skirt_is_as_near_as_the_check_wants():
+    """A silo cut through its skirt, 1:100: rings of 14.2 to 15.8 mm and, in the middle, the end of its cone."""
+    shapely = pytest.importorskip("shapely")
+    ring = lambda a, b: shapely.Point(0, 0).buffer(b, 32).difference(shapely.Point(0, 0).buffer(a, 32))  # noqa: E731
+    shape = shapely.union(ring(1.43, 3.45), ring(14.2, 15.8))
+    circles = [np.array(shapely.Point(0, 0).buffer(r, 32).exterior.coords) for r in (1.43, 3.45, 14.2, 14.94, 15.0, 15.8)]
+    run = {"text": "S-1", "guid": "s", "line": "s", "straights": [], "spots": [], "boxes": [(-15.33, -15.79, 15.69, 14.91)], "on": (1.71, -0.78), "within": True,
+           "body": shape.intersection(shapely.box(-15.33, -15.79, 15.69, 14.91)), "shape": shape}  # the box around what shows of it, as measured on a real one
+    t = pipeplan.place([run], [], [(tuple(a), tuple(b)) for c in circles for a, b in zip(c, c[1:])], [])[0]
+    half = pipeplan.wide("S-1") / 2
+    middle = shapely.LineString([(t["at"][0] - half, t["at"][1]), (t["at"][0] + half, t["at"][1])])
+    assert t["leader"] or middle.distance(shape) <= pk.BESIDE / 2, t
