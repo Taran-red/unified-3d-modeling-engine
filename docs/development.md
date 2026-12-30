@@ -14,6 +14,9 @@
 | `blender_mcp/render.py` | Drawings to PNG/PDF through headless Edge/Chrome |
 | `blender_mcp/renders.py`, `blender/present.py` | Presentation renders: the background process and its folder (`runs/<job_id>/renders/`), and the scene Blender renders. The tests start no Blender: after a change, make one `draft` by hand |
 | `blender_mcp/dxf.py` | Drawings to DXF, with `ezdxf` (installed by build123d) and `shapely` (by IfcOpenShell) |
+| `blender_mcp/dwg.py` | DXF to DWG and back through a converter the user has installed |
+| `blender/frames.py`, `blender/strength.py` | Steel frames under loads: the solver in plain numbers, and the members taken from the model. `blender/strengthcheck.py` proves the answer |
+| `blender/pressure.py`, `blender/pcf.py`, `blender/glb.py` | Pressure drop, PCF and GLB, each with its own checker (`pressurecheck.py`, `pcfcheck.py`, `meshcheck.py`) |
 | `blender_mcp/skill_index.py` | Skill catalogue, served text, API checks |
 | `blender_mcp/skills/` | The skills (`blender-mcp` is the main one) |
 | `blender_mcp/data/ifcopenshell-api.json` | Every `ifcopenshell.api` function and argument in the supported Blender |

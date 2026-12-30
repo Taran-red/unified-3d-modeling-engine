@@ -353,7 +353,7 @@ files in [samples/](../samples)).
 - **A mezzanine floor** is a wide platform: `span_mm` is the most between rows of columns (6000 unless given), `bay_mm` between columns along it, `joists_mm` between joists.
 - The `platforms` check measures all of it from the finished file, and fails when anything stands where people climb a ladder. Something that hangs less than 2 m over the deck is a warning.
 - **Sizes only**: nobody has calculated whether the steel, deck or railing holds, or is braced enough. The sections come from you.
-- Example: `jobs/examples/demo-platform-r1.json`.
+- Examples: `jobs/examples/demo-platform-r1.json`, and `demo-platform-r2.json` worked out under loads.
 
 ### Foundations
 ```json
@@ -518,7 +518,15 @@ near the building? By default it only warns (`warnings` in the result, and the p
   title block and notes are on a layout that shows the drawing at the sheet's scale. Isometrics and the schedule are drawn in the size
   of their paper. What a plan or section cuts, the dimensions, names, tags and the title block have a layer for each kind; everything seen beyond the cut,
   and nearly all of an elevation, is on one layer, *Outlines*. Lines keep their weights, and words
-  are text you can edit. Dimensions are lines and text, not linked to what they measure.
+  are text you can edit; circles and arcs are true ones. Dimensions are lines and text, not linked to what they measure.
+- **DWG**: `"dwg": true` in `outputs` adds each drawing as `drawing-*.dwg`. It needs a converter you install yourself: ODA File Converter (free, not open source) or LibreDWG's
+  `dxf2dwg` and `dwg2dxf`. Without one the job is refused before it starts. Every DWG is converted back and compared with its sheet like the DXF.
+- **GLB**: `"glb": true` writes the model for web browsers and 3D viewers, with names and colours. Parts and assemblies have it too, and `"3mf": true` for 3D printing.
+- **PCF**: `"pcf": true` writes a file per line of pipe for isometric and fabrication programs: pipe, bends, tees, reducers, flanges and valves with their places, sizes and material. No gaskets, bolts, welds or
+  gauges. The files were read back by a separate reader, but not opened in another piping program.
+- **Strength of steel**: `strength` beside `features` works out columns, beams and braces under loads: `strength.csv` and `support_loads.csv`. The check proves the answer without solving again: the forces balance
+  at every joint, and every bar bends as its forces bend it. **A first check: an engineer has to approve it.** What is counted and what isn't: skill `strength-and-pressure`.
+- **Pressure drop**: a `flow` on a pipe gives `pressure_drop.csv`: friction, fittings, valves and height for liquids, worked out again by the check from the measured solids.
 - **Dimensions** (on unless `false`): openings, set-backs, walls and overall sizes around each plan, every room's
   clear sizes inside it (both arms of an L-shaped room), and the width and place of doors between rooms; storey levels, heights and
   the overall width on elevations and sections. Sections are cut through the building's walls, also when something long, like a ramp, stands outside. In millimetres; levels in metres. Outside dimensions run to the outer faces
@@ -604,6 +612,11 @@ Everything is published to `runs/<job_id>/verified/`:
 | `quantities.csv` | `outputs.quantities` |
 | `<name>.step` | `outputs.step` |
 | `drawing-*.svg`, `drawings.png` (many large sheets go on in `drawings-2.png`, ...), `drawings.pdf`, `drawing-*.dxf` | `outputs.drawings` |
+| `drawing-*.dwg` | `outputs.dwg`, with a converter installed |
+| `<model>.glb`, `<model>.3mf` | `outputs.glb`; `outputs.3mf` (parts and assemblies) |
+| `<line>.pcf` | `outputs.pcf` |
+| `strength.csv`, `support_loads.csv` | The job has `strength` cases |
+| `pressure_drop.csv` | A pipe has a `flow` |
 | `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges, gaskets, bolts |
 | `schedule.csv` | With drawings, when the model has doors or windows |
 | `footings.csv` | With a foundation plan: mark, sizes, top, quantity and concrete of the footings |

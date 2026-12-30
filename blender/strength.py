@@ -73,13 +73,16 @@ def member(ifc, el):
 
 
 def _touch(a, b):
-    """Does an end of a stop at b (or right beside it)?"""
+    """Does an end of a stop at b (or right beside it)? Bars side by side aren't fastened: one of the same direction has to go on where a ends."""
+    along_it = abs(a["axes"][:, 2] @ b["axes"][:, 2]) > 0.999
     w, d = a["section"]["width"] / 2, a["section"]["depth"] / 2
     grid = np.array([(x, y) for x in np.linspace(-w, w, 7) for y in np.linspace(-d, d, 7)])
     for z in (0.0, a["length"]):
         points = a["start"] + a["axes"] @ np.array([0, 0, z]) + grid @ a["axes"][:, :2].T
         seen = (points - b["start"]) @ b["axes"]
         room = np.maximum(np.abs(seen[:, :2]) - (b["section"]["width"] / 2, b["section"]["depth"] / 2), 0)
+        if along_it and (room.max(1) > 0).all():
+            continue
         along = np.maximum(np.maximum(-seen[:, 2], seen[:, 2] - b["length"]), 0)
         if np.sqrt((room**2).sum(1) + along**2).min() <= GAP:
             return True
@@ -97,14 +100,21 @@ def meeting(members):
             if (boxes[i][0] <= boxes[j][1]).all() and (boxes[j][0] <= boxes[i][1]).all() and (_touch(a, b) or _touch(b, a))]
 
 
+def _called(e):
+    """Its own name and those of all it is part of: a rafter is in a frame, and that in a hall."""
+    while e is not None:
+        yield e.Name or ""
+        e = ue.get_aggregate(e)
+
+
 def chosen(ifc, wanted, of=None):
     """The columns, beams and braces a list of names picks; a name may have * in it, or be that of an assembly."""
-    every = of if of is not None else [e for kind in ("IfcColumn", "IfcBeam", "IfcMember") for e in ifc.by_type(kind)]
+    every = of if of is not None else [e for kind in ("IfcColumn", "IfcBeam", "IfcMember") for e in ifc.by_type(kind) if e.ObjectType != "HAUNCH"]  # those only make a frame stiffer
     if wanted is None:
         return every
     out = []
     for name in wanted:
-        hit = [e for e in every if fnmatch.fnmatchcase(e.Name or "", name) or ((up_ := ue.get_aggregate(e)) and fnmatch.fnmatchcase(up_.Name or "", name))]
+        hit = [e for e in every if any(fnmatch.fnmatchcase(n, name) for n in _called(e))]
         if not hit:
             raise ValueError(f"no column, beam or brace is called {name!r}")
         out += [e for e in hit if e not in out]

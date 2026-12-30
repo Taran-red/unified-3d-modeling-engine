@@ -45,7 +45,7 @@ order. All of it is written from published standards. Not possible here: changin
 | P5 | **Control valves and instruments** | The first parts are done (`control` valves, `stations`, relief valves by orifice letter or own sizes, `gauges` for pressure and temperature on their pipe). Left: a control valve smaller than its line between reducers, drains and vents in a station, relief valves with another outlet class or a closed spring lever, what a relief valve has to pass (never worked out here), its set pressure on the P&ID and in the lists, level and flow instruments in the model, instruments on vessels, ranges in the instrument list, thermowells and siphons; another valve in the same place in one step | A relief valve and a pressure gauge sit on their line in the model, on the P&ID and in the lists | L |
 | P6 | **More equipment from sizes** | The first part is done (`equipment`: end suction pumps, shell and tube exchangers, and machines from simple shapes; `vessel` of kind `column`). Left: vertical and in-line pumps, air coolers, plate and upright exchangers, other nozzle arrangements and two tube passes on one side, reboilers, manholes, ladders and platforms on columns | A column with its reboiler and platforms needs no STEP file | M |
 | P7 | **Isometrics in full** | Done: gaskets and bolts, weld numbers and `welds.csv`, numbered cut pieces, flow arrows, gauges, the line's design data and insulation in a table. Left: how the ends of a cut piece are prepared, spools, field welds told from shop welds, messages ("continued on"), revisions; a long line on several sheets | A line of 30 m with a control valve station gives sheets that a fabricator could check pipe by pipe | L |
-| P8 | **PCF files** | Lines out as PCF, the exchange format of piping programs, and in again | A line goes out and comes back the same to 1 mm | M |
+| P8 | **PCF files, in** | Lines go out as PCF (`outputs.pcf`). Left: reading one back in as pipe steps; gaskets, bolts, welds and gauges in it; a try in a program that reads PCF | A line goes out and comes back the same to 1 mm | M |
 | P9 | **More ways to run pipe** | A fall (1:100), pipe bends of any radius, size changes along the run, lines from sketched paths, 45 degree branches | Each is one entry in a `pipe` step and measured like the rest | L |
 | P10 | **Pipe supports by type** | Shoes, guides, anchors, hangers, riser clamps, on steel, tagged, and steel that is missing under a support named | Every support stands on something, and the list says which type holds what | M |
 | P11 | **Steel, member by member** | Single members between any two points, trimmed, mitred and cut back to each other, plates, gratings with holes for pipes, stairs, ladders and railings on their own; every part of a structure labelled | A structure with two grated decks, two stairs and bracing, with pipes through its gratings | L |
@@ -85,7 +85,7 @@ and speed: 25 items take one to two minutes with a drawing, so a few hundred wou
 | D3 | **Hydraulic and pneumatic diagrams** | Standard symbols, ports and connections, a parts list | A press circuit is drawn and every port is joined or marked closed | M |
 | D4 | **Drafting in 2D** | A DXF drawing from a job (lines, arcs, text, layers, blocks, hatches, dimensions), and changes to a DXF file somebody else made: layers, text, blocks, moved and added parts, two versions compared | A plan from another program is opened, changed and saved with everything else the same | L |
 
-Not possible here: reading or writing DWG, a closed format, without a converter; ask the owner before adding one. DXF opens in the same programs.
+DWG is a closed format: it is written through a converter the user installs (`blender_mcp/dwg.py`). Left: a run with a real one (only a stand-in was tried), and reading DWG files.
 
 ### Factories, warehouses and plants
 
@@ -236,8 +236,12 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   hidden; pipes, dimensions and heights have their place first, so in a crowded view a name is left out with a warning. The list has no weights,
   makers, duties or connections, gives sizes along the model's axes (a turned pump measures larger than it is) and places from the model's
   origin, not from a wall or a grid. No standard for either was read; checklists for plant rooms ask for names on the layout and in a list.
+- Strength of steel: sway of the whole frame (second order) and its critical load, connections, base plates and bolts, haunches, local buckling of thin walls, slabs working with beams, load combinations made from cases, wind and
+  snow from a code, purlins and rails (their cleats aren't modelled, so nothing holds them), a beam that rests on another in the middle of both (only ends are joined), sections other than those `column` and `beam` make, concrete. Tipping sideways is judged for the same bending all along, which is careful.
+  Machine parts under load need a mesher and a finite element program: ask the owner before adding one.
+- Pressure drop: gas, steam and slurry, networks that split and join, pumps' curves, the loss into and out of equipment, makers' own values for fittings and hand valves.
 - DXF files: a layer per kind for what is seen beyond the cut and on elevations too (all on *Outlines* now: the drawing engine joins those lines without saying whose they are),
-  DWG, real dimension objects that follow what they measure, true arcs and circles (now short straight pieces), blocks for doors, valves and the title
+  real dimension objects that follow what they measure, blocks for doors, valves and the title
   block, the user's own layer names, and a look at one in AutoCAD itself (none on this PC: they were read back by ezdxf and by the verifier's own reader, and drawn by ezdxf). The check
   doesn't notice a missing line that has another within 0.3 mm of paper, and a wrong layer only when two kinds end up on the same one.
 - Isometrics: a title block of the user's own, long lines split over several sheets (one that doesn't fit A0 gets none, with a
@@ -264,7 +268,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
 
 Left out on purpose. Don't start these unless the owner asks.
 
-- Structural or pipe design: loads, strength, pressure, flow, stress. An engineer's work; this tool checks geometry.
+- Approving a structure or a pipe system. The owner asked for first checks on 2026-12-30 (`strength`, `flow`); the approval stays an engineer's.
 - Sun studies, and a live view in an open Blender window.
 - Automatic tests on GitHub, a one-command installer.
 

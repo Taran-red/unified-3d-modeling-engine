@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-platform-r2",
+  "document_type": "ifc_new",
+  "units": "mm",
+  "description": "The equipment platform of demo-platform-r1 with stronger joists, worked out under a floor load of 5 kN/m2 and a pump standing on it: strength.csv, support_loads.csv, and the model as GLB.",
+  "parameters": {
+    "up": 3600
+  },
+  "dependencies": {},
+  "outputs": {
+    "model": "demo-platform.ifc",
+    "quantities": true,
+    "drawings": {
+      "views": [
+        "plans",
+        "elevations",
+        "sections"
+      ],
+      "title_block": {
+        "client": "Example client",
+        "status": "Preliminary"
+      }
+    },
+    "glb": true
+  },
+  "features": [
+    {
+      "op": "new_project",
+      "name": "Equipment platform",
+      "storeys": [
+        {
+          "name": "Grade",
+          "elevation_mm": 0,
+          "as": "grade"
+        },
+        {
+          "name": "Platform",
+          "elevation_mm": {
+            "param": "up"
+          },
+          "as": "deck"
+        }
+      ]
+    },
+    {
+      "op": "slab",
+      "name": "Paving",
+      "container": "$grade",
+      "outline_mm": [
+        [
+          -8000,
+          -3000
+        ],
+        [
+          22000,
+          -3000
+        ],
+        [
+          22000,
+          8000
+        ],
+        [
+          -8000,
+          8000
+        ]
+      ],
+      "depth_mm": 200,
+      "top_mm": 0
+    },
+    {
+      "op": "platform",
+      "name": "PF-1",
+      "container": "$deck",
+      "at_mm": [
+        0,
+        0
+      ],
+      "length_mm": 8000,
+      "width_mm": 4000,
+      "base_mm": {
+        "neg": {
+          "param": "up"
+        }
+      },
+      "top_mm": 0,
+      "column": "HEB160",
+      "beam": "IPE200",
+      "joist": "IPE160",
+      "material": "S235",
+      "ladders": [
+        {
+          "side": "left",
+          "at_mm": 6000
+        }
+      ],
+      "openings": [
+        {
+          "side": "start",
+          "at_mm": 800,
+          "width_mm": 1000
+        },
+        {
+          "side": "end",
+          "at_mm": 3500,
+          "width_mm": 1000
+        }
+      ],
+      "as": "pf1"
+    },
+    {
+      "op": "platform",
+      "name": "WW-1",
+      "container": "$deck",
+      "at_mm": [
+        8000,
+        3000
+      ],
+      "length_mm": 12000,
+      "width_mm": 1000,
+      "base_mm": {
+        "neg": {
+          "param": "up"
+        }
+      },
+      "top_mm": 0,
+      "column": "HEB120",
+      "beam": "IPE120",
+      "joist": "IPE100",
+      "material": "S235",
+      "ladders": [
+        {
+          "side": "right",
+          "at_mm": 11000
+        }
+      ],
+      "openings": [
+        {
+          "side": "start",
+          "at_mm": 500,
+          "width_mm": 1000
+        }
+      ],
+      "as": "ww1"
+    },
+    {
+      "op": "stair",
+      "name": "Stair 1",
+      "container": "$grade",
+      "start_mm": [
+        -5320,
+        800
+      ],
+      "direction_deg": 0,
+      "align": "center",
+      "width_mm": 900,
+      "height_mm": {
+        "param": "up"
+      },
+      "risers": 20,
+      "going_mm": 280,
+      "as": "stair"
+    },
+    {
+      "op": "railing",
+      "name": "Stair 1 left railing",
+      "on": "$stair",
+      "side": "left"
+    },
+    {
+      "op": "railing",
+      "name": "Stair 1 right railing",
+      "on": "$stair",
+      "side": "right"
+    }
+  ],
+  "validation": {
+    "expect_counts": {
+      "IfcElementAssembly": 2
+    }
+  },
+  "strength": [
+    {
+      "name": "Floor load 5 kN/m2",
+      "joints": "pinned",
+      "feet": "fixed",
+      "yield_mpa": 235,
+      "held_sideways": [
+        "PF-1 joist *",
+        "WW-1 joist *"
+      ],
+      "max_deflection_ratio": 250,
+      "loads": [
+        {
+          "on": [
+            "PF-1 joist *"
+          ],
+          "kn_m": [
+            0,
+            0,
+            -5
+          ]
+        },
+        {
+          "on": [
+            "WW-1 joist *"
+          ],
+          "kn_m": [
+            0,
+            0,
+            -3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pump on a joist",
+      "joints": "pinned",
+      "feet": "fixed",
+      "yield_mpa": 235,
+      "held_sideways": [
+        "PF-1 joist *",
+        "WW-1 joist *"
+      ],
+      "loads": [
+        {
+          "on": [
+            "PF-1 joist 1.1.2"
+          ],
+          "kn": [
+            0,
+            0,
+            -8
+          ]
+        }
+      ]
+    }
+  ]
+}

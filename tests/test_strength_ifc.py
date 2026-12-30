@@ -7,8 +7,9 @@ import re
 import numpy as np
 import pytest
 
-from test_pipework_ifc import Plant, Resolver, fine  # noqa: I001  (also puts blender/ on the path, and skips without IfcOpenShell 0.9)
+from test_pipework_ifc import Plant, Resolver  # noqa: I001  (also puts blender/ on the path, and skips without IfcOpenShell 0.9)
 
+import common  # noqa: E402
 import elements  # noqa: E402
 import strength  # noqa: E402
 import strengthcheck  # noqa: E402
@@ -37,7 +38,9 @@ def run(p, folder, *cases):
 
 
 def check(p, folder, state, *cases):
-    return strengthcheck.check(p.ifc, folder, list(cases), state, fine)[0]
+    if not hasattr(p, "meshed"):
+        p.meshed = common.Measured(0.2, 0.0005)  # each bar once, however often it is checked
+    return strengthcheck.check(p.ifc, folder, list(cases), state, p.meshed)[0]
 
 
 def test_a_portal_carries_its_load_to_its_feet(tmp_path):
@@ -143,3 +146,37 @@ def test_random_frames_are_proved_and_changed_numbers_found(tmp_path, seed):
     piece = turned[0]["members"][int(rng.integers(len(turned[0]["members"])))]["pieces"][0]
     piece["moves"][1][int(rng.integers(3))] += 0.2 * max(abs(v) for m in state[0]["members"] for q in m["pieces"] for e in q["moves"] for v in e[:3])
     assert check(p, tmp_path, turned, case), "its movements don't fit together"
+
+
+def random_assembly(kind, seed):
+    rng = np.random.default_rng(100 + seed)
+    p, n = Steel(), lambda a, b: int(rng.integers(a, b))
+    if kind == "hall":
+        p.add("steel_hall", "H", at_mm=[0, 0], span_mm=n(12, 26) * 1000, bays_mm=[n(5, 7) * 1000] * n(2, 4), eaves_mm=n(5, 8) * 1000, pitch_deg=n(5, 15), column="HEB300", rafter="IPE400", eaves_beam="IPE180",
+              brace={"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4}, direction_deg=[0, 30, 90][n(0, 3)])
+        return p, {"members": ["H"], "loads": [{"on": ["*rafter*"], "kn_m": [0, 0, -float(rng.uniform(1, 8))]}]}
+    p.add("pipe_rack", "R", at_mm=[0, 0], width_mm=n(4, 9) * 1000, bays_mm=[n(4, 7) * 1000] * n(2, 4), levels_mm=[4500, 6500][:n(1, 3)], column="HEB240", beam="IPE240", stringer="HEA160",
+          brace={"shape": "pipe", "diameter_mm": 88.9, "wall_mm": 4})
+    return p, {"loads": [{"on": ["*beam*"], "kn_m": [float(rng.uniform(-1, 1)), 0, -float(rng.uniform(1, 9))]}]}
+
+
+@pytest.mark.parametrize("kind", ["hall", "rack"])
+@pytest.mark.parametrize("seed", range(4))
+def test_halls_and_racks_are_worked_out_whole(tmp_path, kind, seed):
+    p, more = random_assembly(kind, seed)
+    case = {**CASE, "max_use": 1e9, **more}
+    state, got = run(p, tmp_path, case)
+    haunches = {e.Name for e in p.ifc.by_type("IfcBuildingElement") if e.ObjectType == "HAUNCH"}
+    problems, said = strengthcheck.check(p.ifc, tmp_path, [case], state, common.Measured(0.05, 0.0001))
+    assert problems == [] and not haunches & set(got) and set(said["Snow"]["left_out"]) == haunches and bool(haunches) == (kind == "hall")
+
+
+@pytest.mark.parametrize("gap, low, feet", [(210, 0, 3), (210, -900, 3), (201, 1000, 3), (0, 4000, 2)])
+def test_a_column_beside_another_keeps_its_own_foot(tmp_path, gap, low, feet):
+    """Beside it, also when that one starts lower; but one on top of it stands on it."""
+    p = portal()
+    p.add("column", "C3", at_mm=[-gap, 0], base_mm=low, height_mm=3000, profile="HEB200", rotation_z_deg=90)
+    state, _ = run(p, tmp_path, CASE)
+    with open(tmp_path / "support_loads.csv", encoding="utf-8", newline="") as fh:
+        assert len(list(csv.DictReader(fh))) == feet
+    assert check(p, tmp_path, state, CASE) == []

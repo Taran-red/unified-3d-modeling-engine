@@ -626,7 +626,7 @@ def c_strength():
     """strength.csv and support_loads.csv: that the forces balance the job's loads everywhere and the movements follow from them and fit together,
     on bars measured from their solids; and that no member is over its limits."""
     import strengthcheck
-    problems, said = strengthcheck.check(ifc, folder, job["strength"], native["strength"], lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
+    problems, said = strengthcheck.check(ifc, folder, job["strength"], native["strength"], shape_mm)  # exact shapes: the coarse ones of scene() make a pipe 2 % weaker
     return not problems, {"problems": problems[:12], "found": len(problems), "most_used": said}
 
 

@@ -17,17 +17,17 @@ TOL = 0.04  # round bars are measured from flat faces
 def _slice(v, f, z):
     """Area, second moments about its middle, and middle of the section of a solid at height z, from the edges its faces leave there."""
     t = v[f] - (0, 0, z)
-    out = np.zeros(6)
-    for tri in t[(t[:, :, 2].min(1) < 0) & (t[:, :, 2].max(1) > 0)]:
-        n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-        cut = [a[:2] + (b[:2] - a[:2]) * (a[2] / (a[2] - b[2])) for a, b in zip(tri, np.roll(tri, -1, 0)) if (a[2] < 0) != (b[2] < 0)]
-        if len(cut) != 2:
-            continue
-        p, q = cut
-        if (q - p) @ (-n[1], n[0]) < 0:
-            p, q = q, p
-        c = p[0] * q[1] - q[0] * p[1]
-        out += np.array([c / 2, (p[0] + q[0]) * c / 6, (p[1] + q[1]) * c / 6, (p[0]**2 + p[0] * q[0] + q[0]**2) * c / 12, (p[1]**2 + p[1] * q[1] + q[1]**2) * c / 12, 0])
+    t = t[(t[:, :, 2].min(1) < 0) & (t[:, :, 2].max(1) >= 0)]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    below = t[:, :, 2] < 0
+    alone = np.where(below.sum(1) == 1, below.argmax(1), (~below).argmax(1))  # the corner on its own side: both edges from it are cut
+    i = np.arange(len(t))
+    one, two, three = (t[i, (alone + k) % 3] for k in range(3))
+    p, q = (one[:, :2] + (o - one)[:, :2] * (one[:, 2] / (one - o)[:, 2])[:, None] for o in (two, three))
+    turn = ((q - p) * np.stack([-n[:, 1], n[:, 0]], 1)).sum(1) < 0
+    p, q = np.where(turn[:, None], q, p), np.where(turn[:, None], p, q)
+    c = p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]
+    out = [(c / 2).sum(), ((p[:, 0] + q[:, 0]) * c / 6).sum(), ((p[:, 1] + q[:, 1]) * c / 6).sum(), *(((p**2 + p * q + q**2) * c[:, None] / 12).sum(0))]
     a = out[0]
     x, y = out[1] / a, out[2] / a
     return a, out[4] - a * y * y, out[3] - a * x * x, (x, y)
@@ -92,7 +92,15 @@ def _profile(el):
 
 
 def _picked(every, names):
-    return {e.GlobalId for e in every if any(fnmatch.fnmatchcase(n or "", w) for w in names for n in (e.Name, getattr(ue.get_aggregate(e), "Name", None)))}
+    out = set()
+    for e in every:
+        whole, called = e, []
+        while whole is not None:
+            called.append(whole.Name or "")
+            whole = next((r.RelatingObject for r in getattr(whole, "Decomposes", ()) if r.is_a("IfcRelAggregates")), None)
+        if any(fnmatch.fnmatchcase(n, w) for n in called for w in names):
+            out.add(e.GlobalId)
+    return out
 
 
 def _ends_at(a, b):
@@ -102,6 +110,8 @@ def _ends_at(a, b):
         u, v = np.meshgrid(np.linspace(-0.5, 0.5, 9) * a["w"], np.linspace(-0.5, 0.5, 9) * a["d"])
         p = a["a"] + z * a["way"][:, 2] + np.outer(u, a["way"][:, 0]) + np.outer(v, a["way"][:, 1])
         q = (p - b["a"] - b["way"][:, 2] * b["long"] / 2) @ b["way"]
+        if np.linalg.norm(np.cross(a["way"][:, 2], b["way"][:, 2])) < 0.045 and not ((np.abs(q[:, 0]) <= b["w"] / 2) & (np.abs(q[:, 1]) <= b["d"] / 2)).any():
+            continue  # parallel and beside it: not fastened
         if np.linalg.norm(np.clip(np.abs(q) - (b["w"] / 2, b["d"] / 2, b["long"] / 2), 0, None), axis=1).min() <= NEAR:
             out.append(name)
     return out
@@ -132,6 +142,8 @@ def check(ifc, folder, cases, state, mesh):
 def _case(ifc, case, answer, rows, held, mesh, bars):
     every = [e for e in ifc if e.is_a() in ("IfcColumn", "IfcColumnStandardCase", "IfcBeam", "IfcBeamStandardCase", "IfcMember", "IfcMemberStandardCase")]
     wanted = {e.GlobalId for e in every} if case.get("members") is None else _picked(every, case["members"])
+    haunches = {e.GlobalId: e.Name for e in every if e.ObjectType == "HAUNCH" and e.GlobalId in wanted}  # not worked out, and said so
+    wanted -= set(haunches)
     every = {e.GlobalId: e for e in every if e.GlobalId in wanted}
     if {m["name"] for m in answer["members"]} != wanted or len(rows) != len(wanted):
         return [f"{len(rows)} members are listed, {len(wanted)} asked for"], None
@@ -373,7 +385,7 @@ def _case(ifc, case, answer, rows, held, mesh, bars):
             out.append(f"{got[i]['name']} isn't in strength.csv")
         elif all(fits):
             out.append(f"strength.csv is wrong for {got[i]['name']}: {', '.join(min(fits, key=len))}")
-    return list(dict.fromkeys(out)), {"use": round(worst[0], 3), "member": worst[1]}
+    return list(dict.fromkeys(out)), {"use": round(worst[0], 3), "member": worst[1], "left_out": sorted(haunches.values())}
 
 
 def _left(slender):
