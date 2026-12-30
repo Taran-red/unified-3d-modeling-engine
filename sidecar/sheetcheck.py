@@ -9,7 +9,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent / "blender"))
 
 
 def files(file, root, words, lines, scale, what):
-    """{"drawing_picture": (problems, {}), "drawing_dxf": (problems, {})}. file: the sheet's SVG, root: the same, read; words, lines: what must show on the picture; what: "part's" or "assembly's"."""
+    """{"drawing_picture": (problems, {}), "drawing_dxf": (problems, {})}. file: the sheet's SVG, root: the same, read; words, lines: what must show on the picture; scale: None for a sheet without one; what: "part's", "assembly's"."""
     import drawcheck
     import dxfcheck
     import pipeplancheck
@@ -37,6 +37,6 @@ def files(file, root, words, lines, scale, what):
         wrong.append(f"there is no {dxf.name}")
     else:
         high = float(root.getAttribute("viewBox").split()[3])
-        wrong += dxfcheck.problems(root, dxfcheck.read(dxf), lambda p: (p[0] * scale, high - p[1] * scale), 1 / scale, gray, px)
+        wrong += dxfcheck.problems(root, dxfcheck.read(dxf), (lambda p: (p[0] * scale, high - p[1] * scale)) if scale else None, 1 / scale if scale else 1.0, gray, px)
     out["drawing_dxf"] = (wrong, {})
     return out

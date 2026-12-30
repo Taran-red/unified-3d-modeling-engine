@@ -13,9 +13,12 @@ LEGEND_ROW = 9.0
 WAYS = {"right": (1, 0), "down": (0, 1), "left": (-1, 0), "up": (0, -1)}
 SIZES = {  # equipment: its width and height in grid steps, and whether it is round, with one place for a line on each side
     "vessel": (4, 8, False), "silo": (4, 8, False), "column": (4, 14, False), "drum": (8, 4, False), "tank": (6, 6, False), "pump": (4, 4, True), "compressor": (4, 4, True),
-    "exchanger": (4, 4, True), "relief": (4, 4, True), "filter": (4, 4, False), "box": (6, 4, False)}
+    "exchanger": (4, 4, True), "relief": (4, 4, True), "filter": (4, 4, False), "box": (6, 4, False),
+    "block": (6, 4, False)}  # a box with its name inside, as wide as that needs: block diagrams
 VALVES = {"gate": "Gate valve", "globe": "Globe valve", "ball": "Ball valve", "check": "Check valve", "control": "Control valve"}
 ON_LINE = {**VALVES, "reducer": "Reducer"}
+ON_IT = {*ON_LINE, "stream"}  # "stream": a diamond with the stream's number in it, on flow diagrams
+DIAMOND = 4.0  # mm, from its middle to its corners
 PLACES = {"field": "Instrument, in the field", "panel": "Instrument, on the panel", "dcs": "Instrument, on the control system's screen"}
 SIGNALS = {"electric": "Electric signal", "pneumatic": "Pneumatic signal"}
 NOTE = "Not to scale. Arrows: direction of flow. Lines that cross with a gap aren't joined; a dot is a joint."
@@ -24,6 +27,7 @@ CSS = """
 .blender-mcp-pid path.run { stroke-width: 0.7; }
 .blender-mcp-pid path.gap { stroke: #fff; stroke-width: 3; }
 .blender-mcp-pid path.over { stroke-width: 0.7; }
+.blender-mcp-pid path.run.thin, .blender-mcp-pid path.over.utility { stroke-width: 0.35; }
 .blender-mcp-pid path.signal { stroke-dasharray: 2 1; }
 .blender-mcp-pid path.over.thin { stroke-width: 0.25; }
 .blender-mcp-pid path.shell { fill: #fff; stroke-width: 0.5; }
@@ -80,7 +84,7 @@ def sort_out(want):
         for p in ln["parts"]:
             if p["kind"] in ("tee", "tap"):
                 continue
-            if p["kind"] not in ON_LINE:
+            if p["kind"] not in ON_IT:
                 raise ValueError(f"{p.get('tag')} on {ln['name']} is a {p['kind']}: a diagram knows {', '.join(ON_LINE)}")
             if p["kind"] != "reducer" and p["tag"] in seen:
                 raise ValueError(f"{p['tag']} is there twice")
@@ -117,7 +121,7 @@ class Place:
 
     def __init__(self, tag, kind, name="", wide=None):
         self.tag, self.kind, self.name = tag, kind, name
-        self.w, self.h, self.round = (wide, 2, False) if kind == "flag" else SIZES[kind]
+        self.w, self.h, self.round = (wide, 2, False) if kind == "flag" else (wide or SIZES[kind][0], *SIZES[kind][1:])
         self.ends = []  # (line's name, "from" or "to")
         self.roomy = set()  # lines with something beside them: an instrument, an actuator, a branch
         self.at, self.x, self.y, self.column = {}, 0, 0, 0
@@ -416,7 +420,7 @@ def stations(name, path, parts, tracks, room=()):
 def lay_out(want, stretch, longer=()):
     """{"places", "runs": {line: nodes}, "parts": {line: [(part, node, along, side)]}, "bubbles": {tag: (node, leader's end)}, "signals": [nodes]}"""
     tags, lines, taps, bubbles = sort_out(want)
-    places = {t: Place(t, e["kind"], e.get("name") or "") for t, e in tags.items()}
+    places = {t: Place(t, e["kind"], e.get("name") or "", max(6, 2 * math.ceil((_wide(t, TAG) + 4) / G / 2)) if e["kind"] == "block" else None) for t, e in tags.items()}
     for ln in want["lines"]:
         for way in ("from", "to"):
             if "sheet" in ln[way]:
@@ -438,7 +442,7 @@ def lay_out(want, stretch, longer=()):
     tracks = Tracks((min(xs) - 12, min(ys) - 16, max(xs) + 12, max(ys) + 18))
     for p in places.values():
         tracks.close(p.x - 1, p.y - 1, p.x + p.w + 1, p.y + p.h + 1)
-        if p.kind != "flag":
+        if p.kind not in ("flag", "block"):
             half = max(_wide(p.tag, TAG), _wide(p.name, SMALL)) / 2 / G
             mid = p.label(half)
             tracks.close(math.floor(mid - half), p.y + p.h, math.ceil(mid + half), p.y + p.h + (2 if p.name else 1))
@@ -495,7 +499,7 @@ def lay_out(want, stretch, longer=()):
         runs[name], parts[name] = path, []
         for p, (i, side) in zip(ln["parts"], stations(name, path, ln["parts"], tracks, room)):
             parts[name].append((p, path[i], i, side))
-            for k in range(-1, 2) if p["kind"] in ON_LINE else (0,):
+            for k in range(-1, 2) if p["kind"] in ON_IT else (0,):
                 tracks.on[path[i + k]] = "x"
             if p["kind"] in ON_LINE:  # nothing else where its name goes
                 tracks.shut |= set(beside(path, i, side if p["kind"] != "control" else (-side[0], -side[1]), p))
@@ -575,6 +579,9 @@ def write(want, laid):
         if p.kind == "flag":
             out.append((p.name, (p.x + p.w / 2) * G, (p.y + p.h / 2) * G, False, ""))
             continue
+        if p.kind == "block":
+            out.append((p.tag, (p.x + p.w / 2) * G, (p.y + p.h / 2) * G, False, "tag"))
+            continue
         y = (p.y + p.h) * G
         for said, size, cls, down in ((p.tag, TAG, "tag", 3.0), (p.name, SMALL, "small", 6.6)):
             if said:
@@ -602,6 +609,8 @@ def write(want, laid):
                 ink.add(x + 2 * G * side[0] - 3, y + 2 * G * side[1] - 3, x + 3 * bool(side[1]), y + 3 * bool(side[0]))
             if p["kind"] == "tee":
                 ink.add(x - 1, y - 1, x + 1, y + 1)
+            if p["kind"] == "stream":
+                ink.add(x - DIAMOND, y - DIAMOND, x + DIAMOND, y + DIAMOND)
     symbols = []  # a name keeps well away from what isn't its own
     for name, on in laid["parts"].items():
         path = laid["runs"][name]
@@ -628,6 +637,8 @@ def write(want, laid):
             ink.add(at[0] - half, at[1] - TEXT / 2, at[0] + half, at[1] + TEXT / 2)
             out.append((p["tag"], *at, False, ""))
     for ln in want["lines"]:
+        if any(p["kind"] == "stream" for p in ln["parts"]):
+            continue  # its number is in the diamond
         said, c, tries = ln["tag"] or ln["name"], [mm(n) for n in corners(laid["runs"][ln["name"]])], []
         half = _wide(said, TEXT) / 2
         for a, b in zip(c, c[1:]):
@@ -761,6 +772,13 @@ def _valve(doc, kind, x, y, along, side=None):
     return g
 
 
+def _diamond(doc, number, x, y):
+    g = _el(doc, "g", "stream blender-mcp-pid-stream")
+    g.appendChild(_el(doc, "path", "body", d=_d([(x - DIAMOND, y), (x, y - DIAMOND), (x + DIAMOND, y), (x, y + DIAMOND)], True)))
+    g.appendChild(_text(doc, number, x, y, TEXT))
+    return g
+
+
 def _bubble(doc, tag, place, x, y):
     g = _el(doc, "g", "bubble blender-mcp-pid-instrument")
     if place == "dcs":
@@ -829,10 +847,11 @@ def draw(doc, want, laid, words, shift):
             if "equipment" in ln[way]:
                 path[k] = reach(laid["places"][ln[way]["equipment"]], laid["runs"][ln["name"]][k], shift)
         ends[ln["name"]] = path[-1]
-        g.appendChild(_el(doc, "path", "run", d=_d(path)))
+        g.appendChild(_el(doc, "path", "run thin" if ln.get("thin") else "run", d=_d(path)))
     for s, path in zip(want["signals"], laid["signals"]):
         g.appendChild(_el(doc, "path", f"signal {s['kind']} blender-mcp-pid-signal", d=_d([mm(n) for n in corners(path)])))
-    ways = [("over", p) for p in laid["runs"].values()] + [("over thin blender-mcp-pid-signal", p) for p in laid["signals"]]
+    thin = {ln["name"] for ln in want["lines"] if ln.get("thin")}
+    ways = [("over utility" if n in thin else "over", p) for n, p in laid["runs"].items()] + [("over thin blender-mcp-pid-signal", p) for p in laid["signals"]]
     for cls, path in ways:
         for a, n, b in zip(path, path[1:], path[2:]):
             if a[1] == b[1]:
@@ -866,6 +885,8 @@ def draw(doc, want, laid, words, shift):
                 g.appendChild(_valve(doc, p["kind"], *mm(node), (path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]), side))
             elif p["kind"] == "tee":
                 g.appendChild(_el(doc, "circle", "dot", cx=float(mm(node)[0]), cy=float(mm(node)[1]), r=0.9))
+            elif p["kind"] == "stream":
+                g.appendChild(_diamond(doc, p["tag"], *mm(node)))
         way = (path[-1][0] - path[-2][0], path[-1][1] - path[-2][1])
         g.appendChild(_arrow(doc, ends[ln["name"]], way, 1.2 if "line" in ln["to"] else 0.0))
     for i in want["instruments"]:
@@ -880,8 +901,8 @@ def draw(doc, want, laid, words, shift):
     return g
 
 
-def sheet(doc, want, first="A4", title_h=20.0):
-    """The diagram on the smallest sheet from `first` up that holds it: {"paper", "size", "groups", "places": {tag: its middle on the sheet}, "runs", "note"}."""
+def sheet(doc, want, first="A4", title_h=20.0, foot=lambda width: 0.0):
+    """The diagram on the smallest sheet from `first` up that holds it, with foot(its width) mm left free above the title block: {"paper", "size", "groups", "places": {tag: its middle on the sheet}, "runs", "note"}."""
     laid = words = why = None
     stretch, longer = 0, {}
     for n in range(24):
@@ -918,7 +939,7 @@ def sheet(doc, want, first="A4", title_h=20.0):
     names = list(papers.SIZES)
     for name in names[names.index(first):]:
         w, h = papers.SIZES[name]
-        room = (w - 2 * edge - side, h - 2 * edge - title_h - 4)
+        room = (w - 2 * edge - side, h - 2 * edge - title_h - 4 - foot(w - 2 * edge))
         if x1 - x0 <= room[0] and y1 - y0 <= room[1] and tall <= room[1]:
             break
     else:

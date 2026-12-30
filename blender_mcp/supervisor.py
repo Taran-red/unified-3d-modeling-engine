@@ -27,8 +27,8 @@ QUIET_WARNING = 90
 MAX_ATTEMPTS = 3
 START_TRIES, START_WAIT = 3, 10  # when the PC refuses to start another program: it may only be short of memory for a moment
 HOST_FAULT_LIMIT = 2
-EXT = {"ifc": ".ifc", "step": ".step", "ids": ".ids"}
-ACCEPT_EXT = {"ifc": {".ifc"}, "step": {".step", ".stp"}, "ids": {".ids", ".xml"}}
+EXT = {"ifc": ".ifc", "step": ".step", "ids": ".ids", "flow": ".json"}
+ACCEPT_EXT = {"ifc": {".ifc"}, "step": {".step", ".stp"}, "ids": {".ids", ".xml"}, "flow": {".json"}}
 ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blender/elements.py", "sidecar/step_to_ifc.py",
           "sidecar/check_step.py", "sidecar/place_step.py", "blender/stepparts.py", "blender/stepexportcheck.py", "blender/drawings.py", "blender/drawcheck.py", "blender_mcp/render.py", "blender_mcp/system.py",
           "blender/standby.py", "blender/layoutcheck.py", "blender/shapes.py",
@@ -39,7 +39,8 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
           "blender_mcp/partjob.py", "sidecar/make_part.py", "blender_mcp/asmjob.py", "blender_mcp/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
-          "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py"]
+          "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
+          "blender_mcp/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py"]
 
 
 class Rejected(ValueError):
@@ -64,7 +65,10 @@ def resolve_dependencies(job: dict) -> tuple[dict, dict]:
                 problems.append(f"dependency '{name}': job '{dep['job']}' has no verified result")
                 continue
             prior_job = read(prior / "verified" / "job.json")
-            src = prior / "verified" / prior_job["outputs"]["model"]
+            if (dep["kind"] == "flow") != (prior_job["document_type"] == "flow_diagram"):
+                problems.append(f"dependency '{name}': job '{dep['job']}' " + ("is no flow diagram" if dep["kind"] == "flow" else "is a flow diagram: its kind is flow"))
+                continue
+            src = prior / "verified" / ("job.json" if dep["kind"] == "flow" else prior_job["outputs"]["model"])
             if pinned["document_type"] == "assembly" and "part" in prior_job:  # a part keeps the material and number it was made with
                 for p in pinned["parts"].values():
                     if p.get("from") == name:
@@ -188,7 +192,8 @@ def place_exact(folder: Path, exported: dict, name: str) -> str | None:
     return shorten(run.stderr.decode(errors="replace")[-800:]) if run.returncode else None
 
 
-CAD = {"part": ("make_part.py", "check_part.py"), "assembly": ("make_assembly.py", "check_assembly.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
+CAD = {"part": ("make_part.py", "check_part.py"), "assembly": ("make_assembly.py", "check_assembly.py"),
+       "flow_diagram": ("make_flow.py", "check_flow.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
 
 
 def cad_command(script, attempt):
@@ -203,6 +208,8 @@ def declared_outputs(job):
             ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "assembly":
         return ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
+    if job["document_type"] == "flow_diagram":
+        return ["streams.csv", "drawings.png", "drawings.pdf"]
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
@@ -415,7 +422,7 @@ def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeou
                         failure=", ".join(evidence.get("failed", [])) or log_tail(attempt / "verify.log"), seconds=seconds)
                 return summary(job["job_id"], state)
             try:
-                names = ["job.json", "native.json", "evidence.json", pinned["outputs"]["model"]]
+                names = ["job.json", "native.json", "evidence.json", *([pinned["outputs"]["model"]] if "model" in pinned["outputs"] else [])]
                 names += [p.name for p in attempt.glob("preview*.png")]
                 names += declared_outputs(pinned)
                 names += [p.name for kind in ("svg", "dxf") for p in attempt.glob(f"drawing-*.{kind}")]

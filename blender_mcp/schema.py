@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
+from . import asmjob, flowjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -705,6 +705,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         return partjob.prepare(job)
     if isinstance(job, dict) and job.get("document_type") == "assembly":
         return asmjob.prepare(job)
+    if isinstance(job, dict) and job.get("document_type") == "flow_diagram":
+        return flowjob.prepare(job)
     problems = _schema_problems(job)
     if problems:
         return None, problems
@@ -750,6 +752,10 @@ def report(job, show_expanded=False) -> dict:
     """check_job's answer: the problems, and for a job with loops how many features it expands to."""
     expanded, problems = prepare(job)
     out = {"problems": problems}
+    if expanded is not None and job.get("document_type") == "flow_diagram":
+        if not problems and (left := flowjob.balance(expanded)[1]):
+            out["not_balanced"] = left
+        return out
     if expanded is not None and job.get("document_type") not in ("part", "assembly") and loops.has_loops(job):
         out["features_after_expansion"] = len(expanded["features"])
         if show_expanded:
@@ -953,6 +959,11 @@ def _rules(job) -> list[str]:
         need_dep(m["dependency"], "step", f"validation.step_match[{i}]")
     if "ids" in v:
         need_dep(v["ids"], "ids", "validation.ids")
+    if "flow_diagram" in v:
+        need_dep(v["flow_diagram"], "flow", "validation.flow_diagram")
+        if not any(f["op"] == "pipe" for f in features):
+            problems.append("validation.flow_diagram is compared with the lines of the job's pipe features, and it has no pipe")
+    problems += [f"dependency '{n}': a flow diagram comes from a job of this project: give job, not path" for n, d in deps.items() if d["kind"] == "flow" and "job" not in d]
     removes = sum(f["op"] == "remove" for f in features)
     if removes != v.get("allow_removed", 0):
         problems.append(f"validation.allow_removed is {v.get('allow_removed', 0)} but the job has {removes} remove feature(s)")

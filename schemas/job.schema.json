@@ -519,7 +519,8 @@
           "enum": [
             "ifc",
             "step",
-            "ids"
+            "ids",
+            "flow"
           ]
         },
         "path": {
@@ -4939,6 +4940,10 @@
               }
             }
           }
+        },
+        "flow_diagram": {
+          "$ref": "#/$defs/id",
+          "description": "Name of a 'flow' dependency, a verified flow diagram job: the model must have its equipment and lines that lead where its streams go."
         }
       }
     },

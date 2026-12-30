@@ -161,8 +161,9 @@ class Sheet:
     def __init__(self, root):
         self.top = next(g for g in root.getElementsByTagName("g") if "blender-mcp-pid" in _classes(g))
         self.equipment, self.parts, self.bubbles, self.flags, self.runs, self.signals = [], [], [], [], [], []
+        self.streams, self.thin = [], set()  # diamonds with a number in them; which runs are drawn thin
         self.arrows, self.leaders, self.dots, self.words, self.key, self.key_words, self.key_shapes = [], [], [], [], set(), [], []
-        own = {"equipment": self.equipment, "valve": self.parts, "reducer": self.parts, "bubble": self.bubbles, "flag": self.flags}
+        own = {"equipment": self.equipment, "valve": self.parts, "reducer": self.parts, "bubble": self.bubbles, "flag": self.flags, "stream": self.streams}
         self._walk(self.top, own)
 
     def _walk(self, node, own):
@@ -185,6 +186,8 @@ class Sheet:
                 kind = next((k for k in own if k in cls), None)
                 if kind:
                     own[kind].append(Shape(e, self.top))
+                    if kind == "stream":
+                        own[kind][-1].tag = " ".join("".join(c.data for c in t.childNodes) for t in e.getElementsByTagName("text"))
                     if kind == "bubble":
                         s = own[kind][-1]
                         s.words = [("".join(c.data for c in t.childNodes), float(t.getAttribute("y"))) for t in e.getElementsByTagName("text")]
@@ -207,6 +210,7 @@ class Sheet:
                 for pts, _, _ in _strokes(e.getAttribute("d")):
                     pts = [at(p) for p in pts]
                     if "run" in cls:
+                        self.thin |= {len(self.runs)} if "thin" in cls else set()
                         self.runs.append(pts)
                     elif "signal" in cls:
                         self.signals.append((pts, next((c for c in cls if c != "signal"), "")))
@@ -488,6 +492,42 @@ def unseen(root, ink, word_ink):
         if edge and ink(edge) < 0.5:
             out.append(f"{e.tag or 'a symbol'} is in the file but not visible on the rendered sheet")
     return list(dict.fromkeys(out))
+
+
+def against_flow(lines, flow, kinds):
+    """What a flow diagram says otherwise than the model: messages. lines: measured, as from_model() takes them; flow: the flow diagram's job; kinds: {equipment
+    of the model: its kind}. Every stream needs lines that lead from its start to its end without passing other equipment; lines without a stream are fine."""
+    if flow["diagram"]["kind"] == "block":
+        return ["it is a block diagram, which names no equipment: compare with a process diagram"]
+    has = {t: k for t, k in kinds.items() if k != "relief"}  # flow diagrams leave safety valves out
+    drawn = {e["tag"]: e["kind"] for e in flow["equipment"]}
+    out = [f"{t} is on the flow diagram, not in the model" for t in drawn if t not in has] + [f"{t} is in the model, not on the flow diagram" for t in has if t not in drawn]
+    out += [f"{t} is a {drawn[t]} on the flow diagram, a {has[t]} in the model" for t in drawn if t in has and drawn[t] != has[t] and "box" not in (drawn[t], has[t])]
+    after = {}
+    for ln in lines:
+        a, b = [("open", (ln["name"], n)) if end[0] == "open" else tuple(end[:2]) for n, end in enumerate(ln["ends"])]
+        after.setdefault(a, []).append(("line", ln["name"]))
+        after.setdefault(("line", ln["name"]), []).append(b)
+
+    def leads(start, there):
+        seen, left = set(), list(start)
+        while left:
+            for q in after.get(left.pop(), []):
+                if there(q):
+                    return True
+                if q[0] == "line" and q not in seen:
+                    seen.add(q)
+                    left.append(q)
+        return False
+    opened = [k for k in after if k[0] == "open"]
+    for s in flow["streams"]:
+        a, b = s["from"].get("equipment"), s["to"].get("equipment")
+        if any(t and t not in has for t in (a, b)):
+            continue  # said above
+        if not leads([("equipment", a)] if a else opened, (lambda q: q == ("equipment", b)) if b else (lambda q: q[0] == "open")):
+            what = f"goes from {a} to {b}" if a and b else f"leaves {a}" if a else f"comes into {b}"
+            out.append(f"stream {s['number']} {what}, but no line of the model does")
+    return out
 
 
 def differences(lines, said, equipment):

@@ -2,7 +2,7 @@
 
 Always checked: schema validity, every named element present, (ifc_edit) every base element kept unless removed by the
 job, Bonsai loads every product that has geometry, preview renders and is not blank.
-From the job's `validation` block: expect_counts, expect_props, expect_bbox_mm, step_match, clash, clearance, pid, ids.
+From the job's `validation` block: expect_counts, expect_props, expect_bbox_mm, step_match, clash, clearance, pid, flow_diagram, ids.
 From the job itself: door_swings (every door the job gave an operation_type), drawings (outputs.drawings).
 columns, beams, stairs, ramps, railings, roofs, dormers, roof_windows, slab_openings and curved_walls (every one the job made, measured with elementcheck.py, framecheck.py
 and railcheck.py). step_parts (every inserted STEP part against its solid). pipes (every run: its pieces, joints, ends, route and pipes.csv, measured with pipecheck.py).
@@ -3194,6 +3194,26 @@ def c_pid_match():
     return not problems, {"lines": len(lines), "problems": problems[:40], "found": len(problems)}
 
 
+def model_kinds():
+    """{equipment the job made: its kind, as diagrams name it}."""
+    kinds = {el.Name: "silo" if f.get("kind") == "silo" else "drum" if "saddles" in f.get("support", {}) else f.get("kind", "tank") for f, el in built("vessel")}
+    kinds |= {el.Name: next((k for k in ("pump", "exchanger", "relief") if k in f), {"machine": "box"}.get(f.get("kind", "machine"), f.get("kind"))) for f, el in built("equipment")}
+    return kinds
+
+
+def c_flow_diagram():
+    """The flow diagram that this plant was designed from: the same equipment, and lines that lead where its streams go."""
+    import pidcheck
+    lines, wrong = pid_lines()
+    if wrong:
+        return False, {"problems": [wrong]}
+    name = job["validation"]["flow_diagram"]
+    flow = json.loads((folder / "inputs" / f"{name}.json").read_text(encoding="utf-8"))
+    kinds = {n: "box" for ln in lines for kind, n, *_ in ln["ends"] if kind == "equipment"} | model_kinds()
+    problems = pidcheck.against_flow(lines, flow, kinds)
+    return not problems, {"flow_diagram": flow["job_id"], "streams": len(flow["streams"]), "problems": problems[:40], "found": len(problems)}
+
+
 def c_pid():
     """The P&ID says what the finished model says: equipment, each line's number, ends and direction, and its valves, branches and reducers in the order
     their solids have along it; with the instruments and signals the job adds. Its symbols are told by their shapes, and all of it shows on the picture."""
@@ -3204,8 +3224,7 @@ def c_pid():
     sheet, (lines, wrong) = sheets["diagrams"][0], pid_lines()
     if wrong:
         return False, {"problems": [wrong]}
-    kinds = {el.Name: "silo" if f.get("kind") == "silo" else "drum" if "saddles" in f.get("support", {}) else f.get("kind", "tank") for f, el in built("vessel")}
-    kinds |= {el.Name: next((k for k in ("pump", "exchanger", "relief") if k in f), {"machine": "box"}.get(f.get("kind", "machine"), f.get("kind"))) for f, el in built("equipment")}
+    kinds = model_kinds()
     want = pidcheck.from_model(lines, job["outputs"]["drawings"]["pid"], kinds)
     problems = pidcheck.problems(sheet["root"], want)
     if sheet["px"]:
@@ -3408,6 +3427,8 @@ try:
             check("pid", c_pid)
     if (job.get("validation") or {}).get("pid"):
         check("pid_match", c_pid_match)
+    if (job.get("validation") or {}).get("flow_diagram"):
+        check("flow_diagram", c_flow_diagram)
     if of_kind("pipe") and (job["outputs"].get("lists") is not None or any(f.get("data") is not None or f.get("gauges") for f in of_kind("pipe"))):
         check("line_lists", c_line_lists)
     if of_kind("grid_lines") or sheets.get("views") and ifc.by_type("IfcGrid"):
