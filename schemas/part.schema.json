@@ -288,6 +288,14 @@
        }
       }
      ]
+    },
+    "glb": {
+     "type": "boolean",
+     "description": "Also the model as <model>.glb, which web browsers and phones can show."
+    },
+    "3mf": {
+     "type": "boolean",
+     "description": "Also <model>.3mf for 3D printing: in millimetres, every body closed and with its name. Threads are plain cylinders, as in the STEP file."
     }
    },
    "required": [

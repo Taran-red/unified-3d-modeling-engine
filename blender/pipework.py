@@ -755,6 +755,13 @@ def write_list(ifc, path):
     return len(rows)
 
 
+def write_pcf(ifc, folder):
+    """A PCF file for every line made here (pcf.py). Returns their names."""
+    import isometric
+    import pcf
+    return pcf.write(ifc, folder, isometric.collect(ifc, {system.GlobalId for _, _, system in _mine(ifc)})[0])
+
+
 def write_lines(ifc, folder, asked):
     """lines.csv and valves.csv, and each line's data and tag in the model, on its system."""
     import linelist

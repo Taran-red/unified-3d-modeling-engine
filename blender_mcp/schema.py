@@ -787,6 +787,15 @@ def _rules(job) -> list[str]:
     problems += [f"outputs.drawings.pid: {p}" for p in pidasked.problems(asked.get("pid") if isinstance(asked, dict) else None, features)]
     if (job.get("validation") or {}).get("pid") and not any(f["op"] == "pipe" for f in features):
         problems.append("validation.pid is compared with the lines of the job's pipe features, and it has no pipe")
+    if job["outputs"].get("pcf"):
+        lines, files = [f["name"] for f in features if f["op"] == "pipe"], {}
+        if not lines:
+            problems.append("outputs.pcf writes a file for each pipe of the job, and it has none")
+        name_of = _shapes("pcf").file_name
+        for line in lines:
+            other = files.setdefault(name_of(line).lower(), line)
+            if other != line:
+                problems.append(f"outputs.pcf: the lines {other} and {line} would both be {name_of(other)}: give them names that differ in letters or digits")
     lists = job["outputs"].get("lists", {})
     said = _shapes("linelist").problem([{"name": f["name"], "size": f["size"], "data": f.get("data", {})} for f in features if f["op"] == "pipe"],
                                        **{k: lists[v] for k, v in (("fmt", "line_tag"), ("first", "first_number")) if v in lists})

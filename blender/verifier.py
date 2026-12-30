@@ -613,6 +613,22 @@ def c_step_export():
                 "rows": [r for r in rows if not r["ok"]][:10] or rows[:5]}
 
 
+def c_glb():
+    """The GLB file, read from its bytes: every solid element of the finished model with its name, size and place, and nothing else."""
+    import meshcheck
+    meshes = scene()["mesh"]
+    wanted = {e.GlobalId: (e.Name or e.is_a(), *meshes[e.id()]) for e in scene()["elements"]}
+    problems, said = meshcheck.glb((folder / job["outputs"]["model"]).with_suffix(".glb"), wanted)
+    return not problems and bool(wanted), {"problems": problems[:12], "found": len(problems), **said}
+
+
+def c_pcf():
+    """The PCF files, read from their text: every piece of the job's lines as what it is, with its ends, corners and bores where the solids have them."""
+    import pcfcheck
+    problems, said = pcfcheck.check(ifc, folder, lambda e: scene()["mesh"].get(e.id()) or common.shape_mm(e), {f["name"] for f in job["features"] if f["op"] == "pipe"})
+    return not problems and said["lines"] > 0, {"problems": problems[:12], "found": len(problems), **said}
+
+
 DRAWN_IN_PLAN = ("IfcWall", "IfcColumn")  # cut by every floor plan when they span the storey
 FITTED = ("IfcWall", "IfcColumn", "IfcSlab", "IfcBeam", "IfcMember", "IfcPlate")  # prismatic: drawn box = model box
 DRAW_TOL = 0.2  # mm of paper
@@ -3384,6 +3400,10 @@ try:
         check("quantities_csv", c_quantities_csv)
     if job["outputs"].get("step"):
         check("step_export", c_step_export)
+    if job["outputs"].get("glb"):
+        check("glb", c_glb)
+    if job["outputs"].get("pcf"):
+        check("pcf", c_pcf)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):

@@ -179,3 +179,19 @@ def test_a_drawing_that_cannot_be_is_refused_before_it_runs(runs, more, says):
 def test_a_drawing_that_does_not_work_says_what_to_change(runs, more, says):
     out = supervisor.run_job(drawn(**more))
     assert out["status"] == "failed" and out["stage"] == "drawing" and says in out["failure"], out
+
+
+def test_a_part_goes_out_for_a_browser_and_for_printing(runs):
+    job = json.loads(json.dumps(HOUSING))
+    job["outputs"] = {"model": "bearing-housing.step", "glb": True, "3mf": True}
+    out = supervisor.run_job(job)
+    assert out["status"] == "verified", out
+    assert {"glb", "3mf"} <= set(out["checks_passed"]) and {"bearing-housing.glb", "bearing-housing.3mf"} <= set(out["files"])
+    folder = runs / job["job_id"] / "verified"
+    sys.path.insert(0, str(ROOT / "sidecar"))
+    import check_part
+    (folder / "bearing-housing.3mf").write_bytes(b"PK")
+    glb = (folder / "bearing-housing.glb").read_bytes()
+    (folder / "bearing-housing.glb").write_bytes(glb.replace(b'"translation":[', b'"translation":[1'))
+    checks = check_part.check(json.loads((folder / "job.json").read_text(encoding="utf-8")), folder / "bearing-housing.step", json.loads((folder / "native.json").read_text(encoding="utf-8")))["checks"]
+    assert not checks["glb"]["ok"] and not checks["3mf"]["ok"]

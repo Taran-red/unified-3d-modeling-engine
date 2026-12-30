@@ -495,6 +495,14 @@
               "description": "Where numbering starts in each service (default 101)."
             }
           }
+        },
+        "glb": {
+          "type": "boolean",
+          "description": "Also the finished model as <model>.glb, which web browsers and phones can show: every element with its name, its colours and, in extras.id, its GlobalId. Rooms and openings are left out."
+        },
+        "pcf": {
+          "type": "boolean",
+          "description": "Also each pipe of the job as <its name>.pcf, a piping component file for isometric, stress and pipe shop programs: its pieces with their ends, corners, bores, symbol keys and supports, what it meets, and a list of materials. Gaskets, bolts, welds and gauges aren't in it."
         }
       }
     },

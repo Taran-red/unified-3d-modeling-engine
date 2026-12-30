@@ -295,6 +295,10 @@ def make(job, folder):
     export_step(body, str(folder / job["outputs"]["model"]))
     if job["outputs"].get("stl"):
         export_stl(body, str(folder / Path(job["outputs"]["model"]).with_suffix(".stl").name), STL_MM, STL_RAD)
+    if job["outputs"].get("glb") or job["outputs"].get("3mf"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off sys.path
+        import threemf
+        threemf.out(folder, job["outputs"], {job["part"]["name"]: (job["part"]["name"], body.solids()[0])})
     return {"edges": edges}
 
 

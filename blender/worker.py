@@ -421,6 +421,35 @@ def export_step(spec):
     return said
 
 
+def export_glb(path):
+    """Every element with a solid, where it is in the model and in its colours, as one GLB file. Rooms, openings and grids are left out."""
+    import multiprocessing
+    import glb
+    import ifcopenshell.geom as geom
+    import numpy as np
+    elements, things = [e for e in ifc.by_type("IfcElement") if e.Representation and not any(e.is_a(c) for c in NOT_QUANTIFIED)], {}
+    s = solids_only(geom.settings(), ifc)
+    s.set("use-world-coords", True)
+    it = geom.iterator(s, ifc, multiprocessing.cpu_count(), include=elements) if elements else None
+    if it and it.initialize():
+        while True:
+            shape = it.get()
+            g = shape.geometry
+            if len(g.faces):
+                looks = []
+                for m in g.materials:
+                    colour = [getattr(m.diffuse, c)() for c in "rgb"]
+                    seen_through = 0.0 if m.transparency != m.transparency else m.transparency  # not a number: nothing is said
+                    looks.append((colour if all(0 <= c <= 1 for c in colour) else None, 1 - seen_through))
+                look_of = np.array(g.material_ids)
+                plain = not looks or look_of.min() < 0
+                things[shape.guid] = {"name": shape.name or ifc.by_guid(shape.guid).is_a(), "verts": np.array(g.verts).reshape(-1, 3) * 1000,
+                                      "faces": np.array(g.faces).reshape(-1, 3), **({} if plain else {"looks": looks, "look_of": look_of})}
+            if not it.next():
+                break
+    return glb.write(path, things)
+
+
 def element_op(build):
     def op(f_):
         el = build(ifc, res, aliases["body"], f_)
@@ -485,6 +514,8 @@ try:
         native["pipe_list_rows"] = pipework.write_list(ifc, folder / "pipes.csv")
         if linelist.wanted(job):
             pipework.write_lines(ifc, folder, job["outputs"].get("lists", {}))
+        if job["outputs"].get("pcf"):
+            native["pcf"] = pipework.write_pcf(ifc, folder)
     if job["outputs"].get("quantities"):
         progress("quantities", "ifc5d")
         native["quantities"] = take_quantities(job["outputs"]["quantities"])
@@ -493,6 +524,10 @@ try:
     if job["outputs"].get("step"):
         progress("step_export", job["outputs"]["step"]["file"])
         native["step_export"] = export_step(job["outputs"]["step"])
+    if job["outputs"].get("glb"):
+        native["stage"] = "glb"
+        progress("glb")
+        native["glb"] = export_glb((folder / job["outputs"]["model"]).with_suffix(".glb"))
     progress("save", job["outputs"]["model"])
     ifc.write(str(folder / job["outputs"]["model"]))
     if job["outputs"].get("drawings"):
