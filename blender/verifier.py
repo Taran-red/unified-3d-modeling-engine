@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, load_model, meetings, our_data, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, load_model, meetings, our_data, partly, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
