@@ -180,8 +180,8 @@ read back and compared with the file. Tried on two examples (a bearing unit with
 and a plant model can be held against its diagram. About 350 random plants came out right, and 707 faults planted on 80 more were all found; against 1,500 random models a missing line or a stream moved to other equipment was named every time.
 
 **New: electrical diagrams.** The single line, power and control diagrams of a motor control panel (direct, reversing and star-delta starters, interlocks, lamps, emergency stop) with standard symbols, wire numbers and references between sheets,
-and its wire, terminal, cable and parts lists. Ratings that can't carry a motor's current are refused. A second program recognises every symbol by its shape, follows every wire and operates the panel as drawn; it was tried on 73 random
-panels, and on faults planted on more of them. Nothing is calculated, and a qualified electrician has to check a panel before it is built.
+and its wire, terminal, cable and parts lists. Ratings that can't carry a motor's current are refused. A second program recognises every symbol by its shape, follows every wire and operates the panel as drawn; it was tried on about 150
+random panels, which all read right, and on 470 random faults, of which the few it missed led to fixes. Nothing is calculated, and a qualified electrician has to check a panel before it is built.
 
 **Newer, tested on fewer models:** columns, beams, rafters and braces, level or sloping (steel sections by name, or your own rectangle, round, I, box or pipe); door and window schedules with tags on the plans; stairs (straight, or with landings and quarter or half turns), ramps (e.g. a wheelchair ramp to a door, with landings and turns, and an arrow with the slope on the plans), railings on them and along floor edges, slab openings, curved walls,
 and gable, hip and shed roofs, with wings for L, T, U and cross plans, dormers and roof windows in them (IFC4 and IFC2X3, millimetre and metre models); the layout check for parts that float, sit on the wrong

@@ -820,7 +820,11 @@ def _cells(s):
             heads[table] = line
         else:
             out.append(line)
-    return next(iter(heads.values()), []), out
+    first = next(iter(heads.values()), [])
+    for line in heads.values():
+        if line != first or "" in line:
+            s.say(f"the headings of a table are {', '.join(w or 'nothing' for w in line)}, and of the first one {', '.join(w or 'nothing' for w in first)}")
+    return first, out
 
 
 def lists(sheets, folder, c, job):
@@ -830,7 +834,9 @@ def lists(sheets, folder, c, job):
         head = [w.said for w in s.of_kind("heading")]
         title, rows = _cells(s)
         name = head[0].lower() if len(head) == 1 else "?"
-        printed.setdefault(name, (title, []))[1].extend(rows)
+        if title != printed.setdefault(name, (title, []))[0]:
+            s.say(f"the headings of {name} differ from those of the sheet before")
+        printed[name][1].extend(rows)
         out += s.found
         s.found = []
     files = {}
@@ -1054,9 +1060,9 @@ def check(folder, job):
     sheets.sort(key=lambda s: s.number)
     for s in sheets:
         for q in (q for q in s.symbols if q.kind == "motor"):
-            said = {w.said for w in s.of_kind("inside") if math.dist((w.x, w.y), (q.x, q.y)) < q.rings[0][2]}
-            if said != {"M", "3~"}:
-                s.say(f"the motor symbol at ({q.x:.0f}, {q.y:.0f}) says {' '.join(sorted(said)) or 'nothing'}, not M 3~")
+            said = [w.said for w in sorted(s.of_kind("inside"), key=lambda w: w.y) if math.dist((w.x, w.y), (q.x, q.y)) < q.rings[0][2]]
+            if said != ["M", "3~"]:
+                s.say(f"the motor symbol at ({q.x:.0f}, {q.y:.0f}) says {' '.join(said) or 'nothing'}, not M 3~")
     count = max((s.of for s in sheets), default=0)
     has = [s.number for s in sheets]
     lost = [f"sheet {n} of {count} is missing" for n in range(1, count + 1) if n not in has] + [f"sheet {n} is there twice" for n in sorted({n for n in has if has.count(n) > 1})] + ([] if sheets else ["there are no sheets"])
