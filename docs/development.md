@@ -49,7 +49,7 @@ End-to-end checks with Blender: run the example jobs, e.g.
 ```powershell
 foreach ($j in Get-ChildItem jobs\examples\demo-*.json) { .venv\Scripts\python.exe -m unified_3d_modeling_engine run $j.FullName }
 ```
-`demo-bracket-r1` is expected to fail (it demonstrates a clash); the others end `verified`. Change the `job_id` (or
+`demo-bracket-r1` is expected to fail (it demonstrates a clash), and so is `office-skid-r1` (a storey name with a space and no quotes, put right in `-r2`); the others end `verified`. Change the `job_id` (or
 delete `runs\<job_id>`) to force a re-run.
 
 ## After a Blender or Bonsai update
