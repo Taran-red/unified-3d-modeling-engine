@@ -4,6 +4,7 @@ A line is drawn as its centre line, x, y and z 120 degrees apart, and not to sca
 lines up in the model lines up on paper and every piece is long enough to read. Words and numbers go where nothing else is; when
 something finds no place the line is stretched, and then put on larger paper. The verifier reads the sheet back with isocheck.py."""
 import math
+import re
 
 import numpy as np
 
@@ -15,11 +16,13 @@ SAME = 1.0  # mm in the model: closer than this is one place
 NUMBER, WORDS, SMALL = 2.4, 2.4, 2.2  # mm of paper: dimensions; notes and list; balloons
 ROW = 5.0  # paper: a row of the list
 LIST_W = 100.0
+TINY = 1.9  # weld numbers
 ORDER = ("pipe", "bend", "tee", "reducer", "flange", "valve")
 LEAST = {"pipe": 6.0, "bend": 5.0, "tee": 5.0, "reducer": 7.0, "flange": 3.4, "valve": 11.0}  # paper: how short a piece may get
 STRETCH = [(1, 1, 1), (1.3, 1.3, 1.3), (1.5, 1, 1), (1, 1.5, 1), (1, 1, 1.5), (1.6, 1.6, 1.6), (2.1, 1.4, 1.4), (1.4, 2.1, 1.4), (1.4, 1.4, 2.1), (2.2, 2.2, 2.2), (3, 3, 3)]
 MOST = 260  # pieces: more than this never fits
-NOTE = ("Lengths in mm, along centre lines and to flange faces. Not to scale. x, y and heights (EL, in m) are the model's. Dots: butt welds.")
+NOTE = ("Lengths in mm, along centre lines and to flange faces. Not to scale. x, y and heights (EL, in m) are the model's. Dots: butt welds")
+FLOWS, UNNUMBERED = "arrows on the pipe: direction of flow", "there is no room for weld numbers"
 CSS = """
 .blender-mcp-iso path { fill: none; stroke: #000; stroke-width: 0.13; }
 .blender-mcp-iso path.run { stroke-width: 0.8; stroke-linecap: butt; stroke-linejoin: round; }
@@ -94,11 +97,13 @@ def collect(ifc, wanted=None):
                 continue
             spots = [m[:3, 3] for m in at]
             made_of = ", ".join(m.Name for m in ue.get_materials(el) if m.Name) if kinds[el] != "valve" else ""
-            piece = {"guid": el.GlobalId, "kind": kinds[el], "name": " ".join((el.Name or "").split()), "ends": spots, "mid": None,
+            into = [spot for p, spot in zip(ports, spots) if p.FlowDirection == "SINK"] if any(p.FlowDirection == "SOURCE" for p in ports) else []
+            piece = {"enters": into[0] if into else None, "guid": el.GlobalId, "kind": kinds[el], "name": " ".join((el.Name or "").split()), "ends": spots, "mid": None,
                      "what": " ".join((getattr(ue.get_type(el), "Name", None) or kinds[el]).replace("_", " ").split()) + (f", {made_of}" if made_of else "")}
             if kinds[el] == "tee":
                 a, b = max(((i, j) for i in range(3) for j in range(i)), key=lambda q: np.linalg.norm(spots[q[0]] - spots[q[1]]))  # noqa: B023
                 piece["mid"], piece["ends"] = (spots[a] + spots[b]) / 2, [spots[a], spots[b], spots[3 - a - b]]
+                piece["enters"] = next((e for e in piece["ends"][:2] if any(e is q for q in into)), None)  # not where a branch flows in
             elif kinds[el] == "bend":
                 (a, u), (b, v) = ((m[:3, 3], m[:3, 2]) for m in at)
                 s = np.linalg.lstsq(np.stack([u, -v], 1), b - a, rcond=None)[0]
@@ -124,8 +129,27 @@ def collect(ifc, wanted=None):
         for a in sorted((a for a in held if a.Name.startswith(f"{system.Name} support ")), key=lambda a: int("0" + "".join(filter(str.isdigit, a.Name.rsplit(" ", 1)[-1])))):
             m = _matrix(up, a, k)
             supports.append({"name": a.Name, "at": m[:3, 3], "from": "floor" if m[2, 2] < -0.9 else "above" if m[2, 2] > 0.9 else "wall"})
-        lines.append({"guid": system.GlobalId, "name": name, "pieces": pieces, "supports": supports, "ends": ends})
+        psets = ue.get_psets(system).get("BlenderMCP_Line", {})
+        gauges = [{"name": " ".join((e.Name or "").split()), "at": _on_pipe(_matrix(up, e, k)[:3, 3], pieces)} for kind in ("IfcFlowInstrument", "IfcSensor", "IfcDistributionControlElement")
+                  for e in (ifc.by_type(kind, include_subtypes=False) if kind in KNOWN.get(ifc.schema, ()) else ()) if ue.get_psets(e).get("BlenderMCP_Instrument", {}).get("Line") == system.Name]
+        lines.append({"guid": system.GlobalId, "name": name, "pieces": pieces, "supports": supports, "ends": ends, "gauges": gauges, "data": data_of(psets)})
     return lines, left
+
+
+KNOWN = {"IFC4": ("IfcFlowInstrument", "IfcSensor"), "IFC4X3": ("IfcFlowInstrument", "IfcSensor"), "IFC2X3": ("IfcDistributionControlElement",)}
+
+
+def _on_pipe(at, pieces):
+    a, b = min((p["ends"] for p in pieces if p["kind"] == "pipe"), key=lambda ends: _from(at, *ends))
+    return a + min(1.0, max(0.0, (at - a) @ (b - a) / ((b - a) @ (b - a)))) * (b - a)
+
+
+def data_of(row):
+    """What the sheet says of the line besides its shape, {label: words}, from its property set."""
+    plain = lambda v: f"{float(v):g}"  # noqa: E731
+    both = lambda k: ", ".join(f"{plain(row[f'{k}_{u}'])} {s}" for u, s in (("bar", "bar"), ("C", "°C")) if row.get(f"{k}_{u}"))  # noqa: E731
+    said = {"Tag": row.get("Tag"), "Fluid": row.get("Fluid"), "Spec": row.get("Spec"), "Design": both("Design"), "Operating": both("Operating"), "Insulation": row.get("Insulation")}
+    return {k: " ".join(str(v).split()) for k, v in said.items() if v}
 
 
 def _matrix(up, el, k):
@@ -198,7 +222,8 @@ def _groups(values):
 
 
 def stops(line):
-    """Where dimensions go to: corners, branches, open ends, bolted faces and the ends of reducers. Also the welds: (stops, welds)."""
+    """Where dimensions go to: corners, branches, open ends, bolted faces and the ends of reducers. Also the welds: (stops, welds), among them
+    the ones to another line or to equipment without a flange; a branch is welded on its own line's sheet."""
     nodes = []
     for p in line["pieces"]:
         for e in p["ends"]:
@@ -209,14 +234,55 @@ def stops(line):
                 node[1].append(p["kind"])
     at = [p["mid"] for p in line["pieces"] if p["mid"] is not None]
     bolted = lambda kinds: len(kinds) > 1 and set(kinds) <= {"flange", "valve"}  # noqa: E731
-    return at + [e for e, kinds in nodes if len(kinds) == 1 or bolted(kinds) or "reducer" in kinds], [e for e, kinds in nodes if len(kinds) > 1 and not bolted(kinds)]
+    return at + [e for e, kinds in nodes if len(kinds) == 1 or bolted(kinds) or "reducer" in kinds], [
+        e for e, kinds in nodes if (not bolted(kinds) if len(kinds) > 1 else kinds[0] in ("pipe", "bend", "reducer") and any(np.linalg.norm(n["at"] - e) < SAME and n["to"] != "open end" for n in line["ends"]))]
+
+
+def in_order(line):
+    """The line's pieces from its start to its end; the start is where it flows in, or else its first open end."""
+    pieces = line["pieces"]
+    meets = lambda p, q: any(np.linalg.norm(a - b) < SAME for a in p["ends"] for b in q["ends"])  # noqa: E731
+    after = [[j for j, q in enumerate(pieces) if j != i and meets(p, q)] for i, p in enumerate(pieces)]
+    loose = lambda e: sum(np.linalg.norm(e - q) < SAME for p in pieces for q in p["ends"]) == 1  # noqa: E731
+    ends = [i for i, p in enumerate(pieces) if any(loose(e) for e in p["ends"][:2])]
+    first = next((i for i in ends if pieces[i].get("enters") is not None and loose(pieces[i]["enters"])), ends[0] if ends else 0)
+    out = []
+    for start in (first, *range(len(pieces))):  # the second only for what hangs on nothing
+        todo = [start]
+        while todo:
+            i = todo.pop()
+            if i not in out:
+                out.append(i)
+                todo += reversed(after[i])
+    return [pieces[i] for i in out]
+
+
+def welds_of(line):
+    """Its welds along it: [{"no", "at", "between": [names], "size"}]."""
+    pieces, found = in_order(line), []
+    for w in stops(line)[1]:
+        on = [i for i, p in enumerate(pieces) if any(np.linalg.norm(w - e) < SAME for e in p["ends"])]
+        into = pieces[on[0]].get("enters")
+        first = len(on) == 1 and (np.linalg.norm(into - w) < SAME if into is not None else on[0] == 0)
+        sizes = [m for k in ("pipe", "bend", "flange", "tee") for i in on if pieces[i]["kind"] == k for m in re.findall(r"DN\d+", pieces[i]["what"])[:1]]
+        to = [n["to"] for n in line["ends"] if np.linalg.norm(n["at"] - w) < SAME] if len(on) == 1 else []
+        found.append(((on[0], -1 if first else on[-1] if len(on) > 1 else len(pieces)), {"at": w, "between": [pieces[i]["name"] for i in on] + to, "size": sizes[0] if sizes else ""}))
+    return [{"no": f"W{n}", **w} for n, (_, w) in enumerate(sorted(found, key=lambda f: f[0]), 1)]
+
+
+WELD_HEAD = ["Line", "Weld", "Size", "Between", "X_mm", "Y_mm", "Z_mm"]
+
+
+def weld_rows(line, welds):
+    """The rows of welds.csv for one line."""
+    return [dict(zip(WELD_HEAD, [line["name"], w["no"], w["size"], " / ".join(w["between"]), *(str(round(float(c))) for c in w["at"])])) for w in welds]
 
 
 def spread(line, stretch):
     """Where each place of the line goes: a function from the model to a squeezed copy of it, in mm of paper. Each axis has its own scale, which
     changes from one place to the next but never turns round, so what is in line stays in line."""
     stop, _ = stops(line)
-    every = np.array([q for p in line["pieces"] for q in [*p["ends"], *([p["mid"]] if p["mid"] is not None else [])]] + [s["at"] for s in line["supports"]])
+    every = np.array([q for p in line["pieces"] for q in [*p["ends"], *([p["mid"]] if p["mid"] is not None else [])]] + [s["at"] for s in _held(line)])
     values = [_groups(every[:, a]) for a in range(3)]
     index = lambda q: [int(np.abs(values[a] - q[a]).argmin()) for a in range(3)]  # noqa: E731
     wants = []
@@ -224,7 +290,7 @@ def spread(line, stretch):
         ends = p["ends"]
         for a, b in [(p["mid"], e) for e in ends] if p["mid"] is not None else [(ends[0], ends[1])]:
             wants.append((index(a), index(b), LEAST[p["kind"]]))
-    for s in line["supports"]:
+    for s in _held(line):
         pipe = min((p for p in line["pieces"] if p["kind"] == "pipe"), key=lambda p: _from(s["at"], *p["ends"]))
         wants += [(index(s["at"]), index(e), 2.5) for e in pipe["ends"]]
     for d, at in _straights(line, stop):
@@ -243,6 +309,11 @@ def spread(line, stretch):
             x[n] = max([x[n - 1] + gaps[n - 1], *(x[i] + least for i, j, least in need if j == n)])
         out.append(x)
     return lambda q: np.array([out[a][i] for a, i in enumerate(index(q))])
+
+
+def _held(line):
+    """What stands on the pipe without being part of it: supports and gauges."""
+    return [*line["supports"], *line.get("gauges", ())]
 
 
 def _from(p, a, b):
@@ -376,14 +447,24 @@ def _side(way, a, b):
     return None
 
 
-def lay_out(line, stretch):
+def _numbers(line):
+    """{what a piece is: its row in the list}, and {its GlobalId: what its balloon says}: pipes are numbered one by one, along the line."""
+    rows, said, cut = {}, {}, {}
+    for p in sorted(line["pieces"], key=lambda p: (ORDER.index(p["kind"]), p["what"])):
+        rows.setdefault(p["what"], len(rows) + 1)
+    for p in in_order(line):
+        cut[p["what"]] = cut.get(p["what"], 0) + 1
+        said[p["guid"]] = f"{rows[p['what']]}.{cut[p['what']]}" if p["kind"] == "pipe" else str(rows[p["what"]])
+    return rows, said
+
+
+def lay_out(line, stretch, numbered=True):
     """Everything on the sheet but its list: [("piece" | "dim" | ..., what to draw)] in mm of paper around some middle, and its extent."""
     place, (stop, welds), d = spread(line, stretch), stops(line), Drawn()
+    d.place = place
     P = lambda q: on_paper(place(q))  # noqa: E731
     legs = []  # (piece, from, to) on paper, and the same two places before they were flattened
-    numbers = {}
-    for p in sorted(line["pieces"], key=lambda p: (ORDER.index(p["kind"]), p["what"])):
-        numbers.setdefault(p["what"], len(numbers) + 1)
+    numbers, called = _numbers(line)
     items = []
     for p in line["pieces"]:
         kind, ends = p["kind"], [P(e) for e in p["ends"]]
@@ -440,15 +521,79 @@ def lay_out(line, stretch):
     items.sort(key=lambda i: i[1]["kind"] == "flange")  # on top: a valve doesn't cover the flanges it is bolted to
     items += _breaks(line, legs)
     items.append(("welds", [P(w) for w in welds]))
+    _flow(line, place, d, items)
     d.runs = np.array([(a, b) for _, a, b, *_ in legs])
     _dimensions(line, stop, place, d, items)
     _slants(line, place, d, items)
     said = _ends(line, P, d, items)
     _heights(stop, P, d, items, said)
     _marks(line, P, d, items)
-    _balloons(line, P, numbers, d, items)
+    _balloons(line, P, called, d, items)
+    if numbered:
+        for w in welds_of(line):
+            _weld_number(w["no"], P(w["at"]), d, items)
     pts = np.concatenate([d.pipes.reshape(-1, 2), d.lines.reshape(-1, 2), *(_edges(b)[:, 0] for b in d.boxes)])
     return {"items": items, "lo": pts.min(0), "hi": pts.max(0), "numbers": numbers}
+
+
+def _flow(line, place, d, items):
+    """Arrows on the longest pipe and on every other with room for one, the way it flows."""
+    gaps = [(a + b) / 2 for what, i in items if what == "break" for a, b in [i]]
+    marks = [on_paper(_beside(s["at"], line, place)) for s in _held(line)]
+    todo = []
+    for p in line["pieces"]:
+        if p["kind"] == "pipe" and p.get("enters") is not None:
+            a, b = (on_paper(place(e)) for e in sorted(p["ends"], key=lambda e: np.linalg.norm(e - p["enters"])))  # noqa: B023
+            todo.append((np.linalg.norm(b - a), p["guid"], a, b))
+    todo.sort(key=lambda t: -t[0])
+    drawn = 0
+    for long, guid, a, b in todo:
+        if long < 22 and drawn:
+            break
+        u = (b - a) / long
+        n = np.array([-u[1], u[0]])
+        for t in (0.3, 0.7, 0.22, 0.78, 0.4, 0.6, 0.5):
+            m = a + t * (b - a)
+            if min(t, 1 - t) * long < 2.4 or any(np.linalg.norm(m - g) < 5 for g in [*gaps, *marks]):
+                continue
+            tri = [m + 1.8 * u, m - 1.8 * u + 1.4 * n, m - 1.8 * u - 1.4 * n]
+            items.append(("flow", (guid, tri)))
+            d.add(pipes=[(tri[i], tri[(i + 1) % 3]) for i in range(3)])
+            drawn += 1
+            break
+    if todo and not drawn:
+        raise Full("no room for an arrow with the flow")
+
+
+def _beside(at, line, place):
+    """Where a support or gauge is on the squeezed line: the same share along its pipe as in the model's copy of it."""
+    pipe = min((p for p in line["pieces"] if p["kind"] == "pipe"), key=lambda p: _from(at, *p["ends"]))
+    a, b = map(place, pipe["ends"])
+    t = np.linalg.norm(on_paper(place(at)) - on_paper(a)) / max(1e-9, np.linalg.norm(on_paper(b) - on_paper(a)))
+    return a + min(1, t) * (b - a)
+
+
+def _weld_number(no, at, d, items):
+    """A weld's number near its dot, with a line to it."""
+    w, h = wide(no, TINY), 0.75 * TINY
+    best = None
+    for far in (2.6, 3.4, 4.4, 5.6, 7, 9, 11.5, 14.5, 18, 22, 27, 33):
+        for g in range(0, 360, 15):
+            u = np.array([math.cos(math.radians(g)), math.sin(math.radians(g))])
+            box = _flat(at + u * (far + min(w / 2 / max(1e-9, abs(u[0])), h / 2 / max(1e-9, abs(u[1])))), w, h)
+            leader = (at + 0.75 * u, at + (far - 0.4) * u)
+            if not d.clear(box) or d.over_words([leader]):
+                continue
+            cost = far / 5 + 4 * _crossed(d.pipes, *leader) + 0.8 * _crossed(d.lines, *leader) + 4 * _lies_on(d.runs, *leader)
+            if best is None or cost < best[0]:
+                best = (cost, box, leader)
+        if best is not None and best[0] < far / 5 + 0.7:
+            break
+    if best is None:
+        raise Full(f"no room for the number of weld {no}")
+    _, box, leader = best
+    d.add(lines=[leader], box=box)
+    items.append(("weld number", {"no": no, "at": box[0], "leader": leader}))
 
 
 def _breaks(line, legs):
@@ -674,12 +819,16 @@ def _marks(line, P, d, items):
         at = a + min(1, t) * (b - a)
         _call(d, items, "support", [at], [f"S{n}"], spots=(5, 7, 9, 12, 16, 21, 27, 35))
         items.append(("mark", at))
+    for g in line.get("gauges", ()):
+        at, (x, y, z) = on_paper(_beside(g["at"], line, d.place)), g.get("said", g["at"])
+        _call(d, items, "gauge", [at], [g["name"], f"x {round(float(x))}  y {round(float(y))}", height(z)], spots=(6, 8, 10, 13, 17, 22, 28, 36))
+        items.append(("tap", at))
 
 
-def _balloons(line, P, numbers, d, items):
+def _balloons(line, P, called, d, items):
     """Every piece's number in a circle, a valve's name beside it."""
-    r = 2.3
     for p in sorted(line["pieces"], key=lambda p: p["kind"] != "valve"):
+        r = max(2.3, wide(called[p["guid"]], SMALL, 0.5) / 2 + 0.6)
         at = P(p["mid"]) if p["kind"] == "tee" else (P(p["ends"][0]) + P(p["ends"][1])) / 2
         if p["kind"] == "bend":
             a, b = map(P, p["ends"])
@@ -712,7 +861,7 @@ def _balloons(line, P, numbers, d, items):
         d.add(lines=[leader], box=_flat(c, 2 * r, 2 * r))
         if name:
             d.add(box=name)
-        items.append(("balloon", {"guid": p["guid"], "number": str(numbers[p["what"]]), "at": c, "r": r, "leader": leader, "tag": (tag, name) if tag else None}))
+        items.append(("balloon", {"guid": p["guid"], "number": called[p["guid"]], "at": c, "r": r, "leader": leader, "tag": (tag, name) if tag else None}))
 
 
 # --- the sheet
@@ -761,6 +910,14 @@ def _draw(doc, items, shift):
             out.appendChild(_group(doc, "break", _path(doc, "gap", [a, b]), _path(doc, "run", [a - 0.1 * (b - a), b + 0.1 * (b - a)])))
         elif what == "welds":
             out.appendChild(_group(doc, "weld", *(_el(doc, "circle", "mark", cx=float(x), cy=float(y), r=0.75) for x, y in S(i))))
+        elif what == "weld number":
+            x, y = i["at"] + shift
+            out.appendChild(_group(doc, "weld-number", _path(doc, "leader", S(i["leader"])), _text(doc, x, y + 0.35 * TINY, i["no"], TINY, "middle")))
+        elif what == "flow":
+            out.appendChild(_group(doc, "flow", _path(doc, "mark", S(i[1]), "Z"), data_guid=i[0]))
+        elif what == "tap":
+            x, y = i + shift
+            out.appendChild(_group(doc, "tap", _el(doc, "circle", "ring", cx=float(x), cy=float(y), r=0.8)))
         elif what == "witness":
             out.appendChild(_group(doc, "witness", *(_path(doc, "line", S(w)) for w in i)))
         elif what == "mark":
@@ -793,18 +950,19 @@ def _draw(doc, items, shift):
 
 
 def materials(line, numbers):
-    """The bill of materials: [{"no", "what", "quantity", "cuts"}], cuts for pipe only."""
-    out = []
+    """The bill of materials: [{"no", "what", "quantity", "cuts"}], cuts for pipe only, each piece with the number in its balloon."""
+    out, called = [], _numbers(line)[1]
     for what, n in numbers.items():
         its = [p for p in line["pieces"] if p["what"] == what]
-        cuts = sorted((float(np.linalg.norm(p["ends"][1] - p["ends"][0])) for p in its), reverse=True) if its[0]["kind"] == "pipe" else []
-        out.append({"no": str(n), "what": what, "quantity": f"{sum(cuts) / 1000:.3f} m" if cuts else str(len(its)), "cuts": [f"{c:.0f}" for c in cuts]})
+        cuts = [(called[p["guid"]], float(np.linalg.norm(p["ends"][1] - p["ends"][0]))) for p in its] if its[0]["kind"] == "pipe" else []
+        cuts.sort(key=lambda c: int(c[0].split(".")[1]))
+        out.append({"no": str(n), "what": what, "quantity": f"{sum(c for _, c in cuts) / 1000:.3f} m" if cuts else str(len(its)), "cuts": [f"{k} {c:.0f}" for k, c in cuts]})
     return out
 
 
 def _wrapped(cuts, room):
     """The cut lengths on as many lines as they need."""
-    lines, now = [], "Cut lengths"
+    lines, now = [], "Cut pieces"
     for i, c in enumerate(cuts):
         more = f" {c}" + ("," if i < len(cuts) - 1 else "")
         if wide(now + more, SMALL, 0.52) > room:
@@ -836,6 +994,19 @@ def _table(doc, line, numbers, x, y):
             y += 3.2 * len(said) + 0.6
         g.appendChild(row)
         rule(y)
+    for what, quantity in line.get("extra", ()):  # gaskets and bolts: no balloon, they aren't drawn
+        g.appendChild(_group(doc, "extra", _text(doc, x + 10, y + 3.4, what, data_col="what"), _text(doc, x + LIST_W - 1, y + 3.4, quantity, WORDS, "end", data_col="quantity")))
+        y += ROW
+        rule(y)
+    if line.get("data"):
+        y += 5
+        g.appendChild(_text(doc, x, y + 3, "Line data", 3, bold=True))
+        y += 5
+        rule(y, True)
+        for label, said in line["data"].items():
+            g.appendChild(_group(doc, "data", _text(doc, x + 1, y + 3.4, label, data_col="label"), _text(doc, x + 28, y + 3.4, said, data_col="said")))
+            y += ROW
+            rule(y)
     if line["supports"]:
         y += 5
         g.appendChild(_text(doc, x, y + 3, "Supports", 3, bold=True))
@@ -871,11 +1042,9 @@ def sheet(doc, line, first="A3", north=None, title_h=20.0, block_w=190.0):
     names = list(papers.SIZES)
     done, bare, why, edge, pad = {}, {}, {}, papers.BORDER, papers.PAD
     sides = (line, _turned(line))
-    numbers = {}
-    for p in sorted(line["pieces"], key=lambda p: (ORDER.index(p["kind"]), p["what"])):
-        numbers.setdefault(p["what"], len(numbers) + 1)
+    numbers, _ = _numbers(line)
     _, tall = _table(doc, line, numbers, 0.0, 0.0)
-    for name in names[names.index(first):]:
+    for numbered, name in [(n, k) for n in (True, False) for k in names[names.index(first):]]:
         w, h = papers.SIZES[name]
         room = np.array([w - 2 * (edge + pad) - LIST_W - 6, h - 2 * (edge + pad) - title_h - 4])
         if tall > room[1] or room[0] < 60:
@@ -888,13 +1057,13 @@ def sheet(doc, line, first="A3", north=None, title_h=20.0, block_w=190.0):
                 bare[key] = np.ptp(at, axis=0)
             if (bare[key] > room).any():  # the pipe alone is too large for this paper
                 continue
-            if key not in done:
+            if (key, numbered) not in done:
                 try:
-                    done[key] = lay_out(sides[side], stretch)
+                    done[key, numbered] = lay_out(sides[side], stretch, numbered)
                 except Full as exc:
-                    done[key] = None
+                    done[key, numbered] = None
                     why.setdefault(str(exc))
-            got = done[key]
+            got = done[key, numbered]
             if got is None:
                 continue
             size = got["hi"] - got["lo"]
@@ -912,7 +1081,8 @@ def sheet(doc, line, first="A3", north=None, title_h=20.0, block_w=190.0):
             drawn.appendChild(_north(doc, spot, (north or 0.0) + 90 * side))
             drawn.appendChild(table)
             block = (np.array([max(edge, w - edge - block_w), h - edge - title_h]), np.array([w - edge, h - edge]))
-            return {"paper": name, "size": (w, h), "groups": [drawn], "room": ((np.array([edge, edge]), np.array([w - edge, h - edge])), block), "note": NOTE}
+            return {"paper": name, "size": (w, h), "groups": [drawn], "room": ((np.array([edge, edge]), np.array([w - edge, h - edge])), block), "numbered": numbered,
+                    "welds": welds_of(line) if numbered else [], "note": "; ".join([NOTE, *([FLOWS] if any(k == "flow" for k, _ in got["items"]) else []), *([] if numbered else [UNNUMBERED])]) + "."}
     if done and not any(done.values()):
         raise TooLong(f"it can't be drawn clearly from either side: {', '.join(why)}")
     raise TooLong("it fits no sheet, not even A0")
@@ -922,14 +1092,15 @@ def _turned(line):
     """The same line seen from the next corner: a quarter turn, with the places it says still the model's."""
     t = lambda v: None if v is None else np.array([-v[1], v[0], v[2]])  # noqa: E731
     return {**line, "ends": [{**e, "at": t(e["at"]), "said": e["at"]} for e in line["ends"]], "supports": [{**s, "at": t(s["at"])} for s in line["supports"]],
-            "pieces": [{**p, "ends": [t(e) for e in p["ends"]], "mid": t(p["mid"]), **({"stem": t(p["stem"])} if "stem" in p else {})} for p in line["pieces"]]}
+            "gauges": [{**g, "at": t(g["at"]), "said": g["at"]} for g in line.get("gauges", ())],
+            "pieces": [{**p, "ends": [t(e) for e in p["ends"]], "mid": t(p["mid"]), "enters": t(p.get("enters")), **({"stem": t(p["stem"])} if "stem" in p else {})} for p in line["pieces"]]}
 
 
 def _ink(items):
     """Points on everything drawn, close enough together to keep clear of."""
     out = []
     for what, i in items:
-        lines = {"piece": lambda: [p for _, p, _ in i["paths"]], "dim": lambda: [i["line"]], "witness": lambda: i, "note": lambda: i["lines"], "balloon": lambda: [i["leader"]]}.get(what)  # noqa: B023
+        lines = {"piece": lambda: [p for _, p, _ in i["paths"]], "dim": lambda: [i["line"]], "witness": lambda: i, "note": lambda: i["lines"], "balloon": lambda: [i["leader"]], "weld number": lambda: [i["leader"]]}.get(what)  # noqa: B023
         for w in lines() if lines else []:
             for a, b in zip(w, w[1:]):
                 out += [a + (np.asarray(b) - a) * t for t in np.linspace(0, 1, max(2, int(np.linalg.norm(np.asarray(b) - a) / 3)))]

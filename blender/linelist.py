@@ -4,10 +4,16 @@ import csv
 import re
 
 LINE_HEAD = ["Line", "Tag", "Size", "Service", "Number", "Spec", "Fluid", "From", "To", "Design_bar", "Design_C", "Operating_bar", "Operating_C", "Insulation", "Pipe_m", "Valves"]
+INSTRUMENT_HEAD = ["Instrument", "Kind", "Line", "Line_tag", "Case_mm", "X_mm", "Y_mm", "Z_mm"]
 VALVE_HEAD = ["Valve", "Kind", "Size", "Flange", "Length_mm", "Line", "Line_tag", "X_mm", "Y_mm", "Z_mm"]
 FORMAT, FIRST = "{size}-{service}-{number}-{spec}-{insulation}", 101
 PARTS = ("name", "size", "service", "number", "spec", "insulation")
 TOKEN = re.compile(r"\{(\w+)(?::0?(\d))?\}")
+
+
+def wanted(job):
+    """Does this job get lines.csv and valves.csv? When it asks for them, even with nothing to add, or a pipe has data or gauges for them."""
+    return "lists" in job["outputs"] or any("data" in f or f.get("gauges") for f in job["features"] if f["op"] == "pipe")
 
 
 def _plain(v):

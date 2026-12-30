@@ -17,7 +17,7 @@ from pathlib import Path
 from . import host as hostmod
 from . import render, skill_index
 from . import system, warm
-from .schema import prepare
+from .schema import _shapes, prepare
 from . import state as _state
 from .state import ROOT, atomic, classify, digest, exclusive, read, refresh, safe, sha, shorten, snapshot
 
@@ -35,7 +35,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/elementcheck.py", "blender/dormers.py", "blender/dormerparts.py", "blender/dormercheck.py", "blender/dimensions.py", "blender/paper.py", "blender/rooms.py", "blender/angled.py",
           "blender/railings.py", "blender/railcheck.py", "blender/ramps.py", "blender/rampcheck.py", "blender/rampplan.py", "blender/schedule.py", "blender/schedulecheck.py",
           "blender/framing.py", "blender/framecheck.py", "blender/machines.py", "blender/machinework.py", "blender/machinecheck.py", "blender/gridplan.py", "blender/gridcheck.py", "blender/halls.py", "blender/racks.py", "blender/rackcheck.py", "blender/platforms.py", "blender/vessels.py", "blender/vesselwork.py", "blender/vesselcheck.py", "blender/linelist.py", "blender/linelistcheck.py", "blender/listsheets.py", "blender/platformcheck.py", "blender/pipespans.py", "blender/pits.py", "blender/pitcheck.py", "blender/pitplan.py", "blender/docks.py", "blender/dockcheck.py", "blender/gates.py", "blender/gatecheck.py", "blender/gateplan.py", "blender/joints.py", "blender/jointcheck.py", "blender/hallcheck.py", "blender/cladding.py", "blender/claddingcheck.py", "blender/footings.py", "blender/footcheck.py", "blender/foundationplan.py", "blender/foundationcheck.py",
-          "blender/piping.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
+          "blender/piping.py", "blender/gauges.py", "blender/gaugecheck.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "blender_mcp/dxf.py", "blender/dxfcheck.py",
           "blender_mcp/partjob.py", "sidecar/make_part.py", "blender_mcp/asmjob.py", "blender_mcp/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
@@ -206,8 +206,8 @@ def declared_outputs(job):
     names = ["quantities.csv"] if out.get("quantities") else []
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
-        if out.get("lists") or any("data" in f for f in job["features"]):
-            names += ["lines.csv", "valves.csv"]
+        if _shapes("linelist").wanted(job):
+            names += ["lines.csv", "valves.csv"] + (["instruments.csv"] if any(f.get("gauges") for f in job["features"] if f["op"] == "pipe") else [])
     if any(f["op"] in ("move_wall", "add_storey", "remove_wall", "split_room", "change_opening") for f in job["features"]):
         names.append("changes.csv")
     if out.get("step"):

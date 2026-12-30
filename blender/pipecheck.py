@@ -507,6 +507,11 @@ def way_along(pieces, pairs):
     return {"order": out, "long": at}
 
 
+def turned(order):
+    """The order of way_along() from its other end: every piece is entered where it was left. How far along each begins isn't kept."""
+    return [(i, None, out, into) for i, _, into, out in reversed(order)]
+
+
 def station(way, piece, at):
     """How far along the run a place on one of its straights is."""
     _, begins, one, _ = next(o for o in way["order"] if o[0] == piece)

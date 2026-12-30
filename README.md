@@ -113,6 +113,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   checker looks for metal where each size says there is some, and for none beside it, and measures every nozzle.
 - A **flow control station** from one field of a pipe: control valve with its actuator, two block valves and a bypass with a globe valve, on the P&ID with its transmitter and controller. The checker follows the
   finished line from end to end and wants tee, block valve, control valve, block valve, tee, in that order.
+- A **pump line with its instruments on the pipe**: pressure gauge, thermometer and pressure transmitter, each with its coupling and, for pressure, a root valve. The same three are on the P&ID in their
+  place along the line, and in the instrument list. The checker measures each one from its mesh and looks for it on the straight where the job wants it.
 - An **air receiver with its relief valve**, built from the valve's API 526 orifice letter and shown on the P&ID as an angle valve with its spring. The checker measures both flanges and their distances from a second copy of
   the maker's table.
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
@@ -128,8 +130,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   and of the tank and the pumps, which are also in an equipment list with their sizes and places.
 - A **P&ID drawn from the 3D model**: equipment, line numbers, valves, branches and reducers in the order they have in the model, with the instruments and
   control loops you add. The checker reads the finished sheet by its shapes and words and compares every connection with the measured pipes.
-- **Piping isometrics**: a sheet for each line of pipe with its lengths, heights, ends, supports, numbered parts, bill of
-  materials and cut lengths, compared by the checker with the measured solids.
+- **Piping isometrics**: a sheet for each line of pipe with its lengths, heights, ends, supports, gauges, numbered parts, welds and
+  cut pieces, arrows with the flow, a bill of materials with gaskets and bolts, and the line's design data, compared by the checker with the measured solids. The welds are also in `welds.csv`.
 - **Changes to finished buildings**: a wall moved with everything that hangs on it, two rooms joined, one split, a window made larger, a storey
   put on top. Each comes with a list of what changed, and the checker proves that nothing else did. Also two dormers and a roof window cut into a cottage's roof.
 - A generated **ten-storey office block** of 4,360 elements, with 17 dimensioned sheets and its quantities, in 9 to 10 minutes.
@@ -218,7 +220,7 @@ far: a typed steel column.
   be told from a plain hole: that gives a warning. An assembly used inside another loses its inner names and has no mass. The sheet has overall sizes only, no detail views, and takes one to two minutes for 25 items.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, a relief valve's set
   pressure isn't shown, and interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
-- Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so).
+- Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so). They have no spools, revisions or continuation over several sheets yet, and no welds of branches: those are on the branch's own sheet.
   No weld numbers, insulation, gaskets or bolts on them, and a check valve's direction isn't shown.
 - Conditions inside a job (if/else). Loops are supported up to **5,000 features after expansion**. Largest run so
   far: an 800-column grid (4,808 features), about 9 s of build and checks.
@@ -234,7 +236,7 @@ far: a typed steel column.
 - Loading docks: a leveller is a plain plate that lies level, without its lip, legs or hydraulics. No dock shelters, wheel guides, lights, or sloping yards, and a dock's canopy isn't
   on the plan. The leveller's reach is worked out from its length only.
 - Pipe racks: lines lie straight on the steel, without shoes, guides, anchors or insulation, and only on racks along X or Y. No expansion loops, no trays, and all racks have two rows of columns.
-- Line data (service, pressure, temperature, insulation) is written down as given: no wall or pressure class is worked out from it, and instruments aren't listed.
+- Line data (service, pressure, temperature, insulation) is written down as given: no wall or pressure class is worked out from it. The instrument list has the gauges and transmitters that stand on pipes, without ranges; level and flow instruments are on the P&ID only.
 - Pipe specs: butt welded pipe with weld neck flanges only (no socket welds, threads or olets yet). Gaskets are counted, not modelled, and bolt lengths should be confirmed before ordering.
 - Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
 - Pumps, exchangers and other equipment from sizes are plain shapes: right in their nozzles, base, motor and outside sizes, not in how they look. End suction pumps and shell and tube exchangers with one arrangement of

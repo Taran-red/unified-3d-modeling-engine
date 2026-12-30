@@ -73,6 +73,10 @@ def two_lines(points, size="DN100", flanges=("PN16", "PN16"), valves=(), tees=()
         q["stop"] = bolted or len(kinds) == 1 or "reducer" in kinds
     loose = [q["at"] for q in nodes if len(q["guids"]) == 1]
     ends = [{"at": e, "to": to[0] if np.linalg.norm(e - pts[0]) < 1 else to[1] if np.linalg.norm(e - pts[-1]) < 1 else "P-104"} for e in loose]
+    for q in nodes:  # welded to something that isn't part of this line; the branch of a tee is on the other line's sheet
+        q["size"] = next((measured[g]["words"][0] for kind in ("pipe", "bend", "flange", "tee") for g in q["guids"] if measured[g]["kind"] == kind), size)
+        if len(q["guids"]) == 1 and measured[next(iter(q["guids"]))]["kind"] in ("pipe", "bend", "reducer"):
+            q["weld"] = next(e["to"] for e in ends if e["at"] is q["at"]) != "open end"
     held = [{"name": f"{name} support {i}", "at": np.asarray(at, float), "from": kind} for i, (at, kind) in enumerate(supports, 1)]
     return {"guid": "s", "name": name, "pieces": pieces, "supports": held, "ends": ends}, {"pieces": measured, "nodes": nodes, "ends": ends, "supports": held}
 
@@ -176,10 +180,11 @@ FAULTS = {
     "a wrong length": (lambda d: edit(d, r">1740<", ">1470<"), "1470"),
     "a wrong height": (lambda d: edit(d, r"EL \+2\.600<", "EL +2.900<"), "EL"),
     "a wrong quantity": (lambda d: edit(d, r'(data-col="quantity"[^>]*>)5<', r"\g<1>6<"), "the list has 6"),
-    "a wrong balloon": (lambda d: edit(d, r'(balloon" data-guid="g1".*?<circle.*?<text[^>]*>)\d+<', r"\g<1>4<"), "numbered 4"),
+    "a wrong balloon": (lambda d: edit(d, r'(balloon" data-guid="g1".*?<circle.*?<text[^>]*>)[\d.]+<', r"\g<1>4<"), "numbered 4"),
+    "a balloon of another cut piece": (lambda d: edit(d, r'(balloon" data-guid="g1".*?<circle.*?<text[^>]*>1\.)\d+<', r"\g<1>9<"), "the cut piece 1.9"),
     "a wrong valve name": (lambda d: edit(d, r">V-2<", ">V-3<"), "V-3"),
     "a wrong end": (lambda d: edit(d, r">Tank T-1<", ">Tank T-2<"), "T-2"),
-    "a wrong cut length": (lambda d: edit(d, r"(Cut[^<]*?)\d{3,}", r"\g<1>999"), "cut lengths"),
+    "a wrong cut length": (lambda d: edit(d, r"(Cut[^<]*?)\d{3,}", r"\g<1>999"), "the cut piece"),
     "a support elsewhere": (lambda d: edit(d, r'(data-col="x"[^>]*>)\d+<', r"\g<1>77<"), "support"),
 }
 

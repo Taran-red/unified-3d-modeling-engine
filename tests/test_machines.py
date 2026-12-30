@@ -139,3 +139,11 @@ def test_an_exchanger_has_its_four_nozzles_above_and_below():
 def test_an_exchanger_that_does_not_fit_together_is_refused(change, says):
     with pytest.raises(ValueError, match=says):
         exchanger(**change)
+
+
+@pytest.mark.parametrize("f, cls, sort", [({"pump": {}}, "IfcPump", "ENDSUCTION"), ({"exchanger": {}}, "IfcHeatExchanger", "SHELLANDTUBE"), ({"relief": {}}, "IfcValve", "PRESSURERELIEF"),
+                                          ({"shapes": [], "kind": "compressor"}, "IfcCompressor", None), ({"shapes": []}, "IfcBuildingElementProxy", None)])
+def test_what_the_model_calls_it_is_checked(f, cls, sort):
+    import machinecheck
+    assert machinecheck.class_problems(f, cls, sort) == []
+    assert machinecheck.class_problems(f, "IfcTank", sort) and (sort is None or machinecheck.class_problems(f, cls, "ISOLATING"))

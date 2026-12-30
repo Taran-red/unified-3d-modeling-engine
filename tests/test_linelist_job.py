@@ -80,3 +80,14 @@ def test_lines_on_a_rack_take_their_data_along():
     made, problems = schema.prepare(job)
     assert problems == []
     assert next(f for f in made["features"] if f["op"] == "pipe" and f["name"] == lines[0]["name"])["data"] == DATA
+
+
+@pytest.mark.parametrize("more, lists, has", [({}, None, False), ({}, {}, True), ({}, {"first_number": 5}, True), ({"data": DATA}, None, True),
+                                              ({"gauges": [{"name": "PI-1", "kind": "thermometer", "near_mm": [1000, 0, 1000], "facing": "+z"}]}, None, True)])
+def test_the_lists_are_written_when_they_are_asked_for_or_a_pipe_has_something_for_them(more, lists, has):
+    import linelist
+    job = {"features": [pipe("P-1", 0, **more)], "outputs": {"model": "a.ifc", **({"lists": lists} if lists is not None else {})}}
+    assert linelist.wanted(job) is has
+    from blender_mcp import supervisor
+    assert ("lines.csv" in supervisor.declared_outputs({**job, "document_type": "ifc_new"})) is has
+    assert ("instruments.csv" in supervisor.declared_outputs({**job, "document_type": "ifc_new"})) is ("gauges" in more)

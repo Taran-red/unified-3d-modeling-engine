@@ -10,6 +10,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import linelist  # noqa: E402
 import stepparts  # noqa: E402
 from common import Measured, Resolver, cli, matrix_mm, placement, progress, quantify, quantities_si, remove_products, solids_only, write_json  # noqa: E402
 
@@ -482,7 +483,7 @@ try:
         ways = pipework.finish(ifc, pipework.kept_free(ifc, res, (job.get("validation") or {}).get("clearance", [])))
         native["ways_round"] = {name: pipework.say_way(name, way) for name, way in ways.items()}
         native["pipe_list_rows"] = pipework.write_list(ifc, folder / "pipes.csv")
-        if job["outputs"].get("lists") or any("data" in f for f in job["features"]):
+        if linelist.wanted(job):
             pipework.write_lines(ifc, folder, job["outputs"].get("lists", {}))
     if job["outputs"].get("quantities"):
         progress("quantities", "ifc5d")

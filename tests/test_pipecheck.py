@@ -441,3 +441,24 @@ def test_the_list_counts_the_supports():
     m = {"pipes": [1000], "bends": [], "tees": 0, "flanges": 0}
     assert pc.list_problems(rows, {"P": {**m, "supports": ["floor", "floor"]}}) == []
     assert "supports" in pc.list_problems(rows, {"P": {**m, "supports": ["floor", "wall"]}})[0]
+
+
+def test_a_run_walked_from_its_other_end_enters_every_piece_where_it_left_it():
+    pieces = {1: ("other", [(0, 0, 0), (1000, 0, 0)], None), 2: ("bend", [(1000, 0, 0), (1100, 0, -100)], 157.0), 3: ("other", [(1100, 0, -100), (1100, 0, -900)], None)}
+    order = pc.turned(pc.way_along(pieces, [(1, 2), (2, 3)])["order"])
+    assert [i for i, *_ in order] == [3, 2, 1]
+    assert [tuple(a) for _, _, a, _ in order] == [(1100, 0, -900), (1100, 0, -100), (1000, 0, 0)]
+    assert [tuple(b) for *_, b in order] == [(1100, 0, -100), (1000, 0, 0), (0, 0, 0)]
+
+
+def test_random_lines_are_walked_right_from_both_ends():
+    rng = np.random.default_rng(3)
+    for _ in range(200):
+        n = int(rng.integers(2, 15))
+        at = np.cumsum([np.zeros(3), *(np.eye(3)[rng.integers(0, 3)] * rng.uniform(200, 4000) + rng.uniform(1, 9, 3) for _ in range(n))], axis=0)
+        pieces = {j: ("other", [tuple(at[j]), tuple(at[j + 1])][::rng.choice([-1, 1])], None) for j in map(int, rng.permutation(n))}
+        order = pc.way_along(pieces, [(j, j + 1)[::rng.choice([-1, 1])] for j in range(n - 1)])["order"]
+        for way in (order, pc.turned(order)):
+            step = 1 if way[0][0] == 0 else -1
+            assert [i for i, *_ in way] == list(range(n))[::step]
+            assert all(np.allclose((a, b), (at[i], at[i + 1])[::step]) for i, _, a, b in way)

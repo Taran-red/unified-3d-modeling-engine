@@ -2,12 +2,14 @@
 verifier's code (blender/isocheck.py). Needs IfcOpenShell 0.9 like test_elements_ifc.py; skipped otherwise."""
 from xml.dom import minidom
 
+import numpy as np
 import pytest
 
 from test_pipework_ifc import KINDS, Plant, fine, slab  # noqa: I001  (also puts blender/ on the path, and skips without IfcOpenShell 0.9)
 
 import ifcopenshell.api as api  # noqa: E402
 import ifcopenshell.util.placement as up  # noqa: E402
+import ifcopenshell.util.system as us  # noqa: E402
 
 import isocheck  # noqa: E402
 import isometric  # noqa: E402
@@ -34,13 +36,15 @@ def lines_of(p):
 
 
 def measured(p, name, valves=()):
+    """What the solids say; which way it flows is said by the ports, tested below."""
     system = lines_of(p)[name]
+    flow = {q["guid"]: q["enters"] for line in isometric.collect(p.ifc, {system.GlobalId})[0] for q in line["pieces"]}
     els, seen = pipework.members(system), {}
     mesh = lambda e: seen.get(e.id()) or seen.setdefault(e.id(), fine(e))  # noqa: E731
     others = [e for e in p.ifc.by_type("IfcElement") if e.Representation and e not in els and not e.is_a("IfcFeatureElement") and not e.is_a("IfcDiscreteAccessory")]
     box = lambda e: (mesh(e)[0].min(0), mesh(e)[0].max(0))  # noqa: E731
     held = [e for e in p.ifc.by_type("IfcDiscreteAccessory") if (e.Name or "").startswith(f"{name} support ")]
-    return isocheck.measure(els, held, dict(valves), mesh, lambda m: isocheck.whose(m, others, mesh, box))
+    return {**isocheck.measure(els, held, dict(valves), mesh, lambda m: isocheck.whose(m, others, mesh, box)), "flow": flow}
 
 
 def drawn(line):
@@ -103,3 +107,43 @@ def test_only_the_lines_asked_for():
     p = plant()
     q = lines_of(p)["Q"].GlobalId
     assert [x["name"] for x in isometric.collect(p.ifc, {q})[0]] == ["Q"]
+
+
+@pytest.mark.parametrize("version,prefix", KINDS)
+def test_the_ports_say_which_way_a_line_flows(version, prefix):
+    """From its "from" to its "to": out of a tee into a branch that starts there, and into it from one that ends there."""
+    p = Plant(version, prefix)
+    p.pipe("p", **{"from": {"at_mm": [0, 0, 1000], "facing": "-x"}, "via": [{"x_mm": 4000}], "to": {"at_mm": [4000, 3000, 1000], "facing": "+y"}})
+    p.pipe("out", size="DN50", **{"from": {"on": "$p", "near_mm": [1000, 0, 1000], "facing": "+z"}, "to": {"at_mm": [1000, 0, 2500], "facing": "+z"}})
+    p.pipe("in", size="DN50", **{"from": {"at_mm": [2500, 0, 2500], "facing": "+z"}, "to": {"on": "$p", "near_mm": [2500, 0, 1000], "facing": "+z"}})
+    pipework.finish(p.ifc)
+    lines = {x["name"]: x for x in isometric.collect(p.ifc)[0]}
+    for name, start in (("P", (0, 0, 1000)), ("OUT", None), ("IN", (2500, 0, 2500))):
+        line = next(v for k, v in lines.items() if k.upper() == name)
+        pieces = isometric.in_order(line)
+        assert all(q["enters"] is not None for q in pieces), name
+        if start:
+            assert np.linalg.norm(pieces[0]["enters"] - start) < 0.01, name
+        for one, two in zip(pieces, pieces[1:]):
+            leaves = max(one["ends"][:2], key=lambda e: np.linalg.norm(e - one["enters"]))
+            assert np.linalg.norm(two["enters"] - leaves) < 0.01, f"{two['name']} is entered where {one['name']} ends"
+    tees = sorted((e for e in p.ifc.by_type("IfcFlowFitting") if len(us.get_ports(e)) == 3), key=lambda e: e.Name)
+    ways = [next(q for q in us.get_ports(e) if q.Name.endswith("port 3")).FlowDirection for e in tees]
+    assert ways == ["SOURCE", "SINK"]
+
+
+def test_gauges_gaskets_and_welds_are_on_the_sheet():
+    p = Plant()
+    p.equipment("tank", [0, 0, 500], **FLANGED)
+    p.pipe("p", gauges=[{"name": "PI-1", "kind": "pressure_gauge", "near_mm": [1500, 0, 500], "facing": "+z"}], **{"from": {"on": "$tank", "facing": "+x"}, "to": {"at_mm": [3000, 0, 500], "facing": "+x"}})
+    pipework.finish(p.ifc)
+    (line,), _ = isometric.collect(p.ifc)
+    assert [g["name"] for g in line["gauges"]] == ["PI-1"] and np.linalg.norm(line["gauges"][0]["at"] - (1500, 0, 500)) < 0.01, "where it stands on the middle of the pipe"
+    line["extra"] = pipework.joints(line["guid"])
+    assert [q for _, q in line["extra"]] == ["1", "8"] and line["extra"][0][0].startswith("Gasket")
+    root, room = drawn(line)
+    real = {**measured(p, "P"), "gauges": [{"name": "PI-1", "at": (1500, 0, 500)}], "extra": line["extra"], "flow": {q["guid"]: q["enters"] for q in line["pieces"]}}
+    assert isocheck.problems(root, real, *room) == []
+    assert any("PI-2" in s for s in isocheck.problems(root, {**real, "gauges": [*real["gauges"], {"name": "PI-2", "at": (1800, 0, 500)}]}, *room))
+    assert any("PI-1" in s for s in isocheck.problems(root, {**real, "gauges": [{"name": "PI-1", "at": (1600, 0, 500)}]}, *room))
+    assert any("Bolt" in s for s in isocheck.problems(root, {**real, "extra": [real["extra"][0], (real["extra"][1][0], "4")]}, *room))

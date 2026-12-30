@@ -255,7 +255,7 @@
                 },
                 "isometrics": {
                   "type": "boolean",
-                  "description": "Piping isometrics: a sheet for each line of pipe (not to scale) with every length, height, end, support and numbered part, and its bill of materials. Default: made for the lines this job's pipe features make. true: for every line of pipe in the model whose pieces are joined through ports."
+                  "description": "Piping isometrics: a sheet for each line of pipe (not to scale) with every length, height, end, support, gauge, numbered part, cut piece and weld, the way it flows, its data and its bill of materials with gaskets and bolts; welds.csv lists the welds. Default: made for the lines this job's pipe features make. true: for every line of pipe in the model whose pieces are joined through ports."
                 },
                 "pid": {
                   "description": "A P&ID (piping and instrumentation diagram) of the lines this job's pipe features make, on a sheet of its own: equipment, lines with their numbers and direction of flow (from -> to), valves, branches and reducers in the order they have in the model. true: just that. An object adds what a 3D model doesn't say. Default: none.",
@@ -4311,6 +4311,71 @@
                       "CLASS300"
                     ],
                     "description": "Default: as at the run's ends, else PN16."
+                  }
+                }
+              }
+            },
+            "gauges": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "description": "Gauges and transmitters that stand on this pipe: a coupling, a root valve (not for temperature), a stem and a case, one element each. They show on the P&ID as instruments in the field, in their place along the line, and in the instrument list.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "near_mm",
+                  "facing"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{1,5}-[A-Za-z0-9.]{1,8}$",
+                    "description": "Its tag: letters, a dash and the loop number, e.g. PI-101."
+                  },
+                  "kind": {
+                    "enum": [
+                      "pressure_gauge",
+                      "thermometer",
+                      "pressure_transmitter",
+                      "temperature_transmitter"
+                    ]
+                  },
+                  "near_mm": {
+                    "$ref": "#/$defs/position_mm",
+                    "description": "Where on the pipe: it goes to the nearest point of the nearest straight, no more than 200 mm away."
+                  },
+                  "facing": {
+                    "enum": [
+                      "+x",
+                      "-x",
+                      "+y",
+                      "-y",
+                      "+z",
+                      "-z"
+                    ],
+                    "description": "The way it stands out of the pipe, square to it."
+                  },
+                  "case_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "Diameter of its case. Default 100."
+                  },
+                  "reach_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "From the pipe's middle to the case's. Default: just enough for coupling, root valve and case."
+                  },
+                  "front": {
+                    "enum": [
+                      "+x",
+                      "-x",
+                      "+y",
+                      "-y",
+                      "+z",
+                      "-z"
+                    ],
+                    "description": "The way its dial looks, square to facing. Default: to the side of the pipe."
                   }
                 }
               }

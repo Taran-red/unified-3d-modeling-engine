@@ -79,16 +79,38 @@ def problems(job, lines, valves, seen, found, first=101):
     return out
 
 
-def sheet_problems(roots, lines, valves):
+CALLED = {"pressure_gauge": "pressure gauge", "thermometer": "thermometer", "pressure_transmitter": "pressure transmitter", "temperature_transmitter": "temperature transmitter"}
+
+
+def instrument_problems(asked, rows, found, tags):
+    """instruments.csv against the job's gauges ([{"name", "kind", "line", "case"}]), where they are in the model ({name: middle of the case, above the floor}) and the lines' tags there."""
+    has, out = [r["Instrument"] for r in rows], []
+    out += [f"instruments.csv leaves out {g['name']}" for g in asked if g["name"] not in has]
+    out += [f"instruments.csv lists {n}, which the job doesn't have" for n in dict.fromkeys(has) if n not in [g["name"] for g in asked]]
+    out += [f"instruments.csv lists {n} twice" for n in dict.fromkeys(has) if has.count(n) > 1]
+    for g in asked:
+        r = next((r for r in rows if r["Instrument"] == g["name"]), None)
+        if r is None:
+            continue
+        for cell, w in (("Kind", CALLED[g["kind"]]), ("Line", g["line"]), ("Line_tag", tags.get(g["line"]) or ""), ("Case_mm", f"{g['case']:g}")):
+            if r[cell] != w:
+                out.append(f"instruments.csv: {cell} of {g['name']} says {r[cell] or 'nothing'}, expected {w or 'nothing'}")
+        for cell, w in zip(("X_mm", "Y_mm", "Z_mm"), found.get(g["name"], ())):
+            if abs(float(r[cell]) - w) > 2:
+                out.append(f"instruments.csv: {cell} of {g['name']} says {r[cell]}, expected {w:.0f}")
+    return out
+
+
+def sheet_problems(roots, lines, valves, instruments=()):
     """What the printed lists say against both CSV files."""
-    said = {"lines": [], "valves": []}
+    said = {"lines": [], "valves": [], "instruments": []}
     for root in roots:
         for g in root.getElementsByTagName("g"):
             if g.getAttribute("data-list") in said:
                 said[g.getAttribute("data-list")].append((g.getAttribute("data-item"), {t.getAttribute("data-col"): "".join(c.data for c in t.childNodes) for t in g.getElementsByTagName("text")}))
     out = []
     both = lambda bar, c: " ".join(x for x in (f"{bar} bar" if bar else "", f"{c} °C" if c else "") if x)  # noqa: E731
-    for kind, rows, key in (("lines", lines, "Line"), ("valves", valves, "Valve")):
+    for kind, rows, key in (("lines", lines, "Line"), ("valves", valves, "Valve"), ("instruments", instruments, "Instrument")):
         names = [n for n, _ in said[kind]]
         want = [r[key] for r in rows]
         out += [f"the {kind[:-1]} list on the sheet leaves out {n}" for n in want if n not in names] + [f"the {kind[:-1]} list on the sheet has {n}, {kind}.csv doesn't" for n in names if n not in want]
@@ -96,7 +118,8 @@ def sheet_problems(roots, lines, valves):
             r = next((r for r in rows if r[key] == n), None)
             if r is None:
                 continue
-            full = {"name": n, "tag": r["Tag"] or r["Size"], "from": r["From"], "to": r["To"], "design": both(r["Design_bar"], r["Design_C"]), "operating": both(r["Operating_bar"], r["Operating_C"]),
+            line = r["Line"] + (f", {r['Line_tag']}" if r.get("Line_tag") else "")
+            full = {"name": n, "kind": r["Kind"], "case": r["Case_mm"], "line": line, "place": f"{r['X_mm']} {r['Y_mm']} {r['Z_mm']}"} if kind == "instruments" else {"name": n, "tag": r["Tag"] or r["Size"], "from": r["From"], "to": r["To"], "design": both(r["Design_bar"], r["Design_C"]), "operating": both(r["Operating_bar"], r["Operating_C"]),
                     "insulation": r["Insulation"]} if kind == "lines" else {"name": n, "kind": r["Kind"], "size": r["Size"], "flange": r["Flange"], "line": r["Line"] + (f", {r['Line_tag']}" if r["Line_tag"] else ""),
                                                                            "place": f"{r['X_mm']} {r['Y_mm']} {r['Z_mm']}"}
             for cell, w in full.items():

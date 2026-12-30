@@ -139,6 +139,10 @@ files in [samples/](../samples)).
   between two block valves (`FV-101-1`, `FV-101-2`) and a bypass with a globe valve (`FV-101-3`) round all three. `along` is the way the pipe runs there, `bypass`
   the side the bypass goes to. `bypass_size`, `bypass_mm` (how far off), `gap_mm` (pipe between the parts), `blocks`, `block_kind` and `bypass_valve` change the rest.
   It needs about 2 m of straight pipe in DN80. The parts have the line's size, without reducers. See `jobs/examples/demo-control-station-r1.json`.
+  `"gauges": [{"name": "PI-101", "kind": "pressure_gauge", "near_mm": [x, y, z], "facing": "+z"}]` stands **gauges and transmitters** on the pipe, each one element with a coupling,
+  a stem, a case and, for pressure, a root valve. Kinds: `pressure_gauge`, `thermometer`, `pressure_transmitter`, `temperature_transmitter`. The name is its tag; `facing` is the way it stands
+  out, square to the pipe; `case_mm` (100), `reach_mm` (pipe middle to case middle) and `front` (the way the dial looks) change the rest. The sizes are plain rules of thumb: give the maker's where
+  space is tight. They show on the P&ID in their place along the line and can start or end a signal. See `jobs/examples/demo-pipe-instruments-r1.json`.
   `"hole_margin_mm": 25` cuts a round hole, 25 mm clear all round the pipe, through each wall, floor, roof or covering it crosses.
   Without it nothing is cut and the result warns. See `jobs/examples/demo-plant-room-r4.json`.
   `"supports": {}` holds the run up with posts on the floor, clamps hung from a slab, roof or beam, or brackets on a wall, whichever
@@ -269,7 +273,8 @@ files in [samples/](../samples)).
 ```
 - `data` says what a line carries and is made for; only `service` is needed. A line without a `number` gets the next free one of its service, from 101 unless `first_number` says otherwise, and never one
   that is taken. Its tag, such as `DN100-CW-101-A1-H50`, follows `line_tag`; what a line doesn't have is left out. Two lines with one number or one tag are refused before the run.
-- `lines.csv` lists every line of the job: tag, size, data, where it starts and ends, metres of pipe and valves; `valves.csv` lists every valve with its line and place. Drawings get both as sheets.
+- `lines.csv` lists every line of the job: tag, size, data, where it starts and ends, metres of pipe and valves; `valves.csv` lists every valve with its line and place. With `gauges` on a pipe there is an
+  `instruments.csv` too: tag, kind, line and place of each. Drawings get them as sheets.
   The data also goes into the model, on the line's system (`BlenderMCP_Line`). Lines of a `rack_lines` step take `data` in the same way.
 - The `line_lists` check compares every cell with the job and with the lengths, ends, valves and tags measured in the finished model, and the sheets with the lists.
 - The data is written down as given: nothing here works out a wall thickness, a pressure class or an insulation from it.
@@ -536,7 +541,10 @@ near the building? By default it only warns (`warnings` in the result, and the p
   each one's kind, size along the model's x, y and z, the x and y of its middle, the height of its base above its floor, and its storey.
 - **Piping isometrics** (made for the lines the job's `pipe` features make, unless `false`; `true` draws every line of pipe in the
   model whose pieces are joined through ports): one sheet per line with every length to the middle of bends and tees and to flange
-  faces, heights (`EL`), what each end joins, supports, a north arrow, and numbered parts with a bill of materials and cut lengths.
+  faces, heights (`EL`), what each end joins, supports, gauges, a north arrow, arrows with the flow (from `from` to `to`), and numbered parts with a bill of materials, gaskets and bolts included.
+  Every pipe is a cut piece with its own number along the line (`1.2` is the second piece of part 1) and its length. Welds are numbered along the line too
+  (`W1`, `W2`, …) and listed in `welds.csv` with their size, the two pieces they join and where they are; the weld of a branch is on the branch's sheet. When
+  numbers don't fit, the sheet and a warning say so and `welds.csv` leaves the line out. A line with `data` has it in a table on the sheet.
   They are **not to scale**: long pipes are drawn short and short ones long so that everything can be read, and the numbers count.
   Sheets are A3, or the paper you name, and larger when a line needs it. A line too long for one A0 sheet gets none, with a warning.
   Look at the north arrow: a line whose valve would hide behind its own pipe is drawn from the next corner.

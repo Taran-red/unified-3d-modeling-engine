@@ -50,7 +50,7 @@ def read(root):
     of = lambda name: [g for g in groups if _is(g, name)]  # noqa: E731
     paths = lambda g, *cls: [_points(p.getAttribute("d")) for p in g.getElementsByTagName("path") if _is(p, *cls)]  # noqa: E731
     texts = lambda g: [{"said": _said(t), "box": _box(t), "col": t.getAttribute("data-col")} for t in g.getElementsByTagName("text")]  # noqa: E731
-    sheet = {"pieces": {}, "twice": [], "dims": [], "witness": [], "balloons": [], "notes": [], "rows": [], "supports": [], "breaks": [], "welds": [], "north": None}
+    sheet = {"pieces": {}, "twice": [], "dims": [], "witness": [], "balloons": [], "notes": [], "rows": [], "supports": [], "breaks": [], "welds": [], "north": None, "flow": [], "weld_numbers": [], "extra": [], "data": {}, "taps": []}
     for g in of("blender-mcp-iso-piece"):
         kind, guid, ways, corner, curve = g.getAttribute("data-kind"), g.getAttribute("data-guid"), [], None, None
         if kind == "bend":
@@ -89,6 +89,11 @@ def read(root):
         sheet["supports"].append({t["col"]: t["said"] for t in texts(g)})
     for g in of("blender-mcp-iso-weld"):
         sheet["welds"] += [np.array([float(c.getAttribute("cx")), float(c.getAttribute("cy"))]) for c in g.getElementsByTagName("circle")]
+    for g in of("blender-mcp-iso-weld-number"):
+        sheet["weld_numbers"].append({**texts(g)[0], "leader": next(iter(paths(g, "leader")), None)})
+    sheet["flow"] = [(g.getAttribute("data-guid"), w[:3]) for g in of("blender-mcp-iso-flow") for w in paths(g, "mark")]
+    sheet["extra"] = [{t["col"]: t["said"] for t in texts(g)} for g in of("blender-mcp-iso-extra")]
+    sheet["data"] = {t["label"]: t["said"] for g in of("blender-mcp-iso-data") for t in [{t["col"]: t["said"] for t in texts(g)}]}
     sheet["breaks"] = [w for g in of("blender-mcp-iso-break") for w in paths(g, "gap")]
     for g in of("blender-mcp-iso-north"):
         sheet["north"] = paths(g, "shaft")[0]
@@ -251,8 +256,11 @@ def list_problems(sheet, line):
             continue
         if b["guid"] in [g for gs in mine.values() for g in gs]:
             wrong.append(f"{p['name']} has two balloons")
-        mine.setdefault(b["number"], []).append(b["guid"])
-        said = rows.get(b["number"], {}).get("what", "").lower()
+        row, _, cut = b["number"].partition(".")
+        mine.setdefault(row, []).append(b["guid"])
+        if (p["kind"] == "pipe") != bool(cut):
+            wrong.append(f"the balloon {b['number']} doesn't number {p['name']} as {'a cut piece' if p['kind'] == 'pipe' else 'a part'}")
+        said = rows.get(row, {}).get("what", "").lower()
         missing = [w for w in p["words"] if w.lower() not in re.split(r"[\s,()]+", said)]
         if missing:
             wrong.append(f"{p['name']} is numbered {b['number']}, which the list describes as {said!r} ({', '.join(missing)} expected)")
@@ -270,14 +278,91 @@ def list_problems(sheet, line):
         its = [line["pieces"][g] for g in mine.get(n, [])]
         quantity = r.get("quantity", "")
         if its and its[0]["kind"] == "pipe":
-            cuts = sorted((float(np.linalg.norm(np.subtract(*p["ends"][:2]))) for p in its), reverse=True)
-            said = [float(x) for c in sorted((c for c in r if c.startswith("cuts")), key=lambda c: int(c[4:] or 0)) for x in NUM.findall(r[c])]
-            if not quantity.endswith(" m") or abs(float(quantity[:-2]) * 1000 - sum(cuts)) > 1.5:
-                wrong.append(f"the list has {quantity} of row {n}, the model {sum(cuts) / 1000:.3f} m")
-            if len(said) != len(cuts) or any(abs(a - b) > 1.01 for a, b in zip(sorted(said, reverse=True), cuts)):
-                wrong.append(f"the cut lengths in row {n} aren't the model's: {', '.join(f'{c:.0f}' for c in cuts)}")
+            cuts = [(b["number"], float(np.linalg.norm(np.subtract(*line["pieces"][b["guid"]]["ends"][:2])))) for b in sheet["balloons"] if b["guid"] in mine[n]]
+            said = re.findall(r"(\d+\.\d+) (\d+)", " ".join(r[c] for c in sorted((c for c in r if c.startswith("cuts")), key=lambda c: int(c[4:] or 0))))
+            total = sum(c for _, c in cuts)
+            if not quantity.endswith(" m") or abs(float(quantity[:-2]) * 1000 - total) > 1.5:
+                wrong.append(f"the list has {quantity} of row {n}, the model {total / 1000:.3f} m")
+            for k in sorted({k for k, _ in cuts} | {k for k, _ in said}):
+                drawn, listed = [c for q, c in cuts if q == k], [float(c) for q, c in said if q == k]
+                if len(drawn) != 1 or len(listed) != 1 or abs(drawn[0] - listed[0]) > 1.01:
+                    wrong.append(f"the cut piece {k} is {' and '.join(f'{c:.0f}' for c in drawn) or 'nowhere'} in the model and {' and '.join(f'{c:.0f}' for c in listed) or 'nowhere'} in the list")
         elif quantity != str(len(its)):
             wrong.append(f"the list has {quantity} of row {n}, the model {len(its)}")
+    return wrong
+
+
+def weld_number_problems(sheet, line):
+    """Every weld has one number and every number leads to one weld, W1 and on. None at all is allowed: the sheet's note says so then."""
+    wrong, told = [], {}
+    if not sheet["weld_numbers"]:
+        return []
+    for w in sheet["weld_numbers"]:
+        at = next((i for i, s in enumerate(sheet["welds"]) for e in (w["leader"][[0, -1]] if w["leader"] is not None else ()) if np.linalg.norm(e - s) < 1), None)
+        if not re.fullmatch(r"W[1-9]\d*", w["said"]) or at is None:
+            wrong.append(f"{w['said']!r} isn't the number of a weld it leads to")
+            continue
+        if min(np.linalg.norm(e - w["box"].mean(0)) for e in w["leader"][[0, -1]]) > 4:
+            wrong.append(f"the weld number {w['said']} isn't at its line")
+        told.setdefault(w["said"], []).append(at)
+    wrong += [f"{len(v)} welds are numbered {k}" for k, v in told.items() if len(v) > 1]
+    if sorted(i for v in told.values() for i in v) != list(range(len(sheet["welds"]))) or {int(k[1:]) for k in told} != set(range(1, len(sheet["welds"]) + 1)):
+        wrong.append(f"the {len(sheet['welds'])} welds aren't numbered W1 to W{len(sheet['welds'])}, each once")
+    return wrong
+
+
+def flow_problems(sheet, line):
+    """The arrows point the way the line flows, one on its longest pipe at least; none where that isn't known."""
+    flow, wrong, on = line.get("flow") or {}, [], {}
+    for guid, (tip, one, two) in sheet["flow"]:
+        p, d = line["pieces"].get(guid), sheet["pieces"].get(guid)
+        if guid not in flow or p["kind"] != "pipe":
+            wrong.append("an arrow says which way it flows where nothing tells")
+            continue
+        a, b = d["ends"]
+        middle, way = (tip + (one + two) / 2) / 2, tip - (one + two) / 2
+        if _off(middle, a, b) > NEAR or min(np.linalg.norm(middle - e) for e in (a, b)) < 1:
+            wrong.append(f"the arrow of {p['name']} isn't on it")
+        ends = sorted(p["ends"][:2], key=lambda e: np.linalg.norm(np.asarray(e) - flow[guid]))  # noqa: B023
+        if _wrong_way(np.asarray(ends[1], float) - ends[0], way * 10, sheet["ways"]):
+            wrong.append(f"the arrow on {p['name']} points against the flow")
+        on[guid] = True
+    if flow and not on:
+        wrong.append("no arrow says which way it flows")
+    return wrong
+
+
+def extra_problems(sheet, line):
+    """Gaskets and bolts, and what is said of the line besides its shape."""
+    have, want = [(r.get("what"), r.get("quantity")) for r in sheet["extra"]], [tuple(r) for r in line.get("extra", ())]
+    wrong = [f"the list has {b} of {a}, the line {dict(want).get(a, 'none')}" for a, b in have if (a, b) not in want]
+    wrong += [f"{b} of {a} aren't in the list" for a, b in want if a not in dict(have)]
+    data = line.get("data") or {}
+    wrong += [f"the sheet says {k} {sheet['data'].get(k)!r}, the line's is {data.get(k)!r}" for k in sorted({*sheet["data"], *data}) if sheet["data"].get(k) != data.get(k)]
+    return wrong + (["a row of the list is there twice"] if len(set(have)) != len(have) else [])
+
+
+def weld_list_problems(sheet, line, rows):
+    """welds.csv against the sheet and the model: a row for every number on the sheet, with the weld's own place, size and pieces."""
+    wrong, by = [], {}
+    known, _ = places({**sheet, "ways": WAYS}, line)
+    for w in sheet["weld_numbers"]:
+        dot = min(sheet["welds"], key=lambda s: min(np.linalg.norm(e - s) for e in w["leader"][[0, -1]]))  # noqa: B023
+        by[w["said"]] = next((n for n in line["nodes"] for k in known if n["at"] is k[1] and np.linalg.norm(k[0] - dot) < NEAR), None)
+    said = [r["Weld"] for r in rows]
+    if sorted(said) != sorted(by):
+        wrong.append(f"welds.csv has {len(said)} rows, the sheet {len(by)} weld numbers, or they differ")
+    for r in rows:
+        n = by.get(r["Weld"])
+        if n is None:
+            continue
+        if any(abs(float(r[f"{c}_mm"]) - n["at"][i]) > 1.01 for i, c in enumerate("XYZ")):
+            wrong.append(f"weld {r['Weld']} is listed at {r['X_mm']}, {r['Y_mm']}, {r['Z_mm']}, it is at {', '.join(f'{c:.0f}' for c in n['at'])}")
+        to = [e["to"] for e in line["ends"] if len(n["guids"]) == 1 and np.linalg.norm(np.asarray(e["at"]) - n["at"]) < 1]
+        if sorted(r["Between"].split(" / ")) != sorted([*(line["pieces"][g]["name"] for g in n["guids"]), *to]):
+            wrong.append(f"weld {r['Weld']} is listed between {r['Between']!r}, which it doesn't join")
+        if r["Size"] != n.get("size", r["Size"]):
+            wrong.append(f"weld {r['Weld']} is listed as {r['Size']}, it is {n['size']}")
     return wrong
 
 
@@ -317,6 +402,22 @@ def note_problems(sheet, known, line):
                 wrong.append(f"the note {said[0]!r} doesn't explain a slanting pipe")
             elif said[0].endswith("°") and min(abs(p["angle"] - float(said[0][:-1])) for p in k) > 0.2:
                 wrong.append(f"no bend of the line turns by {said[0]}")
+    standing = {" ".join(g["name"].split()): g for g in line.get("gauges", ())}
+    for note in (n for n in sheet["notes"] if n["about"] == "gauge"):
+        said = [t["said"] for t in note["texts"]]
+        g = standing.pop(said[0], None)
+        if g is None:
+            wrong.append(f"the note {said[0]!r} is for an instrument the line doesn't have")
+            continue
+        x, y, z = g["at"]
+        got = NUM.findall(said[1]) if len(said) > 1 else []
+        if len(got) != 2 or abs(float(got[0]) - x) > 1.01 or abs(float(got[1]) - y) > 1.01 or said[-1] != _metres(z):
+            wrong.append(f"{said[0]} is said to be at {' '.join(said[1:])!r}, it is at x {x:.0f}, y {y:.0f}, {_metres(z)}")
+        on = min((k for k, p in line["pieces"].items() if p["kind"] == "pipe"), key=lambda k: _off(np.asarray(g["at"], float), *map(np.asarray, line["pieces"][k]["ends"][:2])))  # noqa: B023
+        ways = sheet["pieces"].get(on, {}).get("ways")
+        if not ways or not any(_off(e, *ways[0]) < 0.4 for w in note["lines"] for e in w[[0, -1]]):
+            wrong.append(f"the note of {said[0]} doesn't lead to {line['pieces'][on]['name']}, which it stands on")
+    wrong += [f"the instrument {k} isn't on the sheet" for k in standing]
     wrong += [f"nothing says where the end at {e['to']} is" for e in line["ends"] if tuple(np.round(e["at"])) not in told]
     need = {round(float(k[1][2])) for k in known if k[2]}
     wrong += [f"no note gives the height {_metres(z)}" for z in sorted(need) if min((abs(z - v) for v in levels), default=9) > 1]
@@ -369,10 +470,13 @@ def cover_problems(sheet, inside, block):
     words = [(d["text"]["said"], d["text"]["box"], ("dim", i)) for i, d in enumerate(sheet["dims"])]
     words += [(t["said"], t["box"], ("balloon", i)) for i, b in enumerate(sheet["balloons"]) for t in b["texts"]]
     words += [(t["said"], t["box"], ("note", i)) for i, n in enumerate(sheet["notes"]) for t in n["texts"]]
+    words += [(w["said"], w["box"], ("weld", i)) for i, w in enumerate(sheet["weld_numbers"])]
     shapes = [Polygon(box).buffer(-0.12) for _, box, _ in words]
     lines = [(LineString(w).buffer(0.4), None, p["kind"]) for p in sheet["pieces"].values() for w in p["ink"] if len(w) > 1]
     lines += [(LineString(d["line"]), ("dim", i), "a dimension line") for i, d in enumerate(sheet["dims"])]
     lines += [(LineString(w), None, "a witness line") for w in sheet["witness"]]
+    lines += [(Polygon(t), None, "an arrow") for _, t in sheet["flow"]]
+    lines += [(LineString(w["leader"]), ("weld", i), "a leader") for i, w in enumerate(sheet["weld_numbers"]) if w["leader"] is not None]
     lines += [(LineString(b["leader"]), ("balloon", i), "a leader") for i, b in enumerate(sheet["balloons"]) if b["leader"] is not None]
     lines += [(Point(b["at"]).buffer(b["r"]), ("balloon", i), "a balloon") for i, b in enumerate(sheet["balloons"])]
     lines += [(LineString(w), ("note", i), "a leader") for i, n in enumerate(sheet["notes"]) for w in n["lines"] + n["hatch"]]
@@ -435,7 +539,8 @@ def problems(root, line, inside, block, north=(0.0, 1.0)):
     welds = [k[0] for k in known for n in line["nodes"] if n["weld"] and n["at"] is k[1]]
     if len(welds) != len(sheet["welds"]) or any(min((np.linalg.norm(w - s) for s in sheet["welds"]), default=9) > NEAR for w in welds):
         wrong.append(f"{len(sheet['welds'])} welds are marked, the line has {len(welds)}, or they are elsewhere")
-    wrong += hidden_problems(sheet) + dimension_problems(sheet, known, line) + list_problems(sheet, line) + note_problems(sheet, known, line) + cover_problems(sheet, inside, block)
+    wrong += hidden_problems(sheet) + dimension_problems(sheet, known, line) + list_problems(sheet, line) + note_problems(sheet, known, line)
+    wrong += weld_number_problems(sheet, line) + flow_problems(sheet, line) + extra_problems(sheet, line) + cover_problems(sheet, inside, block)
     return wrong
 
 
@@ -524,7 +629,9 @@ def measure(els, held, valves, mesh, ends_at):
     for n in nodes:
         kinds = [pieces[g]["kind"] for g in n["guids"]]
         bolted = len(kinds) > 1 and set(kinds) <= {"flange", "valve"}
-        n["weld"] = len(kinds) > 1 and not bolted
+        n["to"] = ends_at(n["mouth"]) if len(kinds) == 1 else None
+        n["weld"] = not bolted if len(kinds) > 1 else kinds[0] in ("pipe", "bend", "reducer") and n["to"] != "open end"
+        n["size"] = next((pieces[g]["words"][0] for k in ("pipe", "bend", "flange", "tee") for g in n["guids"] if pieces[g]["kind"] == k and pieces[g]["words"][0].startswith("DN")), "")
         n["stop"] = bolted or len(kinds) == 1 or "reducer" in kinds
     supports = []
     for el in held:
@@ -533,7 +640,7 @@ def measure(els, held, valves, mesh, ends_at):
         got = pc.support(verts, faces, [s for s, _ in straights], od)
         reach = np.abs(np.asarray(verts, float) - got["at"])
         supports.append({"name": el.Name, "at": np.asarray(got["at"], float), "from": "above" if got["over"] else "floor" if reach[:, 2].max() > reach[:, :2].max() else "wall"})
-    return {"pieces": pieces, "nodes": nodes, "ends": [{"at": n["at"], "to": ends_at(n["mouth"])} for n in nodes if len(n["guids"]) == 1], "supports": supports}
+    return {"pieces": pieces, "nodes": nodes, "ends": [{"at": n["at"], "to": n["to"]} for n in nodes if len(n["guids"]) == 1], "supports": supports}
 
 
 def shade(gray, px, box):
@@ -558,7 +665,10 @@ def unseen(root, ink, word_ink, light):
         a, b = d["line"][[0, -1]]
         if ink(a + (b - a) * np.linspace(0.05, 0.95, 20)[:, None]) < 0.4:
             wrong.append(f"the dimension line of {d['text']['said']} is not visible on the rendered sheet")
-    texts = [d["text"] for d in sheet["dims"]] + [t for b in sheet["balloons"] for t in b["texts"]] + [t for n in sheet["notes"] for t in n["texts"]]
+    texts = [d["text"] for d in sheet["dims"]] + [t for b in sheet["balloons"] for t in b["texts"]] + [t for n in sheet["notes"] for t in n["texts"]] + sheet["weld_numbers"]
+    for guid, (tip, one, two) in sheet["flow"]:
+        if ink(np.array([tip * a + one * b + two * (1 - a - b) for a, b in ((0.15, 0.75), (0.15, 0.1), (0.4, 0.5), (0.4, 0.1))])) < 0.9:
+            wrong.append("an arrow with the flow is in the file but not visible on the rendered sheet")
     for t in texts:
         q = t["box"]
         half = (q[1] - q[0]) / 2

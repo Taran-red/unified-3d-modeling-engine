@@ -14,6 +14,16 @@ VALVES = {"D": (25, 50, 105, 114, 426), "E": (25, 50, 105, 114, 426), "F": (40, 
 AXES = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}
 
 
+def class_problems(f, cls, sort):
+    """Is it called in the model what the job says it is? cls: its IFC4 class; sort: its PredefinedType."""
+    want = {"pump": ("IfcPump", "ENDSUCTION"), "exchanger": ("IfcHeatExchanger", "SHELLANDTUBE"), "relief": ("IfcValve", "PRESSURERELIEF")}
+    other = {"compressor": "IfcCompressor", "filter": "IfcFilter"}
+    kind, exact = next((v for k, v in want.items() if k in f), (other.get(f.get("kind"), "IfcBuildingElementProxy"), None))
+    if cls != kind:
+        return [f"it is an {cls} in the model, not an {kind}"]
+    return [f"its type in the model is {sort}, not {exact}"] if exact and sort != exact else []
+
+
 def asked(value, f):
     """What the job asks for, as numbers: {"pump" | "exchanger" | "shapes", "nozzles": [{"name", "size", "flange", "facing", "at", "between"}]}."""
     flange = f.get("flange", "PN16")

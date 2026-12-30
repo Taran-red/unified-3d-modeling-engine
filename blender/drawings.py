@@ -29,6 +29,7 @@ import gridplan
 import gateplan
 import highwindows
 import isometric
+import linelist
 import listsheets
 import paper as papers
 import pid
@@ -787,7 +788,7 @@ def process_diagram(ifc, folder, spec):
     import vesselwork
     tags = {r["Line"]: r["Tag"] for kind, rows in line_rows(folder) if kind == "lines" for r in rows}
     runs = [{"name": run["name"], "tag": tags.get(run["name"]), "meets": run["meets"],
-             "sides": [machinework.side_of(ifc, g, end["at"]) if g else None for g, end in zip(run["meets"], run["ends"])], "pieces": [{**p, "el": g} for p, g in zip(run["pieces"], run["els"])]}
+             "sides": [machinework.side_of(ifc, g, end["at"]) if g else None for g, end in zip(run["meets"], run["ends"])], "pieces": pipework.with_gauges(run)}
             for run in pipework.RUNS.values()]
     want = pidmodel.netlist(runs, spec["pid"], lambda g: ifc.by_guid(g).Name or ifc.by_guid(g).is_a(), vesselwork.MADE.get)
     doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
@@ -801,7 +802,7 @@ def isometrics(ifc, spec, sheet_size, north):
     first = spec["paper"] if spec.get("paper") in papers.SIZES else "A3"
     out = []
     for line in lines:
-        doc = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None)
+        doc, line["extra"] = minidom.getDOMImplementation().createDocument("http://www.w3.org/2000/svg", "svg", None), pipework.joints(line["guid"])
         try:
             out.append((line, doc, isometric.sheet(doc, line, first, north, TITLE_H, BLOCK_W)))
         except isometric.TooLong as exc:
@@ -1019,6 +1020,8 @@ def make(ifc, folder, spec, job_id, model_name):
         (folder / file).write_text(doc.toxml(), encoding="utf-8")
         out.append({"file": file, "kind": "isometric", "name": name, "storey": None, "line": line["guid"], "elements": len(line["pieces"]),
                     "paper": drawn["paper"], "paper_mm": [round(w, 1), round(h, 1)]})
+    if welds := [r for line, _, drawn in runs for r in isometric.weld_rows(line, drawn["welds"])]:
+        linelist.write(folder / "welds.csv", isometric.WELD_HEAD, welds)
     result = {"scale": scale, "paper": sheet_size[0] if sheet_size else "fit", "views": out}
     if too_long:
         result["isometrics_left_out"] = too_long

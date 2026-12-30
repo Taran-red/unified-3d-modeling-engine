@@ -24,6 +24,7 @@ import ifcopenshell.util.unit as uu
 
 import piperoute
 import pipesupport
+import gauges
 import piping
 from common import solids_only
 from elements import OPENING_PAD_MM, contain, declare_radians, model_units, num, set_kind, world_si
@@ -329,6 +330,8 @@ def pipe(ifc, res, body, f):
            "supports": None, "held": [], "line": line, "ends": (a, b), "hold": hold, "floor": floor,
            "valves": [], "standard": f.get("flange") or a["flange"] or b["flange"] or "PN16", "gasket": f.get("gasket"), "data": f.get("data", {}), "level": floor}
     run["valves"] = asked_valves
+    run["gauges"] = [{"name": g["name"], "kind": g["kind"], "near": _point(res, g["near_mm"]) + [0, 0, floor], "facing": piping.FACINGS[g["facing"]],
+                      "front": piping.FACINGS.get(g.get("front")), **{k: num(res, g[f"{k}_mm"]) for k in ("case", "reach") if f"{k}_mm" in g}} for g in f.get("gauges", [])]
     if "supports" in f:
         run["supports"] = (num(res, f["supports"]["spacing_mm"]) if "spacing_mm" in f["supports"] else pipesupport.SPANS[size["dn"]], f["supports"].get("from"))
     made = [_element(ifc, body, run, p) for p in run["pieces"]]
@@ -424,6 +427,42 @@ def _support(ifc, body, run, s, name):
     api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=place)
     api.geometry.assign_representation(ifc, product=el, representation=ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
     return el
+
+
+def _gauges(ifc, run, els):
+    """The gauges and transmitters of a run, each one element that stands on its pipe."""
+    if not run["gauges"]:
+        return
+    body = els[0].Representation.Representations[0].ContextOfItems
+    try:
+        run["gauges"] = gauges.on_run(run["gauges"], run["pieces"], run["size"]["od"])
+    except ValueError as exc:
+        raise ValueError(f"pipe '{run['name']}': {exc}") from None
+    u = lambda v: float(model_units(ifc, v))  # noqa: E731
+    for g in run["gauges"]:
+        cls, sort, _, called = gauges.KINDS[g["kind"]]
+        el = api.root.create_entity(ifc, ifc_class="IfcDistributionControlElement" if ifc.schema == "IFC2X3" else cls, name=g["name"])
+        if ifc.schema != "IFC2X3":
+            el.PredefinedType = sort
+        contain(ifc, ifc.by_guid(run["container"]), el)
+        m = np.eye(4)
+        m[:3, 3] = g["at"] / 1000
+        api.geometry.edit_object_placement(ifc, product=el, is_si=True, matrix=m)
+        solids = []
+        for s in g["solids"]:
+            long = float(np.linalg.norm(s["end"] - s["start"]))
+            way = (s["end"] - s["start"]) / long
+            side = np.eye(3)[2 if abs(way[2]) < 0.9 else 0]
+            solids.append(_push(ifc, ifc.createIfcCircleProfileDef("AREA", None, _flat(ifc), u(s["dia"] / 2)), long, at=s["start"], axis=way, ref=side))
+        api.geometry.assign_representation(ifc, product=el, representation=ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
+        pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Instrument")
+        api.pset.edit_pset(ifc, pset=pset, properties={"Kind": called, "Line": run["name"]})
+        api.geometry.connect_element(ifc, relating_element=els[g["piece"]], related_element=el)
+
+
+def with_gauges(run):
+    """A run's pieces with its gauges between them, each behind the pipe it stands on: as a P&ID shows them."""
+    return [q for i, (p, el) in enumerate(zip(run["pieces"], run["els"])) for q in ({**p, "el": el}, *({"kind": "gauge", "name": g["name"], "el": None} for g in run["gauges"] if g["piece"] == i))]
 
 
 def kept_free(ifc, res, wanted):
@@ -673,11 +712,12 @@ def finish(ifc, free=()):
                 api.geometry.edit_object_placement(ifc, product=port, matrix=m, is_si=True)
                 ports[el.GlobalId].append(port)
         for one, two in zip(els, els[1:]):
-            api.system.connect_port(ifc, ports[one.GlobalId][1], ports[two.GlobalId][0])
+            api.system.connect_port(ifc, ports[one.GlobalId][1], ports[two.GlobalId][0], direction="SOURCE")
+        ports[els[0].GlobalId][0].FlowDirection, ports[els[-1].GlobalId][1].FlowDirection = "SINK", "SOURCE"  # a line flows from its "from" to its "to"
     for run, els, _ in _mine(ifc):
         for guid, el, k in zip(run["meets"], (els[0], els[-1]), (0, 1)):
             if guid in ports:  # a tee: its third opening
-                api.system.connect_port(ifc, ports[guid][2], ports[el.GlobalId][k])
+                api.system.connect_port(ifc, ports[guid][2], ports[el.GlobalId][k], direction="SINK" if k else "SOURCE")
             elif guid:
                 try:
                     api.geometry.connect_element(ifc, relating_element=ifc.by_guid(guid), related_element=el)
@@ -687,6 +727,8 @@ def finish(ifc, free=()):
     try:
         if asked := [(run, els) for run, els, _ in _mine(ifc) if run["hole_margin"] is not None]:
             _holes(ifc, asked)
+        for run, els, _ in _mine(ifc):
+            _gauges(ifc, run, els)
         if asked := [(run, els) for run, els, _ in _mine(ifc) if run["supports"]]:
             _supports(ifc, asked, free)
     except ValueError as exc:
@@ -694,9 +736,18 @@ def finish(ifc, free=()):
     return ways
 
 
+def _listed(run):
+    return piping.listed(run["name"], run["size"], run["pieces"], run["held"], run["gasket"])
+
+
+def joints(guid):
+    """The gaskets and bolts of one line that this job made, as pipes.csv lists them: [(what, how many)]."""
+    return [(f"{r['Item']} {r['Size']}", str(r["Quantity"])) for run in (RUNS.get(guid),) if run for r in _listed(run) if r["Item"].startswith(("Gasket", "Bolt"))]
+
+
 def write_list(ifc, path):
     """pipes.csv: per run its metres of pipe with the cut lengths, and its fittings."""
-    rows = [r for run, _, _ in _mine(ifc) for r in piping.listed(run["name"], run["size"], run["pieces"], run["held"], run["gasket"])]
+    rows = [r for run, _, _ in _mine(ifc) for r in _listed(run)]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, ["Line", "Item", "Size", "Quantity", "Unit", "Cut lengths (mm)"])
         w.writeheader()
@@ -710,7 +761,7 @@ def write_lines(ifc, folder, asked):
     runs = [(run, els, system) for run, els, system in _mine(ifc)]
     lines = [{"name": run["name"], "size": run["size"]["name"], "data": run["data"]} for run, _, _ in runs]
     tags = linelist.tags(lines, asked.get("line_tag", linelist.FORMAT), asked.get("first_number", linelist.FIRST))
-    rows, valves = [], []
+    rows, valves, instruments = [], [], []
     for line, (run, _, system) in zip(lines, runs):
         said, number = tags.get(run["name"], (None, None))
         inside = [p for p in run["pieces"] if p["kind"] == "valve"]
@@ -719,12 +770,17 @@ def write_lines(ifc, folder, asked):
         for p in inside:
             at = (p["start"] + p["end"]) / 2 - [0, 0, run["level"]]
             valves.append(dict(zip(linelist.VALVE_HEAD, [p["name"], p["valve"], run["size"]["name"], p["standard"], f"{p['length']:g}", run["name"], said or "", *(f"{c:.0f}" for c in at)])))
+        for g in run["gauges"]:
+            at = g["at"] + g["facing"] * g["reach"] - [0, 0, run["level"]]
+            instruments.append(dict(zip(linelist.INSTRUMENT_HEAD, [g["name"], gauges.KINDS[g["kind"]][3], run["name"], said or "", f"{g.get('case') or gauges.CASE:g}", *(f"{c:.0f}" for c in at)])))
         if run["data"]:
             row = rows[-1]
             pset = api.pset.add_pset(ifc, product=system, name="BlenderMCP_Line")
             api.pset.edit_pset(ifc, pset=pset, properties={k: v for k, v in row.items() if v and k in ("Tag", "Service", "Number", "Spec", "Fluid", "Design_bar", "Design_C", "Operating_bar", "Operating_C", "Insulation")})
     linelist.write(folder / "lines.csv", linelist.LINE_HEAD, rows)
     linelist.write(folder / "valves.csv", linelist.VALVE_HEAD, valves)
+    if instruments:
+        linelist.write(folder / "instruments.csv", linelist.INSTRUMENT_HEAD, instruments)
 
 
 def _met(ifc, guid):

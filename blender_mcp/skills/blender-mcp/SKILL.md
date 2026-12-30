@@ -194,6 +194,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     `"stations": [{"name": "FV-101", "near_mm": [x, y, z], "along": "+x", "bypass": "+y"}]` gives the control valve, block valves FV-101-1 and -2, and the pipe
     "FV-101 bypass" with globe valve FV-101-3. `along`: the way the pipe runs there; `bypass`: a free side, not where the actuator points (up, or +X on a riser: `stem`).
     About 2 m of straight in DN80. In a P&ID, send its signal to the control valve's name. `jobs/examples/demo-control-station-r1.json`.
+    Gauges and transmitters on the pipe: `"gauges": [{"name": "PI-101", "kind": "pressure_gauge", "near_mm": [x, y, z], "facing": "+z"}]` (also `thermometer`, `pressure_transmitter`,
+    `temperature_transmitter`). `facing` is square to the pipe there. They come on the P&ID by themselves, so don't repeat them in `pid.instruments`; signals may name them.
+    Only put in what the user has or asks for. `jobs/examples/demo-pipe-instruments-r1.json`.
     `"supports": {}` holds the run up: posts on the floor, clamps hung from a slab, roof or beam, or brackets on a wall within 1 m, whichever is
     shortest at each place. `from` (`floor`, `above`, `wall`) keeps to one kind; `spacing_mm` is the most pipe between two supports, half of
     it to an open end (left out: a published table for steel pipe with water). They go on level, plain pipe with a clear way to what holds
@@ -281,7 +284,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   top; a walkway that joins needs an opening on both. Keep 0.9 m free outside a ladder. The sections are the engineer's, and which country's rules apply to ladders and cages is the owner's to say;
   if you guess, say so. Example: `jobs/examples/demo-platform-r1.json`.
 - **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
-  "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` and both as sheets. Use
+  "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` (and `instruments.csv` when pipes have `gauges`) and all as sheets. Use
   the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.
 - **Pipe specs**: a top part of the job, `"pipe_specs": {"B4": {"flange": "PN40", "sizes": ["DN50", "DN80"], "wall_mm": {"DN80": 5.6}, "material": "P265GH", "valves": ["globe"], "gasket": {"material":
   "graphite", "thickness_mm": 2}}}`. Lines with `"spec": "B4"` in their `data` get these, and what isn't in the spec is refused before the run: don't work round that, ask which spec is meant. Flanges are PN10,
@@ -353,8 +356,8 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     What `insert_step` and `insert_assembly` put in has its `name` on the drawings too, and a line in an equipment list (last sheets and
     `equipment.csv`: size, x and y of its middle, base above its floor). So name it as the user would ("Pump P-101"). `"equipment": true` names
     all equipment in the model, `false` none.
-    Each `pipe` run also gets a piping isometric (`drawing-p-101-isometric.svg`): lengths, heights, ends, supports, numbered parts and
-    a bill of materials. It isn't to scale: say so, and never measure from it. `"isometrics": false` leaves them out; `true` draws every
+    Each `pipe` run also gets a piping isometric (`drawing-p-101-isometric.svg`): lengths, heights, ends, supports, gauges, numbered cut
+    pieces and welds, flow arrows, gaskets and bolts, the line's `data`, and a bill of materials; `welds.csv` lists the welds. It isn't to scale: say so, and never measure from it. `"isometrics": false` leaves them out; `true` draws every
     line in the model whose pieces are joined through ports. "has no isometric" in the warnings says which line has none and why.
     `"pid": true` adds a P&ID of the job's pipe runs, taken from the model (equipment, line numbers, flow from `from` to `to`, valves, branches). So draw each
     pipe in the direction of flow. Give an object to add what the model doesn't say: `"equipment": {"P-1": "pump"}` (STEP parts are boxes otherwise),

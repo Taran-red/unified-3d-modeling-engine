@@ -583,6 +583,15 @@ def _unbuildable_pipe(f, parameters, pipes):
         has = v.get("flange") or f.get("flange")
         if has and "length_mm" not in v and size["dn"] not in piping.VALVES[has][v["kind"]]:
             return f"{v['name']}: a {size['name']} {v['kind']} valve has no {has} length in this tool's table: give its length_mm"
+    gauges = _shapes("gauges")
+    for i, g in enumerate(f.get("gauges", [])):
+        if g["name"] in {o["name"] for o in [*f["gauges"][:i], *f.get("valves", [])]}:
+            return f"gauges: {g['name']} twice; give each its own name"
+        try:  # on a pipe that runs square to it: where it really goes is checked below, or in the run
+            up = piping.FACINGS[g["facing"]]
+            gauges.layout(g["kind"], size["od"], piping.FACINGS["+x" if abs(up[0]) < 0.5 else "+y"], up, *(n(g[k]) if k in g else None for k in ("case_mm", "reach_mm")), piping.FACINGS.get(g.get("front")))
+        except ValueError as exc:
+            return f"{g['name']}: {exc}"
     if "on" in f["from"] or "on" in f["to"]:
         return None  # the nozzle is only known in the run
     ends = [f["from"], f["to"]]
@@ -605,6 +614,9 @@ def _unbuildable_pipe(f, parameters, pipes):
             i, new = piping.valve(run, {"name": v["name"], "kind": v["kind"], "near": near, "stem": piping.FACINGS.get(v.get("stem")), **asked}, size,
                                   v.get("flange") or f.get("flange") or flanges[0] or flanges[1] or "PN16")
             run[i:i + 1] = new
+        asked = [{"name": g["name"], "kind": g["kind"], "near": [n(c) for c in g["near_mm"]], "facing": piping.FACINGS[g["facing"]]} for g in f.get("gauges", [])]
+        if not any(None in g["near"] for g in asked):
+            gauges.on_run(asked, run, size["od"])
 
 
 def _pipe_fields(f, pipes, places):

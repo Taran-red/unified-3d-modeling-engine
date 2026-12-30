@@ -1876,6 +1876,7 @@ def c_equipment_shapes():
         if "material" in f and f["material"] not in [x.Name for x in ue.get_materials(el) if x]:
             m["problems"].append(f"it isn't of {f['material']}")
         m["problems"] += run_into([el], [ifc.by_id(i) for i in scene()["mesh"] if i != el.id() and i not in piped])
+        m["problems"] += [] if ifc.schema == "IFC2X3" else mk.class_problems(f, el.is_a(), ue.get_predefined_type(el))
         problems += [f"{f['name']}: {p}" for p in m.pop("problems")]
         rows.append({"equipment": f["name"], **m})
     return not problems, {"equipment": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: pressure, flow and strength were not calculated"}
@@ -2747,6 +2748,48 @@ def c_foundation_plan():
                           "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
+def weld_rows():
+    """welds.csv by line: {name: [its rows]}."""
+    import csv
+    out = {}
+    if (folder / "welds.csv").is_file():
+        with open(folder / "welds.csv", newline="", encoding="utf-8") as fh:
+            for r in csv.DictReader(fh):
+                out.setdefault(r["Line"], []).append(r)
+    return out
+
+
+def said_of(guid, name, line):
+    """What an isometric says of its line besides the shape of its pieces. For a line this job made: which way it flows, its gauges, gaskets and
+    bolts, and its data, as the job asks and the other checks measured them. For another job's line: what the model says."""
+    import csv
+    import ifcopenshell.util.system as us
+    rows = {k: [] for k in ("lines.csv", "pipes.csv")}
+    for k in rows:
+        if name and (folder / k).is_file():
+            with open(folder / k, newline="", encoding="utf-8") as fh:
+                rows[k] = [r for r in csv.DictReader(fh) if r["Line"] == name]
+    said = rows["lines.csv"][0] if rows["lines.csv"] else ue.get_psets(ifc.by_guid(guid)).get("BlenderMCP_Line", {}) if not name else {}
+    pair = lambda k: ", ".join(f"{float(said[f'{k}_{u}']):g} {s}" for u, s in (("bar", "bar"), ("C", "\u00b0C")) if said.get(f"{k}_{u}"))  # noqa: E731
+    data = {"Tag": said.get("Tag"), "Fluid": said.get("Fluid"), "Spec": said.get("Spec"), "Design": pair("Design"), "Operating": pair("Operating"), "Insulation": said.get("Insulation")}
+    if name:
+        flow, stands = LINES["order"].get(name, {}).get("enters", {}), LINES["stands"].get(name, [])
+    else:
+        flow, stands = {}, []
+        for g in line["pieces"]:
+            ports = us.get_ports(ifc.by_guid(g))
+            if any(p.FlowDirection == "SOURCE" for p in ports):
+                flow.update({g: placement_mm(p)[:3, 3] for p in ports if p.FlowDirection == "SINK"})
+        pipes = [p["ends"] for p in line["pieces"].values() if p["kind"] == "pipe"]
+        for e in scene()["elements"]:
+            if (ue.get_psets(e).get("BlenderMCP_Instrument") or {}).get("Line") == ifc.by_guid(guid).Name:
+                at = placement_mm(e)[:3, 3]
+                on = [a + np.clip((at - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1) * (b - a) for a, b in pipes]
+                stands.append({"name": e.Name, "at": min(on, key=lambda q: np.linalg.norm(q - at))})  # noqa: B023
+    return {"flow": flow, "gauges": stands, "data": {k: " ".join(str(x).split()) for k, x in data.items() if x},
+            "extra": [(f"{r['Item']} {r['Size']}", r["Quantity"]) for r in rows["pipes.csv"] if r["Item"].startswith(("Gasket", "Bolt"))]}
+
+
 def c_isometrics():
     """Each line of pipe has its isometric, and the sheet says what the line's solids say: every piece joined to the right ones and running
     the right way, every length, height, end, support and quantity; nothing covered, and all of it visible on the rendered picture."""
@@ -2764,6 +2807,7 @@ def c_isometrics():
     box = lambda e: (fine(e)[0].min(0), fine(e)[0].max(0))  # noqa: E731
     rough = {i: (m.min(0) - 10, m.max(0) + 10) for i, (m, _) in scene()["mesh"].items() if len(m)}
     valves = {v_["name"]: v_["kind"] for f in of_kind("pipe") for v_ in f.get("valves", [])}
+    told, mine_of, unnumbered = weld_rows(), {s.GlobalId: f["name"] for f, s in built("pipe")}, []
     for guid in wanted | set(drawn):
         name = " ".join((ifc.by_guid(guid).Name or "Pipe").split())
         if guid not in drawn:
@@ -2777,15 +2821,21 @@ def c_isometrics():
         near = lambda at: [e for e in others if e.id() not in mine and e.id() in rough and (at > rough[e.id()][0]).all() and (at < rough[e.id()][1]).all()]  # noqa: B023,E731
         held = [e for e in ifc.by_type("IfcDiscreteAccessory") if (e.Name or "").startswith(f"{ifc.by_guid(guid).Name} support ")]
         line = ic.measure(els, held, {n: k for n, k in valves.items() if n in {e.Name for e in els}}, fine, lambda m: ic.whose(m, near(m["at"]), fine, box))  # noqa: B023
+        line.update(said_of(guid, mine_of.get(guid), line))
         w, h = dc.sheet_mm(sheet["root"])
         inside, block = dc.frame_and_block(sheet["root"])
-        wrong = ic.problems(sheet["root"], line, inside, block, (0.0, 1.0) if north is None else north)
+        read, listed = ic.read(sheet["root"]), told.pop(name, [])
+        wrong = ic.weld_list_problems(read, line, listed)
+        if any(n["weld"] for n in line["nodes"]) and not read["weld_numbers"]:
+            unnumbered.append(name)
+        wrong += ic.problems(sheet["root"], line, inside, block, (0.0, 1.0) if north is None else north)
         if sheet["px"]:
             wrong += ic.unseen(sheet["root"], lambda pts: pk.ink(sheets["gray"], sheet["px"], pts), lambda b: pk.word_ink(sheets["gray"], sheet["px"], b),  # noqa: B023
                                lambda b: ic.shade(sheets["gray"], sheet["px"], b))  # noqa: B023
         rows.append({"line": name, "pieces": len(line["pieces"]), "supports": len(line["supports"]), "ends": [e["to"] for e in line["ends"]], "sheet_mm": [round(w), round(h)]})
         problems += [f"{name} isometric: {p}" for p in wrong]
-    warnings = [f"{n} has no isometric: {why}" for n, why in left.items()]
+    problems += [f"welds.csv lists welds of {n}, which has no isometric" for n in told]
+    warnings = [f"{n} has no isometric: {why}" for n, why in left.items()] + [f"{n} isometric: there was no room for weld numbers, so welds.csv leaves the line out" for n in unnumbered]
     return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
@@ -2966,7 +3016,7 @@ def c_pipes():
         warnings += [f"{f['name']} has a bend of {a} degrees: no standard fitting has that, so it must be cut from a 90 degree one" for a in pc.odd_bends(m["bends"])]
         way = pc.way_along({i: ("bend" if i in arcs else "other", [x["at"] for x in open_at[i]], arcs.get(i)) for i in mine}, list(map(tuple, joined)))["order"]
         if way and (f["name"], "from") in begins and np.linalg.norm(way[-1][3] - begins[f["name"], "from"]) < np.linalg.norm(way[0][2] - begins[f["name"], "from"]):
-            way = way[::-1]
+            way = pc.turned(way)
         kinds = {v["name"]: v["kind"] for v in f.get("valves", [])}
         sides = {}  # of an exchanger from the job: its channel, with the tubes' nozzles, lies on the -x side of its own axes
         for w, p in (("from", way[0][2]), ("to", way[-1][3])) if way else ():
@@ -2974,8 +3024,9 @@ def c_pipes():
             if on:
                 own = placement_mm(on)
                 sides[w] = "tube" if float((np.asarray(p) - own[:3, 3]) @ own[:3, 0]) < 0 else "shell"
-        LINES["order"][f["name"]] = {"ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name, sides.get(w)) for w in ("from", "to")],
+        LINES["order"][f["name"]] = {"enters": {ifc.by_id(i).GlobalId: a for i, _, a, *_ in way}, "ids": [i for i, *_ in way], "tees": tee_of, "ends": [("open", None) if "on" not in f[w] else ("line" if res.element(f[w]["on"]).id() in runs else "equipment", res.element(f[w]["on"]).Name, sides.get(w)) for w in ("from", "to")],
                                      "pieces": {**{i: ("reducer", narrows[i]) for i in mine if i in narrows}, **{i: (kinds.get(ifc.by_id(i).Name), ifc.by_id(i).Name) for i in mine if i in valves}}}
+        problems += gauges_on(f, floor, od, [(i, a, [x["at"] for x in open_at[i]]) for i, _, a, *_ in way if len(open_at[i]) == 2 and not any(i in d for d in (arcs, styles, faces, valves))], props)
         LINES["lines"][f["name"]] = {"pipe_mm": sum(m["pipes"]), "ends": [next(iter(h.values())).removeprefix("tee in ") for h in held],
                                     "tag": ue.get_psets(system).get("BlenderMCP_Line", {}).get("Tag")}
         rows.append({"pipe": f["name"], "size": f["size"], "pipe_m": round(sum(m["pipes"]) / 1000, 3), "bends": len(m["bends"]), "tees": m["tees"],
@@ -3077,17 +3128,57 @@ def c_pipes():
     return not problems, {"pipes": rows, "joints": len(pairs), "problems": problems[:12], "found": len(problems), **({"warnings": warnings[:12]} if warnings else {})}
 
 
-LINES = {"lines": {}, "valves": {}, "order": {}, "tee_ends": {}}  # what c_pipes measured of each line and valve, for the lists and the P&ID
+LINES = {"lines": {}, "valves": {}, "order": {}, "tee_ends": {}, "gauges": {}, "along": {}, "stands": {}}  # what c_pipes measured of each line and valve, for the lists and the P&ID
 
 
-def pid_lines():
+def gauges_on(f, floor, od, straights, props):
+    """The gauges the job puts on one line: each one there once, of the right kind, on the outside of the straight nearest to where it was asked, with its parts, and
+    in nothing else. straights: [(a pipe's id, where the line enters it, its two ends)]; props: what may touch a pipe, gets them. Says what is wrong."""
+    import gaugecheck
+    kinds = {"pressure_gauge": ("IfcFlowInstrument", "PRESSUREGAUGE"), "thermometer": ("IfcFlowInstrument", "THERMOMETER"), "pressure_transmitter": ("IfcSensor", "PRESSURESENSOR"),
+             "temperature_transmitter": ("IfcSensor", "TEMPERATURESENSOR")}
+    out, axis = [], lambda say: np.eye(3)["xyz".index(say[1])] * (1 if say[0] == "+" else -1)
+    for g in f.get("gauges", []):
+        found = [e for e in scene()["elements"] if e.Name == g["name"] and ue.get_psets(e).get("BlenderMCP_Instrument")]
+        if len(found) != 1:
+            out.append(f"{f['name']} has {len(found) or 'no'} instrument{'s' if len(found) > 1 else ''} {g['name']}")
+            continue
+        el, near = found[0], np.array([float(res.value(c)) for c in g["near_mm"]]) + [0, 0, floor]
+        if ifc.schema != "IFC2X3" and (el.is_a(), el.PredefinedType) != kinds[g["kind"]]:
+            out.append(f"{g['name']} is {el.is_a()} {el.PredefinedType}, expected {' '.join(kinds[g['kind']])}")
+        spots = []
+        for i, begins, (a, b) in straights:
+            a, b = (a, b) if np.linalg.norm(a - begins) <= np.linalg.norm(b - begins) else (b, a)
+            long = np.linalg.norm(b - a)
+            at = a + (b - a) / long * np.clip((near - a) @ (b - a) / long, 0, long)
+            spots.append((float(np.linalg.norm(at - near)), i, float(np.linalg.norm(at - a)), at, (b - a) / long))
+        if not spots:
+            out.append(f"{g['name']} has no straight pipe to stand on")
+            continue
+        _, i, along, at, way = min(spots, key=lambda s: s[0])
+        got = gaugecheck.measure(*fine(el), g["kind"], od, at, way, axis(g["facing"]), front=axis(g["front"]) if "front" in g else None, **{k: value(g, f"{k}_mm") for k in ("case", "reach") if f"{k}_mm" in g})
+        out += [f"{g['name']} {p}" for p in got["problems"]]
+        LINES["along"].setdefault(i, []).append((along, g["name"]))
+        LINES["stands"].setdefault(f["name"], []).append({"name": g["name"], "at": at})
+        LINES["gauges"][g["name"]] = [*(at + axis(g["facing"]) * got["reach_mm"] - [0, 0, floor])]
+        props.add(el.id())
+        others = [e for e in scene()["elements"] if e != el]
+        hits = scene()["tree"].clash_intersection_many([el], others, tolerance=0.001, check_all=True)
+        into = {(h.b if h.a.id() == el.id() else h.a).id() for h in hits} - {i}
+        out += [f"{g['name']} runs into {ifc.by_id(j).Name or ifc.by_id(j).is_a()}" for j in sorted(into)]
+    asked = {g["name"] for q, _ in built("pipe") for g in q.get("gauges", [])}
+    mine = [e.Name for e in scene()["elements"] if (ue.get_psets(e).get("BlenderMCP_Instrument") or {}).get("Line") == f["name"]]
+    return out + [f"{f['name']} has an instrument {n} the job doesn't ask for" for n in mine if n not in asked]
+
+
+def pid_lines(gauges=True):
     """The job's lines as c_pipes measured them, for pidcheck; None and a message when one couldn't be followed."""
     lines = []
     for f, _ in built("pipe"):
         o = LINES["order"].get(f["name"])
         if o is None or f["name"] not in LINES["lines"]:
             return None, f"{f['name']} couldn't be followed from end to end: see the pipes check"
-        pieces = [("tee", o["tees"][i], LINES["tee_ends"][i]) if i in o["tees"] else o["pieces"].get(i) for i in o["ids"]]
+        pieces = [q for i in o["ids"] for q in (("tee", o["tees"][i], LINES["tee_ends"][i]) if i in o["tees"] else o["pieces"].get(i), *(("gauge", n) for _, n in sorted(LINES["along"].get(i, [])) if gauges))]
         lines.append({"name": f["name"], "size": f["size"], "tag": LINES["lines"][f["name"]]["tag"], "ends": o["ends"], "pieces": [p for p in pieces if p]})
     return lines, None
 
@@ -3095,7 +3186,7 @@ def pid_lines():
 def c_pid_match():
     """The diagram the job gives in validation.pid against the finished model: equipment, lines, sizes, ends, direction, and what is on each line, in order."""
     import pidcheck
-    lines, wrong = pid_lines()
+    lines, wrong = pid_lines(gauges=False)  # a diagram written into the job doesn't say its instruments
     if wrong:
         return False, {"problems": [wrong]}
     met = [name for ln in lines for kind, name, *_ in ln["ends"] if kind == "equipment"]
@@ -3130,9 +3221,12 @@ def c_line_lists():
     asked = [{"name": f["name"], "size": f["size"], "data": f.get("data", {}), "valves": f.get("valves", [])} for f, _ in built("pipe")]
     lines, valves = (lc.read(folder / n) for n in ("lines.csv", "valves.csv"))
     problems = lc.problems(asked, lines, valves, LINES["lines"], {k: v for k, v in LINES["valves"].items() if v["at"] is not None}, job["outputs"].get("lists", {}).get("first_number", 101))
+    gauges = [{"name": g["name"], "kind": g["kind"], "line": f["name"], "case": value(g, "case_mm") if "case_mm" in g else 100.0} for f, _ in built("pipe") for g in f.get("gauges", [])]
+    instruments = lc.read(folder / "instruments.csv") if (folder / "instruments.csv").is_file() else []
+    problems += lc.instrument_problems(gauges, instruments, LINES["gauges"], {n: s["tag"] for n, s in LINES["lines"].items()})
     if sheets:
-        problems += lc.sheet_problems(sheets["line_lists"], lines, valves)
-    return not problems, {"lines": len(lines), "valves": len(valves), "tags": [r["Tag"] for r in lines if r["Tag"]][:40], "problems": problems[:12], "found": len(problems)}
+        problems += lc.sheet_problems(sheets["line_lists"], lines, valves, instruments)
+    return not problems, {"lines": len(lines), "valves": len(valves), **({"instruments": len(instruments)} if gauges else {}), "tags": [r["Tag"] for r in lines if r["Tag"]][:40], "problems": problems[:12], "found": len(problems)}
 
 
 def ways_round(problems):
@@ -3314,7 +3408,7 @@ try:
             check("pid", c_pid)
     if (job.get("validation") or {}).get("pid"):
         check("pid_match", c_pid_match)
-    if of_kind("pipe") and (job["outputs"].get("lists") or any("data" in f for f in of_kind("pipe"))):
+    if of_kind("pipe") and (job["outputs"].get("lists") is not None or any(f.get("data") is not None or f.get("gauges") for f in of_kind("pipe"))):
         check("line_lists", c_line_lists)
     if of_kind("grid_lines") or sheets.get("views") and ifc.by_type("IfcGrid"):
         check("grid", c_grid)
