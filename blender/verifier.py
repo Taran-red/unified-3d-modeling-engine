@@ -3376,7 +3376,7 @@ def c_bonsai_and_preview():
         turn = np.array(o.matrix_world)
         said = partly(((at.reshape(-1, 3) @ turn[:3, :3].T + turn[:3, 3]) * 1000, tri.reshape(-1, 3)), (np.asarray(real[0]), np.asarray(real[1])))
         if said:
-            short.append(f"{p.is_a()}/{p.Name}: Blender shows only {said}")
+            short.append(f"{p.is_a()}/{p.Name}: Blender shows {said}")
     checks["bonsai_loads"] = {"ok": not missing and not short, **detail, **({"shown_in_part": short[:10], "shown_in_part_count": len(short)} if short else {})}
     previews = {}
     if job["outputs"].get("preview", True):
