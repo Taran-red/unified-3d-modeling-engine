@@ -1,7 +1,7 @@
 # Capabilities: what has been proven
 
 Every job below is in [jobs/examples/](../jobs/examples) or [jobs/samples/](../jobs/samples) and can be re-run with
-`python -m blender_mcp run <job>.json`. "Verified" means a fresh Blender process re-opened the saved file and every
+`python -m unified_3d_modeling_engine run <job>.json`. "Verified" means a fresh Blender process re-opened the saved file and every
 declared check passed. Failures are listed too: they show what the checks catch.
 
 ## Building from scratch
@@ -46,6 +46,7 @@ declared check passed. Failures are listed too: they show what the checks catch.
 | `demo-distillation-flow-r1`, `demo-distillation-r2` | The flow diagram of that unit with ten streams and their table, every machine's flows adding up; and the unit again with the distillate line the first one lacked, its equipment and lines held against the diagram |
 | `demo-tank-farm-r2` | The same tank farm with its P&ID: a level loop on the lying vessel that sets a control valve, two more instruments, and the lines, valves and branch from the model, compared with a diagram written out by hand |
 | `demo-bearing-housing-r1` | A flanged bearing housing from sketches: flange, boss, bearing seat, way through for the shaft, four M12 bolt holes, four M6 threads, a rounded and a chamfered edge. STEP, STL, hole list, picture and a dimensioned drawing (top view and section A – A); every face, hole and edge measured in the STEP file, and the whole part follows one changed parameter |
+| `demo-sensor-bracket-r1` | A bracket for an M18 sensor, made for a 3D printer without supports: a lying hole with a pointed roof, two screw holes, two holes for heat-set inserts. The STL is measured for walls, gaps, overhangs and the bed |
 | `demo-bearing-unit-r1` | An assembly of 25 items in 9 kinds: shaft, 6208 bearing, housing, cover and base plate with all screws, nuts and washers. 9.25 kg; every mate, thread and clash measured in the STEP file, and a sheet with a section, the items drawn apart and the parts list, read back and compared with the file |
 | `demo-drive-set-r1` | A motor, a coupling in three pieces and a gearbox on a base frame, bolted down: 22 items, 88 kg, the shaft ends in line and the gap between them as asked; the same checks and sheet |
 | `skid-export-r1` | The skid exported back to STEP from an IFC2X3 metre model, which can only hold it as triangles: all 8 parts leave as their exact source solids, each measured for volume, size and place; 0.17 MB, where the triangles took 31.8 MB |
@@ -109,6 +110,8 @@ openings, spaces, materials, and 5 schema errors already in the file.
 | A room dimension drawn along the face of a wall, where it can't be seen | Looking at the drawings; lines now keep 2 mm of paper off the walls beside them, and the drawings check looks for it |
 | A third tampered set (a missing room dimension, a false number, a line over the title block, a sheet of the wrong size, a drawing pushed off its page) | All five found by the drawings check |
 | A dimension line drawn along the edge of a stair, where the two read as one line | Looking at the drawings; lines now keep off the edges of what is drawn where there is space |
+| Seven faults planted in the printed sensor bracket (no pointed roof, a wall of 0.6 mm, a slit of 0.15 mm, a hole of 0.8 mm, too small a bed, upside down, a hole 0.5 mm under the top) | Six found by the print check, each with its feature; the last is thin only along a line and isn't seen (on the open list) |
+| A distillation column missing from every preview and picture (Blender's add-on had loaded a tenth of its surface, without a word) | Looking at a picture. The model is now loaded with the exact geometry engine, and `bonsai_loads` compares the size and surface of each thing shown with the model: on the old way of loading it names 26 of 79 |
 | Faults planted in the DXF files of the plant room (a valve and a pipe missing, equipment 100 mm aside, a false number, dimensions on the layer of the walls, a line hidden on the sheet, a layout at the wrong scale, a file missing) | All eight found by the DXF check, two of them only after it was improved; new colours for the layers passed, as they should |
 | Railings missing from the quantities (the default rules leave their length empty) | Reading `quantities.csv`; the railings check now compares the length with the mesh |
 | Tampered railings (lifted 60 mm, lowered 50 mm, balusters removed) and a plan with an inner door's width and a room size removed and a false number | All six found by the railings and drawings checks |

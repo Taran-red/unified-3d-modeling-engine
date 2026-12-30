@@ -6,7 +6,7 @@ import re
 import pytest
 
 from test_dwg import ROOT
-from blender_mcp import schema, supervisor
+from unified_3d_modeling_engine import schema, supervisor
 
 CASE = {"name": "Snow", "joints": "pinned", "yield_mpa": 355, "loads": [{"on": ["B*"], "kn_m": [0, 0, -12]}]}
 

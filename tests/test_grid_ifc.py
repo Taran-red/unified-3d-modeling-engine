@@ -93,7 +93,7 @@ def test_without_a_grid_nothing_is_drawn(tmp_path):
 
 
 def written(root):
-    return sorted(float(t.firstChild.data) for c in ("blender-mcp-dim", "blender-mcp-grid-dim") for g in root.getElementsByTagName("g") if g.getAttribute("class") == c
+    return sorted(float(t.firstChild.data) for c in ("u3d-dim", "u3d-grid-dim") for g in root.getElementsByTagName("g") if g.getAttribute("class") == c
                   for t in g.getElementsByTagName("text"))
 
 
@@ -101,7 +101,7 @@ def test_bays_are_written_once(tmp_path):
     """Columns on the lines of a grid need no sizes of their own between them, only the size over all of them."""
     plan = next(root for v, root, _ in views(hall(), tmp_path) if v["kind"] == "plan")
     assert written(plan) == [6000, 6000, 8000, 8190, 12000, 12200]  # HEA 200: 190 x 200
-    assert "between the grid lines" in "".join(t.firstChild.data for t in plan.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")
+    assert "between the grid lines" in "".join(t.firstChild.data for t in plan.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note")
 
 
 def test_a_column_off_the_lines_keeps_the_columns_own_sizes(tmp_path):

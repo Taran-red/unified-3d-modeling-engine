@@ -53,7 +53,7 @@ def write(path, things):
         meshes.append({"name": t["name"] or key, "primitives": primitives})
         nodes[0]["children"].append(len(nodes))
         nodes.append({"name": t["name"] or key, "mesh": len(meshes) - 1, "translation": middle.tolist(), "extras": {"id": key}})
-    doc = {"asset": {"version": "2.0", "generator": "Blender MCP"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": nodes, "meshes": meshes,
+    doc = {"asset": {"version": "2.0", "generator": "Unified 3D Modeling Engine"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": nodes, "meshes": meshes,
            "materials": materials, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
     said = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     said += b" " * (-len(said) % 4)

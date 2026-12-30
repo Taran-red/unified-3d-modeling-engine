@@ -9,6 +9,7 @@ import re
 import numpy as np
 
 import paper as papers
+from common import our_data
 
 C30, S30 = math.cos(math.pi / 6), 0.5
 AX = np.array([[C30, S30], [C30, -S30], [0.0, -1.0]])  # where x, y and z go on paper; its y runs down
@@ -24,21 +25,21 @@ MOST = 260  # pieces: more than this never fits
 NOTE = ("Lengths in mm, along centre lines and to flange faces. Not to scale. x, y and heights (EL, in m) are the model's. Dots: butt welds")
 FLOWS, UNNUMBERED = "arrows on the pipe: direction of flow", "there is no room for weld numbers"
 CSS = """
-.blender-mcp-iso path { fill: none; stroke: #000; stroke-width: 0.13; }
-.blender-mcp-iso path.run { stroke-width: 0.8; stroke-linecap: butt; stroke-linejoin: round; }
-.blender-mcp-iso path.bar { stroke-width: 0.5; }
-.blender-mcp-iso path.body { fill: #fff; stroke-width: 0.35; }
-.blender-mcp-iso path.stem { stroke-width: 0.25; }
-.blender-mcp-iso path.wheel { stroke-width: 0.5; }
-.blender-mcp-iso path.mark, .blender-mcp-iso circle.mark { fill: #000; stroke: none; }
-.blender-mcp-iso path.gap { stroke: #fff; stroke-width: 2.6; }
-.blender-mcp-iso path.arrow { fill: #000; stroke: none; }
-.blender-mcp-iso circle { fill: #000; }
-.blender-mcp-iso circle.ring { fill: #fff; stroke: #000; stroke-width: 0.18; }
-.blender-mcp-iso path.hatch { stroke-width: 0.1; }
-.blender-mcp-iso path.shaft { stroke-width: 0.35; }
-.blender-mcp-iso path.rule { stroke-width: 0.13; }
-.blender-mcp-iso path.rule.head { stroke-width: 0.35; }
+.u3d-iso path { fill: none; stroke: #000; stroke-width: 0.13; }
+.u3d-iso path.run { stroke-width: 0.8; stroke-linecap: butt; stroke-linejoin: round; }
+.u3d-iso path.bar { stroke-width: 0.5; }
+.u3d-iso path.body { fill: #fff; stroke-width: 0.35; }
+.u3d-iso path.stem { stroke-width: 0.25; }
+.u3d-iso path.wheel { stroke-width: 0.5; }
+.u3d-iso path.mark, .u3d-iso circle.mark { fill: #000; stroke: none; }
+.u3d-iso path.gap { stroke: #fff; stroke-width: 2.6; }
+.u3d-iso path.arrow { fill: #000; stroke: none; }
+.u3d-iso circle { fill: #000; }
+.u3d-iso circle.ring { fill: #fff; stroke: #000; stroke-width: 0.18; }
+.u3d-iso path.hatch { stroke-width: 0.1; }
+.u3d-iso path.shaft { stroke-width: 0.35; }
+.u3d-iso path.rule { stroke-width: 0.13; }
+.u3d-iso path.rule.head { stroke-width: 0.35; }
 """
 
 
@@ -129,9 +130,9 @@ def collect(ifc, wanted=None):
         for a in sorted((a for a in held if a.Name.startswith(f"{system.Name} support ")), key=lambda a: int("0" + "".join(filter(str.isdigit, a.Name.rsplit(" ", 1)[-1])))):
             m = _matrix(up, a, k)
             supports.append({"name": a.Name, "at": m[:3, 3], "from": "floor" if m[2, 2] < -0.9 else "above" if m[2, 2] > 0.9 else "wall"})
-        psets = ue.get_psets(system).get("BlenderMCP_Line", {})
+        psets = our_data(system, "Line")
         gauges = [{"name": " ".join((e.Name or "").split()), "at": _on_pipe(_matrix(up, e, k)[:3, 3], pieces)} for kind in ("IfcFlowInstrument", "IfcSensor", "IfcDistributionControlElement")
-                  for e in (ifc.by_type(kind, include_subtypes=False) if kind in KNOWN.get(ifc.schema, ()) else ()) if ue.get_psets(e).get("BlenderMCP_Instrument", {}).get("Line") == system.Name]
+                  for e in (ifc.by_type(kind, include_subtypes=False) if kind in KNOWN.get(ifc.schema, ()) else ()) if our_data(e, "Instrument").get("Line") == system.Name]
         lines.append({"guid": system.GlobalId, "name": name, "pieces": pieces, "supports": supports, "ends": ends, "gauges": gauges, "data": data_of(psets)})
     return lines, left
 
@@ -887,14 +888,14 @@ def _text(doc, x, y, said, size=WORDS, anchor="start", bold=False, **more):
 
 
 def _group(doc, name, *children, **attributes):
-    g = _el(doc, "g", f"blender-mcp-iso-{name}", **attributes)
+    g = _el(doc, "g", f"u3d-iso-{name}", **attributes)
     for c in children:
         g.appendChild(c)
     return g
 
 
 def _draw(doc, items, shift):
-    out = _el(doc, "g", "blender-mcp-iso")
+    out = _el(doc, "g", "u3d-iso")
     S = lambda pts: [np.asarray(p) + shift for p in pts]  # noqa: E731
     for what, i in items:
         if what == "piece":
@@ -975,7 +976,7 @@ def _wrapped(cuts, room):
 
 def _table(doc, line, numbers, x, y):
     """The bill of materials and the supports, their top left corner at x, y: (group, height)."""
-    g, top = _el(doc, "g", "blender-mcp-iso-list"), y
+    g, top = _el(doc, "g", "u3d-iso-list"), y
     rule = lambda at, head=False: g.appendChild(_path(doc, "rule head" if head else "rule", [(x, at), (x + LIST_W, at)]))  # noqa: E731
     g.appendChild(_text(doc, x, y + 3, "Bill of materials", 3, bold=True))
     y += 5

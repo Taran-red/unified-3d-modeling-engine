@@ -27,12 +27,12 @@ def _shown(kind, r):
 def table(doc, kind, page, x0, y0):
     """One page of a list, its top left corner at (x0, y0)."""
     heading, columns = KINDS[kind]
-    g, y = schedule._el(doc, "g", cls="blender-mcp-schedule"), y0 + schedule.HEIGHT["heading"]
+    g, y = schedule._el(doc, "g", cls="u3d-schedule"), y0 + schedule.HEIGHT["heading"]
     g.appendChild(schedule._words(doc, x0, y - 2.2, heading, cls="heading"))
     for r in [None, *page]:
         y += schedule.HEIGHT["row" if r else "head"]
         of = {"data_list": kind, "data_item": r[KEY[kind]]} if r else {}
-        one, x, words = schedule._el(doc, "g", cls="blender-mcp-row" if r else "blender-mcp-head", **of), x0, _shown(kind, r) if r else None
+        one, x, words = schedule._el(doc, "g", cls="u3d-row" if r else "u3d-head", **of), x0, _shown(kind, r) if r else None
         for key, title, wide in columns:
             said = words[key] if r else title
             one.appendChild(schedule._words(doc, x + 1, y - 1.8, schedule.fit(said, 2.5 if r else 2.0, wide - 1.5), data_col=key, **({} if r else {"cls": "head"})))

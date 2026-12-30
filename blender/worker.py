@@ -159,7 +159,7 @@ def step_facts(dep):
 
 
 def make_part(dep, facts, solid, ifc_class, name, matrix):
-    """One STEP solid as a new element (not yet contained or aggregated), with its BlenderMCP_Source pset."""
+    """One STEP solid as a new element (not yet contained or aggregated), with its Unified3D_Source pset."""
     if not 0 <= solid < len(facts["solids"]):
         raise ValueError(f"{dep} has {len(facts['solids'])} solid(s); solid {solid} does not exist")
     info = facts["solids"][solid]
@@ -178,7 +178,7 @@ def make_part(dep, facts, solid, ifc_class, name, matrix):
         copied = [ifc.add(i) if same_schema else copy_item(i, memo) for i in items]
         rep = ifc.createIfcShapeRepresentation(aliases["body"], "Body", rep_type, copied)
         api.geometry.assign_representation(ifc, product=el, representation=rep)
-    pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Source")
+    pset = api.pset.add_pset(ifc, product=el, name="Unified3D_Source")
     props = {"SourceFile": facts["source"], "SourceSha256": facts["source_sha256"], "Solid": solid,
              "Geometry": "exact" if exact else "faceted"}
     if info.get("label"):

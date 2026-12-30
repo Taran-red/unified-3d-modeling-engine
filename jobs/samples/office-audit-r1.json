@@ -8,12 +8,12 @@
   "dependencies": {"base": {"kind": "ifc", "path": "../../samples/small-office.ifc"}},
   "features": [
     {"op": "open_model", "dependency": "base"},
-    {"op": "pset", "element": "$building", "name": "BlenderMCP_Review", "properties": {"Status": "Audited", "Reviewer": "blender-mcp"}}
+    {"op": "pset", "element": "$building", "name": "Unified3D_Review", "properties": {"Status": "Audited", "Reviewer": "unified-3d-modeling-engine"}}
   ],
   "outputs": {"model": "small-office-audited.ifc", "preview": true},
   "validation": {
     "expect_counts": {"IfcWall": 9, "IfcSlab": 2, "IfcColumn": 4, "IfcDoor": 1, "IfcWindow": 2, "IfcSpace": 2},
-    "expect_props": [{"element": {"query": "IfcBuilding"}, "pset": "BlenderMCP_Review", "prop": "Status", "value": "Audited"}],
+    "expect_props": [{"element": {"query": "IfcBuilding"}, "pset": "Unified3D_Review", "prop": "Status", "value": "Audited"}],
     "expect_bbox_mm": [
       {"element": {"query": "IfcWall, Name=/.*South L1/"}, "size": [10000, 300, 3200]},
       {"element": {"query": "IfcSlab, Name=/.*L2/"}, "size": [10000, 7000, 200]}

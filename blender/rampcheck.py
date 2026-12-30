@@ -290,7 +290,7 @@ def arrows(root):
     """{a ramp run's guid: its arrow on this sheet: "line" (tail, tip on paper), "says"}."""
     out = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") != "blender-mcp-ramp":
+        if g.getAttribute("class") != "u3d-ramp":
             continue
         ends = [np.array([[float(c) for c in p.split(",")] for p in e.getAttribute("d").replace("M", " ").replace("L", " ").split()]) for e in g.getElementsByTagName("path")]
         words = " ".join("".join(c.data for c in t.childNodes if c.nodeType == 3) for t in g.getElementsByTagName("text"))

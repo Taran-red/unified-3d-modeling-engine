@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "blender"))
 sys.path.insert(0, str(ROOT))
 import pipecheck as pc  # noqa: E402
 import piping  # noqa: E402
-from blender_mcp import schema, stations  # noqa: E402
+from unified_3d_modeling_engine import schema, stations  # noqa: E402
 
 PIPE = {"op": "pipe", "name": "P-1", "as": "p1", "container": "$gf", "size": "DN50", "from": {"at_mm": [0, 0, 1000], "facing": "-x"},
         "to": {"at_mm": [6000, 0, 1000], "facing": "+x"}}

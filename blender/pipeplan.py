@@ -18,9 +18,9 @@ NEAR = 2.3  # paper: without a line to it, the middle line of a name's letters s
 MIDDLE = 4.0  # paper: without a line to it, the middle of a name stands no farther from its pipe or valve than this
 MOST = 40  # letters
 CSS = """
-.blender-mcp-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
-.blender-mcp-pipe-labels path, .blender-mcp-valve-labels path, .blender-mcp-height-labels path, .blender-mcp-equipment-labels path, .blender-mcp-pit-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
-.blender-mcp-pipe-labels text, .blender-mcp-valve-labels text, .blender-mcp-height-labels text, .blender-mcp-equipment-labels text, .blender-mcp-pit-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
+.u3d-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
+.u3d-pipe-labels path, .u3d-valve-labels path, .u3d-height-labels path, .u3d-equipment-labels path, .u3d-pit-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
+.u3d-pipe-labels text, .u3d-valve-labels text, .u3d-height-labels text, .u3d-equipment-labels text, .u3d-pit-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
 """
 NOTE = "Dashed: {} above the plan's cut."
 HEIGHTS_NOTE = "CL: height of a pipe's centre line above the floor it is on."
@@ -201,11 +201,11 @@ def _line(points):
 def drawn(doc, shapes, spot, what="overhead", key="data_line"):
     """The dashed outlines as a group. shapes: {a line's guid: its overhead shape}; spot: world mm -> paper."""
     m, o = _flat(spot)
-    g = _node(doc, "g", cls=f"blender-mcp-{what}s")
+    g = _node(doc, "g", cls=f"u3d-{what}s")
     for guid, shape in shapes.items():
         rings = [r for p in shapely.get_parts(shape) if not p.is_empty for r in (p.exterior, *p.interiors)]
         if rings:
-            one = _node(doc, "g", cls=f"blender-mcp-{what}", **{key: guid})
+            one = _node(doc, "g", cls=f"u3d-{what}", **{key: guid})
             one.appendChild(_node(doc, "path", d=" ".join(_line(np.array(r.coords)[:, :2] @ m.T + o) for r in rings)))
             g.appendChild(one)
     return g
@@ -486,9 +486,9 @@ def heights(runs, placed, solids, lines, taken):
 
 def labels(doc, placed, kind="pipe"):
     """The labels as drawn. kind: "pipe", "valve", "height", "equipment" or "pit"."""
-    g = _node(doc, "g", cls=f"blender-mcp-{kind}-labels")
+    g = _node(doc, "g", cls=f"u3d-{kind}-labels")
     for t in placed:
-        one = _node(doc, "g", cls=f"blender-mcp-{kind}-label", **{{"valve": "data_valve", "equipment": "data_item", "pit": "data_item"}.get(kind, "data_line"): t.get("guid", "")})
+        one = _node(doc, "g", cls=f"u3d-{kind}-label", **{{"valve": "data_valve", "equipment": "data_item", "pit": "data_item"}.get(kind, "data_line"): t.get("guid", "")})
         if t["leader"]:
             one.appendChild(_node(doc, "path", d=_line(t["leader"])))
             (x, y), r = t["leader"][1], 0.35  # a dot on the pipe it belongs to

@@ -244,7 +244,7 @@
   {
    "op": "pset",
    "element": "$tank",
-   "name": "BlenderMCP_Equipment",
+   "name": "Unified3D_Equipment",
    "properties": {
     "Tag": "T-101",
     "Capacity_l": 250

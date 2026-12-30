@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-sensor-bracket-r1",
+  "document_type": "part",
+  "units": "mm",
+  "description": "A bracket for an M18 proximity sensor, made to be 3D printed without supports: two M5 screws hold it down, the sensor's lying hole has a pointed roof, and two M3 heat-set inserts on top take a cover. Sizes only: nothing is calculated for strength.",
+  "parameters": {"sensor": 18, "play": 0.4, "axis": 40, "high": 64, "arm": 12, "r": {"expr": "(sensor + play) / 2"}, "p": {"expr": "0.7071 * r"}},
+  "part": {"name": "Sensor bracket", "number": "SB-M18", "material": {"name": "PETG", "density_kg_m3": 1270}},
+  "features": [
+    {"op": "extrude", "name": "Foot", "on": "xy", "from_mm": 0, "to_mm": 8, "shapes": [{"rect_mm": [80, 44], "corner_mm": 6}]},
+    {"op": "extrude", "name": "Arm", "on": "xy", "from_mm": 0, "to_mm": {"param": "high"}, "shapes": [{"rect_mm": [44, {"param": "arm"}]}]},
+    {"op": "extrude", "name": "Rib", "on": "yz", "from_mm": -4, "to_mm": 4, "shapes": [{"polygon_mm": [[0, 0], [20, 0], [20, 8], [6, 26], [0, 26]]}]},
+    {"op": "extrude", "name": "Sensor hole", "mode": "cut", "on": "xz", "from_mm": -30, "to_mm": 30, "shapes": [{"circle_mm": {"expr": "sensor + play"}, "at_mm": [0, {"param": "axis"}]}]},
+    {"op": "extrude", "name": "Pointed roof", "mode": "cut", "on": "xz", "from_mm": -30, "to_mm": 30, "shapes": [{"polygon_mm": [[{"expr": "-p"}, {"expr": "axis + p"}], [{"param": "p"}, {"expr": "axis + p"}], [0, {"expr": "axis + 2*p"}]]}]},
+    {"op": "hole", "name": "Foot screws", "on": "xy", "from_mm": 8, "into": "-", "at_mm": [[-31, 0], [31, 0]], "for": "M5", "through": true},
+    {"op": "hole", "name": "Insert holes", "on": "xy", "from_mm": {"param": "high"}, "into": "-", "at_mm": [[-15, 0], [15, 0]], "diameter_mm": 4, "depth_mm": 6.7}
+  ],
+  "outputs": {"model": "sensor-bracket.step", "stl": true, "drawing": {"views": ["front", "left", "top"], "general_tolerance": "ISO 2768-m"}},
+  "validation": {"size_mm": [80, 44, 64], "holes": {"M5": 2, "4": 2}, "print": {"material": "PETG", "bed_mm": [220, 220, 250], "supports": false}}
+}

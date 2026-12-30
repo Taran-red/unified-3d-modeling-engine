@@ -23,27 +23,27 @@ PLACES = {"field": "Instrument, in the field", "panel": "Instrument, on the pane
 SIGNALS = {"electric": "Electric signal", "pneumatic": "Pneumatic signal"}
 NOTE = "Not to scale. Arrows: direction of flow. Lines that cross with a gap aren't joined; a dot is a joint."
 CSS = """
-.blender-mcp-pid path { fill: none; stroke: #000; stroke-width: 0.25; stroke-linejoin: miter; }
-.blender-mcp-pid path.run { stroke-width: 0.7; }
-.blender-mcp-pid path.gap { stroke: #fff; stroke-width: 3; }
-.blender-mcp-pid path.over { stroke-width: 0.7; }
-.blender-mcp-pid path.run.thin, .blender-mcp-pid path.over.utility { stroke-width: 0.35; }
-.blender-mcp-pid path.signal { stroke-dasharray: 2 1; }
-.blender-mcp-pid path.over.thin { stroke-width: 0.25; }
-.blender-mcp-pid path.shell { fill: #fff; stroke-width: 0.5; }
-.blender-mcp-pid circle.shell { fill: #fff; stroke: #000; stroke-width: 0.5; }
-.blender-mcp-pid path.inner { stroke-width: 0.35; }
-.blender-mcp-pid path.body { fill: #fff; stroke-width: 0.35; }
-.blender-mcp-pid path.bar { stroke-width: 0.35; }
-.blender-mcp-pid circle.full, .blender-mcp-pid circle.dot, .blender-mcp-pid path.arrow { fill: #000; stroke: none; }
-.blender-mcp-pid circle.open, .blender-mcp-pid circle.ring { fill: #fff; stroke: #000; stroke-width: 0.35; }
-.blender-mcp-pid path.square { fill: #fff; stroke-width: 0.35; }
-.blender-mcp-pid path.leader { stroke-width: 0.25; }
-.blender-mcp-pid text { font-family: Arial, sans-serif; font-size: 2.5px; fill: #000; stroke: none; text-anchor: middle; }
-.blender-mcp-pid text.tag { font-size: 3px; font-weight: bold; }
-.blender-mcp-pid text.small { font-size: 2px; }
-.blender-mcp-pid text.left { text-anchor: start; }
-.blender-mcp-pid text.head { font-size: 3px; font-weight: bold; text-anchor: start; }
+.u3d-pid path { fill: none; stroke: #000; stroke-width: 0.25; stroke-linejoin: miter; }
+.u3d-pid path.run { stroke-width: 0.7; }
+.u3d-pid path.gap { stroke: #fff; stroke-width: 3; }
+.u3d-pid path.over { stroke-width: 0.7; }
+.u3d-pid path.run.thin, .u3d-pid path.over.utility { stroke-width: 0.35; }
+.u3d-pid path.signal { stroke-dasharray: 2 1; }
+.u3d-pid path.over.thin { stroke-width: 0.25; }
+.u3d-pid path.shell { fill: #fff; stroke-width: 0.5; }
+.u3d-pid circle.shell { fill: #fff; stroke: #000; stroke-width: 0.5; }
+.u3d-pid path.inner { stroke-width: 0.35; }
+.u3d-pid path.body { fill: #fff; stroke-width: 0.35; }
+.u3d-pid path.bar { stroke-width: 0.35; }
+.u3d-pid circle.full, .u3d-pid circle.dot, .u3d-pid path.arrow { fill: #000; stroke: none; }
+.u3d-pid circle.open, .u3d-pid circle.ring { fill: #fff; stroke: #000; stroke-width: 0.35; }
+.u3d-pid path.square { fill: #fff; stroke-width: 0.35; }
+.u3d-pid path.leader { stroke-width: 0.25; }
+.u3d-pid text { font-family: Arial, sans-serif; font-size: 2.5px; fill: #000; stroke: none; text-anchor: middle; }
+.u3d-pid text.tag { font-size: 3px; font-weight: bold; }
+.u3d-pid text.small { font-size: 2px; }
+.u3d-pid text.left { text-anchor: start; }
+.u3d-pid text.head { font-size: 3px; font-weight: bold; text-anchor: start; }
 """
 
 
@@ -713,7 +713,7 @@ def _text(doc, said, x, y, size, cls="", turned=False):
 
 def _equipment(doc, kind, x, y, w, h):
     """The symbol in a box from (x, y), in mm."""
-    g, cx, cy, r = _el(doc, "g", "equipment blender-mcp-pid-equipment"), x + w / 2, y + h / 2, w / 2
+    g, cx, cy, r = _el(doc, "g", "equipment u3d-pid-equipment"), x + w / 2, y + h / 2, w / 2
     path = lambda cls, d: g.appendChild(_el(doc, "path", cls, d=d))  # noqa: E731
     p = lambda a, b: f"{a:.3f},{b:.3f}"  # noqa: E731
     head = min(w, h) / 4
@@ -754,7 +754,7 @@ def _valve(doc, kind, x, y, along, side=None):
     """What sits on a line, 10 mm long, pointing along it."""
     u, v = along, (-along[1], along[0])
     at = lambda a, b: (x + a * u[0] + b * v[0], y + a * u[1] + b * v[1])  # noqa: E731
-    g = _el(doc, "g", ("reducer" if kind == "reducer" else "valve") + " blender-mcp-pid-valve")
+    g = _el(doc, "g", ("reducer" if kind == "reducer" else "valve") + " u3d-pid-valve")
     path = lambda cls, points, closed=False: g.appendChild(_el(doc, "path", cls, d=_d(points, closed)))  # noqa: E731
     if kind == "control":
         c, w = (x + side[0] * 6, y + side[1] * 6), (-side[1], side[0])
@@ -779,14 +779,14 @@ def _valve(doc, kind, x, y, along, side=None):
 
 
 def _diamond(doc, number, x, y):
-    g = _el(doc, "g", "stream blender-mcp-pid-stream")
+    g = _el(doc, "g", "stream u3d-pid-stream")
     g.appendChild(_el(doc, "path", "body", d=_d([(x - DIAMOND, y), (x, y - DIAMOND), (x + DIAMOND, y), (x, y + DIAMOND)], True)))
     g.appendChild(_text(doc, number, x, y, TEXT))
     return g
 
 
 def _bubble(doc, tag, place, x, y):
-    g = _el(doc, "g", "bubble blender-mcp-pid-instrument")
+    g = _el(doc, "g", "bubble u3d-pid-instrument")
     if place == "dcs":
         g.appendChild(_el(doc, "path", "square", d=_d([(x - G, y - G), (x + G, y - G), (x + G, y + G), (x - G, y + G)], True)))
     g.appendChild(_el(doc, "circle", "ring", cx=float(x), cy=float(y), r=G))
@@ -844,7 +844,7 @@ def _slashes(doc, x, y, along):
 
 def draw(doc, want, laid, words, shift):
     mm = lambda n: (n[0] * G + shift[0], n[1] * G + shift[1])  # noqa: E731
-    g = _el(doc, "g", "blender-mcp-pid")
+    g = _el(doc, "g", "u3d-pid")
     straight = {}  # node: which runs pass it level
     ends = {}
     for ln in want["lines"]:
@@ -855,9 +855,9 @@ def draw(doc, want, laid, words, shift):
         ends[ln["name"]] = path[-1]
         g.appendChild(_el(doc, "path", "run thin" if ln.get("thin") else "run", d=_d(path)))
     for s, path in zip(want["signals"], laid["signals"]):
-        g.appendChild(_el(doc, "path", f"signal {s['kind']} blender-mcp-pid-signal", d=_d([mm(n) for n in corners(path)])))
+        g.appendChild(_el(doc, "path", f"signal {s['kind']} u3d-pid-signal", d=_d([mm(n) for n in corners(path)])))
     thin = {ln["name"] for ln in want["lines"] if ln.get("thin")}
-    ways = [("over utility" if n in thin else "over", p) for n, p in laid["runs"].items()] + [("over thin blender-mcp-pid-signal", p) for p in laid["signals"]]
+    ways = [("over utility" if n in thin else "over", p) for n, p in laid["runs"].items()] + [("over thin u3d-pid-signal", p) for p in laid["signals"]]
     for cls, path in ways:
         for a, n, b in zip(path, path[1:], path[2:]):
             if a[1] == b[1]:

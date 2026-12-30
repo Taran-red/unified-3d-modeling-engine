@@ -1,6 +1,6 @@
 """Put machine parts together: every item is placed by its mates against the items before it (mates.py), then all go into one STEP file, each with its name.
 
-Usage: python -I make_assembly.py <folder>   reads job.json (blender_mcp.asmjob.prepare) and inputs/*.step; writes the STEP file, parts/*.step and native.json.
+Usage: python -I make_assembly.py <folder>   reads job.json (unified_3d_modeling_engine.asmjob.prepare) and inputs/*.step; writes the STEP file, parts/*.step and native.json.
 """
 import json
 import math

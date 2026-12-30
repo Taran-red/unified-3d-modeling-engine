@@ -154,7 +154,7 @@ def diagram(root, job):
         if box[0] < FRAME or box[1] < FRAME or box[2] > _size(root)[0] - FRAME:
             out.append(f"{t} runs out of the frame")
     low = max([box[3] for _, box in solids] + [w["box"][3] for w in s.words] + [p[1] for r in s.runs for p in r])
-    lines = [y for g in _group(root, "blender-mcp-stream-table") for p in g.getElementsByTagName("path") for y in map(float, re.findall(r",(-?[\d.]+)", p.getAttribute("d")))]
+    lines = [y for g in _group(root, "u3d-stream-table") for p in g.getElementsByTagName("path") for y in map(float, re.findall(r",(-?[\d.]+)", p.getAttribute("d")))]
     if lines and low > min(lines):
         out.append("the diagram runs into the table of streams")
     return list(dict.fromkeys(out))
@@ -167,7 +167,7 @@ def _size(root):
 def table(root):
     """({stream's number: {what a row says: the word in its cell}}, problems), read by where words stand between the ruled lines."""
     out, wrong, rows, columns, words = {}, [], set(), [], []
-    for g in _group(root, "blender-mcp-stream-table"):
+    for g in _group(root, "u3d-stream-table"):
         for p in g.getElementsByTagName("path"):
             (ax, ay), (bx, by) = [tuple(map(float, q)) for q in re.findall(r"(-?[\d.]+),(-?[\d.]+)", p.getAttribute("d"))]
             if abs(ay - by) < 1e-6:
@@ -302,7 +302,7 @@ def on_paper(root):
         words.append((w["said"], (np.array([(x0 + x1) / 2, (y0 + y1) / 2]), (x1 - x0) / 2, (y1 - y0) / 2, flat)))
     for d in s.streams:
         words.append((d.tag, (np.array(d.mid), 0.7 * len(d.tag) + EDGE, 0.9 + EDGE, flat)))
-    for g in _group(root, "blender-mcp-stream-table"):
+    for g in _group(root, "u3d-stream-table"):
         for t in g.getElementsByTagName("text"):
             size = 2.0 if "note" in t.getAttribute("class").split() else 2.5
             wide, x, y = 0.5 * size * len(_said(t)), float(t.getAttribute("x")), float(t.getAttribute("y")) - 0.36 * size
@@ -326,7 +326,7 @@ def _along(pts):
 
 def title(root, job):
     asked = job["outputs"]["drawing"] if isinstance(job["outputs"]["drawing"], dict) else {}
-    has = {t.getAttribute("data-field"): _said(t) for g in _group(root, "blender-mcp-title") for t in g.getElementsByTagName("text") if t.getAttribute("data-field")}
+    has = {t.getAttribute("data-field"): _said(t) for g in _group(root, "u3d-title") for t in g.getElementsByTagName("text") if t.getAttribute("data-field")}
     return [f"the title block says {k} {has.get(k) or 'nothing'}, not {v}" for k, v in {"title": job["diagram"]["name"], **asked.get("title_block", {})}.items() if has.get(k) != v]
 
 

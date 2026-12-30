@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from blender_mcp import state, supervisor, warm
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import state, supervisor, warm
+from unified_3d_modeling_engine.state import ROOT
 
 UNIT = json.loads((ROOT / "jobs/examples/demo-bearing-unit-r1.json").read_text(encoding="utf-8"))
 HOUSING = json.loads((ROOT / "jobs/examples/demo-bearing-housing-r1.json").read_text(encoding="utf-8"))

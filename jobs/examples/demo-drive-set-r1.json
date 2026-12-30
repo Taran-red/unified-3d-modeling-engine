@@ -62,7 +62,7 @@
   ],
   "outputs": {"model": "drive-set.step", "drawing": {
     "views": ["top", "left"], "sections": [{"name": "A", "across": "y", "at_mm": 0, "whole": ["Motor", "Gearbox"]}],
-    "title_block": {"drawn_by": "Blender MCP", "revision": "1"}}},
+    "title_block": {"drawn_by": "Unified 3D Modeling Engine", "revision": "1"}}},
   "validation": {
     "count": {"Motor screw": 4, "Gearbox screw": 4, "Motor hub": 1, "Gearbox hub": 1},
     "gaps": [{"between": ["Motor", "Gearbox"], "mm": {"param": "gap"}}]

@@ -177,7 +177,7 @@ def solve(members, joints, about):
     try:
         got = np.linalg.solve(grid, right)
     except np.linalg.LinAlgError:
-        got = np.full((size + len(held), 2), np.inf)
+        got = np.full((size + len(held), 2), 1e30)  # it moves without end
     move = lambda n, s, c=0: ties[n, s][1] @ got[ties[n, s][0], c]  # noqa: E731
     if not np.isfinite(got).all() or max(np.abs(move(n, s, c)[:3]).max() for n, s in ties for c in (0, 1)) > 10 * scale or np.abs(grid @ got - right).max() > 1e-6 * max(np.abs(right).max(), 1e-12):
         far = {n: max(np.abs(np.nan_to_num(move(n, s, c)[:3], nan=1e30, posinf=1e30)).max() for s in stations[n] for c in (0, 1)) for n in range(len(members))}

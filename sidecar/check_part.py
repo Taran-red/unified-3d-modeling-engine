@@ -400,8 +400,15 @@ def check(job, step, made):
         have = sum(r["kind"] == kind for r in rows)
         if have != n:
             problems.append(f"holes: {have} for {kind}, asked for {n}")
-    if asked:
+    if set(asked) - {"print"}:
         told("asked", problems)
+    if job["outputs"].get("stl"):
+        import printcheck
+        problems, more, tri = printcheck.stl(step.with_suffix(".stl"), s, solid.bores())
+        told("stl", problems, **more)
+        if asked.get("print") and tri is not None:
+            problems, more = printcheck.check(tri, solid.skin(rng), rows, solid.bores(), job, lambda p: blame(features, p), rng)
+            told("print", problems, **more)
     if job["outputs"].get("drawing"):
         for name, (problems, more) in drawing(job, s, step.parent).items():
             told(name, problems, **more)

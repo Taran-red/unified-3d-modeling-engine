@@ -1,10 +1,10 @@
-"""Named grid lines in a job (blender_mcp/gridlines.py): their names and places, and points such as "B/4" that become coordinates."""
+"""Named grid lines in a job (unified_3d_modeling_engine/gridlines.py): their names and places, and points such as "B/4" that become coordinates."""
 import copy
 
 import pytest
 
-from blender_mcp import loops, schema
-from blender_mcp.loops import ExpandError
+from unified_3d_modeling_engine import loops, schema
+from unified_3d_modeling_engine.loops import ExpandError
 from test_schema import minimal
 
 GRID = {"op": "grid_lines", "name": "Main grid", "x": {"count": 4, "spacing_mm": 6000}, "y": {"at_mm": [0, 5000, 12000]}, "as": "lines"}

@@ -77,7 +77,7 @@ def test_the_check_names_a_wrong_label(tmp_path, change, said):
     ifc = hall(holds_m3=10)
     root, _, place = drawn(ifc, tmp_path)
     for t in root.getElementsByTagName("text"):
-        if t.parentNode.getAttribute("class") == "blender-mcp-pit-label":
+        if t.parentNode.getAttribute("class") == "u3d-pit-label":
             t.firstChild.data = t.firstChild.data.replace(*change)
     assert any(said in p for p in problems(ifc, root, place)), problems(ifc, root, place)
 
@@ -85,7 +85,7 @@ def test_the_check_names_a_wrong_label(tmp_path, change, said):
 def test_the_check_misses_a_label_that_is_gone(tmp_path):
     ifc = hall()
     root, _, place = drawn(ifc, tmp_path)
-    one = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-pit-label")
+    one = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-pit-label")
     one.parentNode.removeChild(one)
     assert any("no label at" in p for p in problems(ifc, root, place))
 

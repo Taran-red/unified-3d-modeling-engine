@@ -16,7 +16,7 @@ MCP client ──stdio──► MCP server (Python 3.12)
 ## Jobs instead of commands
 The agent describes the whole result and how to prove it in one JSON job. That gives each run a fixed input that can
 be validated before it runs, hashed and cached, replayed, and compared with the next revision. Loops (`repeat`,
-`grid`) are a writing aid only: `blender_mcp/loops.py` expands them into ordinary features first, with a small
+`grid`) are a writing aid only: `unified_3d_modeling_engine/loops.py` expands them into ordinary features first, with a small
 arithmetic parser of its own (never `eval`), and the expanded job is what gets validated, hashed, built and
 verified. The worker and verifier never see a loop. A changed job must get
 a new `job_id`; the same id with different content is refused, so evidence always matches the job it came from.
@@ -56,6 +56,7 @@ A job with `document_type: "part"` never starts Blender. `sidecar/make_part.py` 
 `sidecar/check_part.py`, opens only the STEP file and the job. It works out by itself, with plain numpy (`sidecar/partpoints.py`), whether any point in space should be solid, and asks the file the same at points
 just inside and outside every face and every feature. Holes are looked for by axis and size, a rounding by the curvature of the face where its middle should be, a cut-off edge by its depth. Where the two disagree at a
 few points only, both are asked again in a slower and surer way, because the kernel's own quick answer is now and then wrong beside a spline face. Size, volume, mass and centre come from the file.
+The STL is read back too (`sidecar/printcheck.py`): it has to be closed and the size and volume of the solid. For a part to be printed, rays through its triangles measure every wall and gap.
 
 The drawing is made from the same solid: `sidecar/partviews.py` asks the CAD kernel for the lines of each view and cuts the sections, `sidecar/partsizes.py` picks the sizes (from the features, plus what
 only the solid shows, each place tied once) and `sidecar/partsheet.py` sets them out on the paper. `sidecar/drawingcheck.py` shares no code with them. It reads the sheet back in millimetres of the part, sends
@@ -68,7 +69,7 @@ items lie face to face, so lost lines are looked for with rays and put back. For
 sheet back with the same rules as a part's drawing, and also asks what every number points at.
 
 ## Flow diagrams
-`blender_mcp/flowjob.py` adds up the job's own figures before anything is drawn. `sidecar/flowsheet.py` lays the sheet out with the P&ID's layout (`blender/pid.py`) and sets the table under it. `sidecar/flowcheck.py` reads the finished
+`unified_3d_modeling_engine/flowjob.py` adds up the job's own figures before anything is drawn. `sidecar/flowsheet.py` lays the sheet out with the P&ID's layout (`blender/pid.py`) and sets the table under it. `sidecar/flowcheck.py` reads the finished
 sheet: it knows equipment by the shape of its symbol, follows every line to what it touches, takes the direction from the arrow, finds each number's row and column by its place on the paper, and adds up the
 printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes and gives every stream a route of its own.
 
@@ -83,14 +84,14 @@ detailed furniture and door handles it ran for hours or crashed.
 Starting Blender and enabling Bonsai takes 6–12 s; the actual work in a job is usually 1–3 s. The server therefore
 keeps two Blender processes started in advance, Bonsai enabled, each waiting to run exactly *one* script and exit. Every
 step is still a fresh process; only the start-up happens earlier. Idle processes are closed after 10 minutes, and they
-exit by themselves if the server goes away. `BLENDER_MCP_WARM=0` turns this off.
+exit by themselves if the server goes away. `UNIFIED_3D_WARM=0` turns this off.
 
 ## Skills and the API check
-Skills live in `blender_mcp/skills/<name>/SKILL.md` (+ `references/`) and are served by `get_skill`, so the agent gets
+Skills live in `unified_3d_modeling_engine/skills/<name>/SKILL.md` (+ `references/`) and are served by `get_skill`, so the agent gets
 them through MCP whatever client it runs in. The server's start-up instructions tell the agent to read the main skill
 before its first job and the matching reference skill before an `api` feature.
 
-`blender_mcp/data/ifcopenshell-api.json` lists every `ifcopenshell.api` function and argument in the installed
+`unified_3d_modeling_engine/data/ifcopenshell-api.json` lists every `ifcopenshell.api` function and argument in the installed
 Blender (written by `blender/api_manifest.py`). It is used twice:
 - when a reference skill is served, its Python code blocks are parsed and every call that doesn't exist (or uses
   an argument that doesn't) is listed in a note on top, with the replacement where known;

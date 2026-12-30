@@ -119,6 +119,6 @@ def classify(code, native, timed_out=False):
 
 
 def shorten(value, limit=600):
-    text = str(value).replace(str(ROOT), "<blender-mcp>")
+    text = str(value).replace(str(ROOT), "<unified-3d-modeling-engine>")
     text = re.sub(r"(?i)[a-z]:\\Users\\[^\\\r\n]+|/(?:Users|home)/[^/\s]+", "<user-profile>", text)
     return " ".join(text.split())[:limit]

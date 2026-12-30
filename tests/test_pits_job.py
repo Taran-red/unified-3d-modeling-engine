@@ -3,7 +3,7 @@ import copy
 
 from test_halls_job import JOB
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 SLAB = {"op": "slab", "name": "Floor", "container": "$g", "outline_mm": [[0, 0], [30000, 0], [30000, 24000], [0, 24000]], "depth_mm": 200, "as": "floor"}
 PIT = {"op": "pit", "name": "Pit", "floor": "$floor", "at_mm": {"grid": "B/1"}, "size_mm": [3000, 2000], "depth_mm": 1500, "wall_mm": 250, "base_mm": 300, "material": "C30/37", "as": "p"}

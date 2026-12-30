@@ -25,7 +25,7 @@ def _family(platform) -> str:
 
 
 def blender_default(platform=HERE, which=shutil.which, exists=os.path.isfile) -> str:
-    """Where Blender is when BLENDER_MCP_BLENDER doesn't say: its usual place, or the one on the PATH outside Windows."""
+    """Where Blender is when UNIFIED_3D_BLENDER doesn't say: its usual place, or the one on the PATH outside Windows."""
     usual = BLENDER[_family(platform)]
     found = None if platform == "win32" else which("blender")
     return found or next((p for p in usual if exists(p)), usual[0])

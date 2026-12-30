@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "sidecar"))
 import check_assembly  # noqa: E402
 import make_assembly  # noqa: E402
 
-from blender_mcp import schema  # noqa: E402
+from unified_3d_modeling_engine import schema  # noqa: E402
 
 UNIT = json.loads((ROOT / "jobs/examples/demo-bearing-unit-r1.json").read_text(encoding="utf-8"))
 del UNIT["outputs"]["drawing"]  # its sheet is looked at in test_assemblydrawing.py and test_assembly_job.py

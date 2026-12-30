@@ -1,8 +1,8 @@
 """The DXF drawings of a job also as DWG, by a converter that the user has installed: ODA File Converter (free, not open source), or LibreDWG's
-dxf2dwg and dwg2dxf (open source). Neither comes with Blender MCP, and nothing else needs them.
+dxf2dwg and dwg2dxf (open source). Neither comes with this project, and nothing else needs them.
 
 DWG has no public description, so the only check that says something is to convert each file back: the verifier compares what comes back with the
-sheet as it does the DXF itself. BLENDER_MCP_DWG_CONVERTER says where the converter is when it isn't in its usual place."""
+sheet as it does the DXF itself. UNIFIED_3D_DWG_CONVERTER says where the converter is when it isn't in its usual place."""
 import os
 import shutil
 import subprocess
@@ -16,7 +16,7 @@ BACK = "dwg_readback"
 VERSION = "ACAD2010"  # as the DXF files; AutoCAD 2010 and everything since opens it
 LIMIT = 300  # seconds for all sheets
 HELP = ("outputs.dwg needs a converter on this computer: ODA File Converter (free, from opendesign.com) or LibreDWG's dxf2dwg and dwg2dxf on the PATH. "
-        "Install one, or say where it is in BLENDER_MCP_DWG_CONVERTER. The DXF files are written without it, and AutoCAD opens those too")
+        "Install one, or say where it is in UNIFIED_3D_DWG_CONVERTER. The DXF files are written without it, and AutoCAD opens those too")
 
 
 def _is(path) -> dict | None:
@@ -29,8 +29,8 @@ def _is(path) -> dict | None:
 
 def find(env=os.environ, platform=sys.platform, which=shutil.which, places=None) -> dict | None:
     """The converter to use, or None."""
-    if env.get("BLENDER_MCP_DWG_CONVERTER"):
-        return _is(env["BLENDER_MCP_DWG_CONVERTER"])
+    if env.get("UNIFIED_3D_DWG_CONVERTER"):
+        return _is(env["UNIFIED_3D_DWG_CONVERTER"])
     if places is None:
         places = [Path(env.get("ProgramFiles", r"C:\Program Files")) / "ODA"] if platform == "win32" else []
     found = [p for base in places for p in sorted(Path(base).glob("ODAFileConverter*/ODAFileConverter.exe"))]
@@ -66,7 +66,7 @@ def _run(command):
 def _convert(files, out, to, tool):
     """Every file of one kind as the other ("DWG" or "DXF") in the folder out."""
     said = ""
-    with tempfile.TemporaryDirectory(prefix="blender-mcp-dwg-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="unified-3d-dwg-") as tmp:
         if tool["kind"] == "oda":  # it takes folders
             src, made = Path(tmp) / "in", Path(tmp) / "out"
             src.mkdir()

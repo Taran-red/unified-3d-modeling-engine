@@ -74,7 +74,7 @@ def test_the_check_finds_what_is_wrong(tmp_path, change, said):
 
 def test_the_plan_says_what_the_dashes_mean(tmp_path):
     root = plans(house(), tmp_path)[0][0]
-    note = next(t.firstChild.data for t in root.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note")
+    note = next(t.firstChild.data for t in root.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note")
     assert note.endswith("Dashed: windows above the plan's cut.")
 
 

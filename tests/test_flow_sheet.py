@@ -14,7 +14,7 @@ import flowcheck  # noqa: E402
 import flowsheet  # noqa: E402
 from test_flow_rules import JOB  # noqa: E402
 
-from blender_mcp import schema  # noqa: E402
+from unified_3d_modeling_engine import schema  # noqa: E402
 
 
 def drawn(job):

@@ -5,9 +5,9 @@ Each standby runs one script and exits, so every step is still a fresh process. 
 processes start: `prepare(n)` at the start of an attempt (they warm while inputs are staged and while earlier steps
 run), `take()` when a step starts. Taking a standby that is still warming is fine: the request waits in its stdin pipe.
 
-BLENDER_MCP_WARM = number of standbys to keep (default 2 in long-lived servers, see `configure`; 0 = off, every step
+UNIFIED_3D_WARM = number of standbys to keep (default 2 in long-lived servers, see `configure`; 0 = off, every step
 starts cold as before). A one-shot CLI run starts only what its own job needs and leaves none behind. A server keeps
-`size` standbys ready for the next job and retires them after BLENDER_MCP_WARM_IDLE seconds (default 600) unused: an
+`size` standbys ready for the next job and retires them after UNIFIED_3D_WARM_IDLE seconds (default 600) unused: an
 idle standby holds ~415 MB.
 """
 import json
@@ -22,7 +22,7 @@ from . import host as hostmod
 from .state import ROOT
 
 STANDBY = ROOT / "blender" / "standby.py"
-READY = b"BLENDER_MCP_STANDBY_READY"
+READY = b"UNIFIED_3D_STANDBY_READY"
 WARM_TIMEOUT = 120
 
 
@@ -116,7 +116,7 @@ class Pool:
         self.last_used = time.monotonic()
         self.started = self.taken = 0
         if keep:
-            threading.Thread(target=self._reaper, daemon=True, name="blender-mcp-standby-reaper").start()
+            threading.Thread(target=self._reaper, daemon=True, name="u3d-standby-reaper").start()
 
     def prepare(self, need: int):
         """Make sure `need` standbys (at most size, or need when not keeping any) are alive or warming."""
@@ -158,8 +158,8 @@ class Pool:
         if not sb.wait_ready(timeout):
             return None
         for line in sb.boot.read_bytes().decode("utf-8", "replace").splitlines():
-            if line.startswith("BLENDER_MCP_HOST "):
-                return json.loads(line[len("BLENDER_MCP_HOST "):])
+            if line.startswith("UNIFIED_3D_HOST "):
+                return json.loads(line[len("UNIFIED_3D_HOST "):])
         return None
 
     def close(self):
@@ -195,11 +195,11 @@ def configure(keep: bool):
 def pool() -> Pool | None:
     global _pool
     if _pool is None:
-        size = int(os.environ.get("BLENDER_MCP_WARM", "2"))
+        size = int(os.environ.get("UNIFIED_3D_WARM", "2"))
         if size <= 0:
             return None
         import atexit
-        _pool = Pool(size, _keep, float(os.environ.get("BLENDER_MCP_WARM_IDLE", "600")))
+        _pool = Pool(size, _keep, float(os.environ.get("UNIFIED_3D_WARM_IDLE", "600")))
         atexit.register(_pool.close)
     return _pool
 

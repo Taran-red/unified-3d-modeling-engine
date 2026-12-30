@@ -43,7 +43,7 @@ def test_gauges_stand_on_their_pipe(version, prefix):
     for g, at, way, up in ((GAUGES[1], (1000, 0, 1500), x, z), (GAUGES[0], (4000, 0, 1500), x, y), (GAUGES[2], (5000, 1500, 1500), y, x)):
         el, = (e for e in ifc.by_type("IfcElement") if e.Name == g["name"])
         assert gaugecheck.measure(*mesh(el), g["kind"], 88.9, at, way, up, case=g.get("case_mm"))["problems"] == []
-        assert ue.get_container(el).Name and ue.get_psets(el)["BlenderMCP_Instrument"]["Line"] == "P-1"
+        assert ue.get_container(el).Name and ue.get_psets(el)["Unified3D_Instrument"]["Line"] == "P-1"
         if version != "IFC2X3":
             assert (el.is_a(), el.PredefinedType) == {"PT-102": ("IfcSensor", "PRESSURESENSOR"), "PI-101": ("IfcFlowInstrument", "PRESSUREGAUGE"), "TI-103": ("IfcFlowInstrument", "THERMOMETER")}[g["name"]]
         assert any(r.RelatingElement in pipework.members(run) for r in el.ConnectedFrom)

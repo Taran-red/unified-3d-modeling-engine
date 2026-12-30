@@ -3,7 +3,7 @@ import copy
 
 from test_halls_job import JOB
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 BAR = {"shape": "box", "width_mm": 80, "depth_mm": 200, "wall_mm": 4}
 SKIN = {"op": "hall_cladding", "name": "Skin", "hall": "$hall", "purlin": BAR, "rail": BAR, "post": "IPE300", "roof_mm": 100, "wall_mm": 80, "openings": [

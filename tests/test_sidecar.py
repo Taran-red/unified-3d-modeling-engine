@@ -133,7 +133,7 @@ def test_a_source_part_that_is_not_there(tmp_path):
 def test_the_supervisor_adds_the_exact_parts(tmp_path, monkeypatch):
     import shutil
 
-    from blender_mcp import state, supervisor
+    from unified_3d_modeling_engine import state, supervisor
     monkeypatch.setattr(state, "RUNS", tmp_path)
     (tmp_path / "inputs").mkdir()
     shutil.copyfile(ROOT / "samples" / "tank-dn100.step", tmp_path / "inputs" / "tank.step")

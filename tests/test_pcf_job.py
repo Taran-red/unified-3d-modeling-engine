@@ -5,7 +5,7 @@ import pathlib
 
 import pytest
 
-from blender_mcp import schema, supervisor
+from unified_3d_modeling_engine import schema, supervisor
 
 ROOT = pathlib.Path(__file__).parents[1]
 

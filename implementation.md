@@ -1,6 +1,6 @@
 # Implementation list
 
-What Blender MCP can't do yet, in the order to build it. This file drives the work: whoever picks it up (a person or an
+What the Unified 3D Modeling Engine can't do yet, in the order to build it. This file drives the work: whoever picks it up (a person or an
 AI agent) takes the top open item without needing to be told which.
 
 ## The loop
@@ -61,6 +61,9 @@ Already here: clash checks, clearances, quantities, DXF of every sheet, title bl
 Parts from sketches and features are done (M1). Left of it: threads as a helix, free-form surfaces, drafts, gear teeth, lettering, several radii in one rounding, sweeps of other shapes than a round bar, and
 measuring an edge that an earlier rounding made.
 
+Parts for a 3D printer are checked (`validation.print`, skill `3d-printing`). Left of it: a wall that is thin only along a line (over the tip of a pointed roof) isn't seen; clearances between the parts of an assembly
+against the table in the skill; snap arms aren't calculated, only a rule of thumb is given; resin and powder printers, 3MF files, lettering; and no part has been printed to try the limits.
+
 Part drawings are done (M2). Left of it: sizes of lofts, sweeps, arcs in a path, tapered turned shapes and slots at an angle (the sheet and the result say that they are left out); form and position tolerances with
 their frames and datums; detail views, broken views and half sections; welding symbols; more than one sheet per part; dimensions that a CAD program can edit as dimensions; and hidden lines that the CAD kernel
 takes for visible where shapes poke through each other by a hair (the check stops such a job; drawing the views from our own hidden lines, as buildings do, would end it).
@@ -85,7 +88,7 @@ and speed: 25 items take one to two minutes with a drawing, so a few hundred wou
 | D3 | **Hydraulic and pneumatic diagrams** | Standard symbols, ports and connections, a parts list | A press circuit is drawn and every port is joined or marked closed | M |
 | D4 | **Drafting in 2D** | A DXF drawing from a job (lines, arcs, text, layers, blocks, hatches, dimensions), and changes to a DXF file somebody else made: layers, text, blocks, moved and added parts, two versions compared | A plan from another program is opened, changed and saved with everything else the same | L |
 
-DWG is a closed format: it is written through a converter the user installs (`blender_mcp/dwg.py`). Left: a run with a real one (only a stand-in was tried), and reading DWG files.
+DWG is a closed format: it is written through a converter the user installs (`unified_3d_modeling_engine/dwg.py`). Left: a run with a real one (only a stand-in was tried), and reading DWG files.
 
 ### Factories, warehouses and plants
 
@@ -210,7 +213,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   curve, curved edges of slabs. The arc sign stands before the number, as CAD forums report for ISO 129-1; the standard itself wasn't read.
 - Loading docks: the leveller's lip, legs and moving range as geometry; dock shelters and seals, wheel guides, lights; sloping yards and saw-tooth docks; canopies dashed on plans, with
   their posts or ties; a door on a curved wall. How a lorry reaches the dock isn't checked.
-- Pipe racks (`blender/racks.py`, `blender_mcp/racklines.py`): two rows of columns of one section, all bays with the same width and levels; no cantilevers, single posts, fireproofing, walkways or
+- Pipe racks (`blender/racks.py`, `unified_3d_modeling_engine/racklines.py`): two rows of columns of one section, all bays with the same width and levels; no cantilevers, single posts, fireproofing, walkways or
   trays; bolts, gussets and welds aren't there. Lines lie on the steel itself: no shoes, guides, anchors, insulation, slopes or expansion loops, one `rack_lines` per level, only on racks along X or Y
   and of the same job. The free height below isn't checked, only reported. Branches are ordinary pipes that you route yourself. Neither the steel nor the pipes' stress is calculated.
 - Tanks, vessels and silos (`blender/vessels.py`): one shell of one width; nozzles DN15 to DN300, square to the shell or straight up and down on the ends, PN16 or class 150, not on the point of a cone; two saddles, upright legs, no
@@ -259,9 +262,9 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   filed as one isn't filled; round faces of other parts made of flat strips (a column from a STEP file) still show every strip; no hatching by
   material. The check looks for stray lines on the 40 largest parts made of flat faces and warns when there are more.
 - Schedule marks (D1, W1) written into the model.
-- Presentation renders (`blender/present.py`): the model's own colours and materials (now one plain colour per class, and a window is one dark
-  pane, frame included), textures, trees and people, a terrain, rooms from inside, before and after from the same spot, a time of day. The
-  ground lies under the lowest part, so a basement stands above it. One house was tried; large models and plant rooms weren't.
+- Presentation renders (`blender/present.py`): finer materials (now one plain colour per material or class, or the model's own surface colour; a window
+  without colours of its own is one dark pane, frame included), textures, trees and people, a terrain, rooms from inside, before and after from the same spot, a time of day. The
+  ground lies under the lowest part, so a basement stands above it. A house, a warehouse and a distillation plant were tried; models of thousands of parts weren't.
 - Conditions (if/else) inside a job.
 
 ## Not planned
@@ -278,6 +281,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-30 | A print check for machine parts, truer pictures, and a new name: Unified 3D Modeling Engine | Looking at a picture of the plant found what no check had: the column was missing from it, and from every preview of a vessel. Blender's add-on had loaded a tenth of its surface and said nothing. `bonsai_loads` now compares what is shown with the model |
 | 2026-12-30 | Flow diagrams (D1): `document_type: "flow_diagram"`, `validation.flow_diagram` | Every number was right and the sheet still read wrong: a column's vapour left from its side. No check says that; looking did. The real distillation example had no line for its product, which only showed when the flows had to add up. And a word is only seen on black by its edge, so the check has to look a little round it. On the real plant a stream moved to the wrong pump went unnoticed, because two streams could count the same pipe: each needs one of its own |
 | 2026-12-30 | Relief valves, gauges and transmitters on their pipe (P5, second part), with an instrument list | A relief valve whose type in the model was wrong passed every check until that fault was planted: what a part is called and what it is are two checks |
 | 2026-12-30 | Fuller isometrics (P7, first part): weld numbers and `welds.csv`, cut pieces, flow arrows, gaskets and bolts, gauges, line data | Which way a tee is entered came out wrong at first: the port of a branch that flows in also says "in". 30 random lines found what the designed ones hadn't: a gauge at half a millimetre was refused, because the check compared words and not numbers. So a fix or a new check is also tried on random cases that it wasn't made with |
@@ -305,7 +309,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 | 2026-12-27 | Steel hall in one step (`steel_hall`): portal frames, haunches, base plates, eaves beams, braces | The steel was right on the first full run and the job still failed: two checks were wrong about it. One took a haunch that touches its rafter for a hole in it, one measured a grid line's name in a box its digits fill. A new kind of building tests the checks as much as the builder |
 | 2026-12-27 | Grid lines (`grid_lines`): names in the model and on every sheet, points like "B/4" in jobs | The first plan gave every bay twice, once between the grid lines and once between the columns: right, checked, and hard to read. Two correct things that say the same need one of them to step back, and only the picture shows it |
 | 2026-12-26 | Very large models: office blocks of 920 and 4,360 elements timed stage by stage (`samples/make_large_ifc.py`) | Tags and room dimensions compared everything with everything: on 920 elements they took 135 s, now 18 s, with every answer the same as before. Only the largest building showed that 17 large sheets on one picture fade below what can be read, that reading the picture took 6.5 GB, and that a PC short of memory ended a job with a bare error |
-| 2026-12-26 | Everything that differs between Windows, macOS and Linux behind one module (`blender_mcp/system.py`) | Written and tested on Windows only: the other systems' branches are tried with their paths and signals stood in for, which can't show how Blender, Bonsai or the browser really behave there |
+| 2026-12-26 | Everything that differs between Windows, macOS and Linux behind one module (`unified_3d_modeling_engine/system.py`) | Written and tested on Windows only: the other systems' branches are tried with their paths and signals stood in for, which can't show how Blender, Bonsai or the browser really behave there |
 | 2026-12-26 | Dormers and roof windows in a sloping roof (`dormer`, `roof_window`) | Every check passed a dormer whose overhang ended in an upright notch above the main roof; the picture showed it. Trying two older steps on the finished roof found more than the step's own tests: moving a wall wrote the roof's area on plan instead of along its slope, and a new storey lifted a roof window's hole twice, because a set comes in any order |
 | 2026-12-26 | Smaller, exact STEP exports: a part from one of the job's STEP files leaves as that very solid (the skid: 31.8 MB to 0.17 MB, all 8 parts exact) | The old check compared each part's volume and size but never its place, so a part metres away would have passed. A check that says "compared with the model" needs a list of what it compares |
 | 2026-12-25 | Ramps in one step (`ramp`), with landings, turns, railings and an arrow with the slope on plans | A run 7 m long in front of a house moved the engine's section out of the house, and every check passed the drawing: only a picture of it showed the front wall from outside. Whatever makes a model bigger needs a look at all its sheets, not only at its own. Where the arrow check and the arrows drew the same line (a run just at the cut), each needed its own margin |

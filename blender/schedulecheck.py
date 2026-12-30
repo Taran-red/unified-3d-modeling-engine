@@ -24,7 +24,7 @@ def _said(node):
 def printed(roots):
     """What the schedule sheets say: [(mark, {column: words})], in order."""
     return [(g.getAttribute("data-mark"), {t.getAttribute("data-col"): _said(t) for t in g.getElementsByTagName("text")})
-            for root in roots for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-row"]
+            for root in roots for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-row"]
 
 
 def _same(shown, whole):
@@ -86,7 +86,7 @@ def tags(root):
     out = []
     for g in root.getElementsByTagName("g"):
         kind = g.getAttribute("class").split()
-        if "blender-mcp-tag" not in kind:
+        if "u3d-tag" not in kind:
             continue
         leader, ring = None, None
         for p in g.getElementsByTagName("path"):

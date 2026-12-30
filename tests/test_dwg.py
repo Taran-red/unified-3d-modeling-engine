@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from test_dxf import ROOT, SHEET, dxf  # noqa: F401
-from blender_mcp import dwg, schema, supervisor
+from unified_3d_modeling_engine import dwg, schema, supervisor
 
 FAKE = '''import pathlib, shutil, sys
 a = sys.argv[1:]
@@ -56,7 +56,7 @@ def test_where_it_looks(tmp_path):
     assert dwg.find({}, "linux", none, []) is None
     assert dwg.find({}, "linux", lambda n: f"/usr/bin/{n}" if n in ("dxf2dwg", "dwg2dxf") else None, [])["to_dxf"] == ["/usr/bin/dwg2dxf"]
     assert dwg.find({}, "linux", lambda n: "/usr/bin/dxf2dwg" if n == "dxf2dwg" else None, []) is None, "it couldn't be read back"
-    assert dwg.find({"BLENDER_MCP_DWG_CONVERTER": str(oda)}, "win32", none, [])["kind"] == "oda"
+    assert dwg.find({"UNIFIED_3D_DWG_CONVERTER": str(oda)}, "win32", none, [])["kind"] == "oda"
 
 
 def job(**outputs):

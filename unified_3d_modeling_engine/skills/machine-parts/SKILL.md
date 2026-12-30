@@ -57,6 +57,7 @@ The finished file is compared with the job by maths of its own, not by the progr
 - `edges`: each rounded or cut-off edge is one the job asks for and has its size. `not_measured` names edges that an earlier rounding or cut had made: their size wasn't measured, so say so. `holes`: every hole has its diameter, place and direction.
 - `asked`: your `validation`: `size_mm`, `volume_mm3` (to 0.1 %), `mass_kg` (to 0.5 %, needs `density_kg_m3`), `holes` {"M12": 4, "M6 thread": 4, "62": 1}.
   Put in the figures the user gave, not ones read off the result.
+- `stl`: with `"stl": true` the file for a printer is read back: closed, the right way out, the solid's size. `print` (in `validation`): can a 3D printer make it? Read `get_skill("3d-printing")`.
 
 Then look at `preview.png` (front right, back left, front, above). `measured` in the result has size, volume, area, mass and centre of gravity; `holes.csv` lists every hole.
 

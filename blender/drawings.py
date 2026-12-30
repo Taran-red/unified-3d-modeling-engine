@@ -7,7 +7,7 @@ Elevations are named for the face they show (see FACADE: 0.9 swaps North and Sou
 has a TrueNorth: then each face is named by its compass bearing (8 points) and every plan gets a north arrow.
 All views come in one SVG at the same page position, so they are split here. The SVG's own stylesheet gives text a
 unitless font size, which browsers ignore (16 px labels), and door paths neither fill nor line, so doors and their swings
-are invisible on plans; BLENDER_MCP_CSS fixes both, and leaves a stair that a plan cuts through white, not black.
+are invisible on plans; UNIFIED_3D_CSS fixes both, and leaves a stair that a plan cuts through white, not black.
 """
 import csv
 import json
@@ -49,22 +49,22 @@ TITLE_H = 24.0  # height of the title block along the frame's foot
 SHEET_W = 180.0  # the narrowest sheet: a title block needs the room
 BLOCK_W = 277.0  # a title block grows no wider than an A4 sheet's frame; on wider sheets it keeps to the right
 
-BLENDER_MCP_CSS = """
+UNIFIED_3D_CSS = """
 text { font-size: 2.5px; font-family: Arial, Helvetica, sans-serif; fill: #000; }
 .IfcSpace text { text-anchor: middle; }
-.blender-mcp-stair path { stroke: #000; stroke-width: 0.18; fill: #fff; }
+.u3d-stair path { stroke: #000; stroke-width: 0.18; fill: #fff; }
 .IfcDoor path { stroke: #000; stroke-width: 0.25; fill: none; }
 .IfcSite path, .IfcGeographicElement path { stroke: #000; stroke-width: 0.35; fill: none; }
-.blender-mcp-title text { text-anchor: start; }
-.blender-mcp-title .t1 { font-size: 4px; font-weight: bold; }
-.blender-mcp-title .label { font-size: 1.7px; fill: #555; }
-.blender-mcp-title .t2 { font-size: 2px; fill: #333; }
-.blender-mcp-title path { stroke: #000; stroke-width: 0.2; fill: none; }
-.blender-mcp-title path.frame { stroke-width: 0.5; }
-.blender-mcp-scalebar rect { stroke: #000; stroke-width: 0.2; fill: #fff; }
-.blender-mcp-scalebar rect.f { fill: #000; }
-.blender-mcp-scalebar text { font-size: 2.2px; text-anchor: middle; }
-.blender-mcp-note { font-size: 2px; fill: #333; text-anchor: start; }
+.u3d-title text { text-anchor: start; }
+.u3d-title .t1 { font-size: 4px; font-weight: bold; }
+.u3d-title .label { font-size: 1.7px; fill: #555; }
+.u3d-title .t2 { font-size: 2px; fill: #333; }
+.u3d-title path { stroke: #000; stroke-width: 0.2; fill: none; }
+.u3d-title path.frame { stroke-width: 0.5; }
+.u3d-scalebar rect { stroke: #000; stroke-width: 0.2; fill: #fff; }
+.u3d-scalebar rect.f { fill: #000; }
+.u3d-scalebar text { font-size: 2.2px; text-anchor: middle; }
+.u3d-note { font-size: 2px; fill: #333; text-anchor: start; }
 """ + equipment.CSS
 
 # Said on every dimensioned plan: the two don't add up unless one knows that the walls lie between them.
@@ -144,7 +144,7 @@ def paper_points(node):
             pts = list(zip(nums[0::2], nums[1::2]))
         out += pts
     for t in node.getElementsByTagName("text"):
-        if t.parentNode.getAttribute("class") in ("blender-mcp-pipe-label", "blender-mcp-valve-label", "blender-mcp-height-label", "blender-mcp-equipment-label", "blender-mcp-pit-label"):
+        if t.parentNode.getAttribute("class") in ("u3d-pipe-label", "u3d-valve-label", "u3d-height-label", "u3d-equipment-label", "u3d-pit-label"):
             out += corners(t, pipeplan.TEXT, 0.58)
             continue
         try:
@@ -195,7 +195,7 @@ def title_block(doc, x0, y0, x1, y1, title, fields, footer, scale):
     """The sheet's frame (x0, y0, x1, y1) with a title block in its foot, on the right when the sheet is wide: project and client, the drawing's title, the
     other fields in a grid, and a scale bar (none on a sheet without a scale)."""
     g = doc.createElement("g")
-    g.setAttribute("class", "blender-mcp-title")
+    g.setAttribute("class", "u3d-title")
 
     def path(d, cls=None):
         p = doc.createElement("path")
@@ -250,7 +250,7 @@ def title_block(doc, x0, y0, x1, y1, title, fields, footer, scale):
     if scale is None:
         return g
     bar = doc.createElement("g")
-    bar.setAttribute("class", "blender-mcp-scalebar")
+    bar.setAttribute("class", "u3d-scalebar")
     metres = nice_length_m(bar_w - 12, scale)
     seg = metres * 1000 / scale / 4
     bx = b + (bar_w - 4 * seg) / 2
@@ -345,7 +345,7 @@ def north_arrow(doc, cx, cy, d, north_deg):
     dx, dy = d
     nx, ny = -dy, dx
     g = doc.createElement("g")
-    g.setAttribute("class", "blender-mcp-north")
+    g.setAttribute("class", "u3d-north")
     g.setAttribute("data-true-north-deg", f"{north_deg:.3f}")
     c = doc.createElement("circle")
     for k, v in (("cx", f"{cx:.3f}"), ("cy", f"{cy:.3f}"), ("r", f"{r:.3f}"), ("fill", "none"), ("stroke", "#000"),
@@ -354,14 +354,14 @@ def north_arrow(doc, cx, cy, d, north_deg):
     g.appendChild(c)
     tip, tail = (cx + r * dx, cy + r * dy), (cx - r * dx, cy - r * dy)
     axis = doc.createElement("path")
-    axis.setAttribute("class", "blender-mcp-north-axis")
+    axis.setAttribute("class", "u3d-north-axis")
     axis.setAttribute("d", f"M{tail[0]:.3f},{tail[1]:.3f} L{tip[0]:.3f},{tip[1]:.3f}")
     for k, v in (("fill", "none"), ("stroke", "#000"), ("stroke-width", "0.35")):
         axis.setAttribute(k, v)
     g.appendChild(axis)
     bx, by = cx + 0.3 * r * dx, cy + 0.3 * r * dy
     head = doc.createElement("path")
-    head.setAttribute("class", "blender-mcp-north-head")
+    head.setAttribute("class", "u3d-north-head")
     head.setAttribute("d", f"M{tip[0]:.3f},{tip[1]:.3f} L{bx + 0.35 * r * nx:.3f},{by + 0.35 * r * ny:.3f} "
                            f"L{bx - 0.35 * r * nx:.3f},{by - 0.35 * r * ny:.3f} Z")
     for k, v in (("fill", "#000"), ("stroke", "none")):
@@ -415,7 +415,7 @@ def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pip
             if part.getAttribute("class") == "IfcDoor" and guid not in own_doors.get(info[2], ()):
                 part.parentNode.removeChild(part)
             elif guid in stairs:
-                part.setAttribute("class", part.getAttribute("class") + " blender-mcp-stair")
+                part.setAttribute("class", part.getAttribute("class") + " u3d-stair")
         redrawn = redraw_tangled(model, g, scale) if info[0] != "elevation" else []
         beyond.draw(g, scale)
         equipment.outline(ifc, g)
@@ -508,7 +508,7 @@ def show_pipes(g, storey, lines, model, scale):
     for part in g.getElementsByTagName("g"):
         what = part.getAttribute("class")
         edges = [e for p in part.childNodes if p.nodeName == "path" for e in pieces_of(p.getAttribute("d"))]
-        if part.getAttribute("ifc:guid") and not what.startswith(("IfcSpace", "IfcDoor", "IfcWindow", "IfcStair")) and "blender-mcp-stair" not in what:
+        if part.getAttribute("ifc:guid") and not what.startswith(("IfcSpace", "IfcDoor", "IfcWindow", "IfcStair")) and "u3d-stair" not in what:
             solids.append(edges)
         elif not what.startswith("IfcSpace"):
             others += edges
@@ -572,7 +572,7 @@ def name_view(doc, g, kind, dims, lines, parts, scale, storeys):
     solids, others = [], []
     for part in g.getElementsByTagName("g"):
         edges = [e for p in part.childNodes if p.nodeName == "path" for e in pieces_of(p.getAttribute("d"))]
-        if part.getAttribute("ifc:guid") and "blender-mcp-equipment" not in part.getAttribute("class"):
+        if part.getAttribute("ifc:guid") and "u3d-equipment" not in part.getAttribute("class"):
             solids.append(edges)
         else:
             others += edges
@@ -733,7 +733,7 @@ def empty_sheet(doc, attributes, keep, css, x0, y0, w, h):
     for n in keep:
         new.appendChild(doc.importNode(n, True))
     style = doc.createElement("style")
-    style.appendChild(doc.createCDATASection(BLENDER_MCP_CSS + css))
+    style.appendChild(doc.createCDATASection(UNIFIED_3D_CSS + css))
     new.appendChild(style)
     bg = doc.createElement("rect")
     for k, v in (("x", f"{x0:.3f}"), ("y", f"{y0:.3f}"), ("width", f"{w:.3f}"), ("height", f"{h:.3f}"), ("fill", "#fff")):
@@ -756,7 +756,7 @@ def around(box, sheet_size):
 
 def sheet_note(doc, said, x, y):
     note = doc.createElement("text")
-    for k, v in (("class", "blender-mcp-note"), ("x", f"{x:.3f}"), ("y", f"{y:.3f}")):
+    for k, v in (("class", "u3d-note"), ("x", f"{x:.3f}"), ("y", f"{y:.3f}")):
         note.setAttribute(k, v)
     note.appendChild(doc.createTextNode(said))
     return note
@@ -886,12 +886,12 @@ def make(ifc, folder, spec, job_id, model_name):
                 says += [ANGLED_NOTE] if any("angled" in k and "curved" not in k for k in kinds) else []
                 says += [CURVED_NOTE] if any("curved" in k for k in kinds) else []
         dashed = [k for n_ in g.getElementsByTagName("g") for k in n_.getAttribute("data-kinds").split()]
-        dashed += [what for what, name in (("beams", "blender-mcp-overbeam"), ("pipes", "blender-mcp-overhead")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
+        dashed += [what for what, name in (("beams", "u3d-overbeam"), ("pipes", "u3d-overhead")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
         if dashed:
             says.append(pipeplan.NOTE.format(" and ".join([", ".join(dashed[:-1]), dashed[-1]] if dashed[1:] else dashed)))
-        if any(n_.getAttribute("class") == "blender-mcp-height-label" for n_ in new.getElementsByTagName("g")):
+        if any(n_.getAttribute("class") == "u3d-height-label" for n_ in new.getElementsByTagName("g")):
             says.append(pipeplan.HEIGHTS_NOTE)
-        if any(n_.getAttribute("class") == "blender-mcp-gate" for n_ in g.getElementsByTagName("g")):
+        if any(n_.getAttribute("class") == "u3d-gate" for n_ in g.getElementsByTagName("g")):
             says.append(gateplan.NOTE)
         cuts = sorted(sawn.get(storey, ())) if kind == "plan" else []
         if cuts:
@@ -958,7 +958,7 @@ def make(ifc, folder, spec, job_id, model_name):
         new = empty_sheet(doc, attributes, [], schedule.CSS, 0.0, 0.0, w, h)
         new.appendChild(equipnames.table(doc, page, border + pad, border + pad))
         note = doc.createElement("text")
-        for k, v in (("class", "blender-mcp-note"), ("x", f"{border + 2:.3f}"), ("y", f"{h - border - TITLE_H - 1.5:.3f}")):
+        for k, v in (("class", "u3d-note"), ("x", f"{border + 2:.3f}"), ("y", f"{h - border - TITLE_H - 1.5:.3f}")):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(equipnames.NOTE))
         new.appendChild(note)
@@ -977,7 +977,7 @@ def make(ifc, folder, spec, job_id, model_name):
         new = empty_sheet(doc, attributes, [], schedule.CSS, 0.0, 0.0, w, h)
         new.appendChild(listsheets.table(doc, kind, page, border + pad, border + pad))
         note = doc.createElement("text")
-        for k, v in (("class", "blender-mcp-note"), ("x", f"{border + 2:.3f}"), ("y", f"{h - border - TITLE_H - 1.5:.3f}")):
+        for k, v in (("class", "u3d-note"), ("x", f"{border + 2:.3f}"), ("y", f"{h - border - TITLE_H - 1.5:.3f}")):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(listsheets.NOTE[kind]))
         new.appendChild(note)
@@ -1007,7 +1007,7 @@ def make(ifc, folder, spec, job_id, model_name):
         for g in drawn["groups"]:
             new.appendChild(g)
         note = doc.createElement("text")
-        for k, v in (("class", "blender-mcp-note"), ("x", f"{papers.BORDER + 2:.3f}"), ("y", f"{h - papers.BORDER - TITLE_H - 1.5:.3f}")):
+        for k, v in (("class", "u3d-note"), ("x", f"{papers.BORDER + 2:.3f}"), ("y", f"{h - papers.BORDER - TITLE_H - 1.5:.3f}")):
             note.setAttribute(k, v)
         note.appendChild(doc.createTextNode(drawn["note"]))
         new.appendChild(note)

@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "blender"))
 import pipecheck as pc  # noqa: E402
@@ -53,7 +53,7 @@ def test_without_specs_the_word_in_the_line_number_is_only_a_word():
 def test_a_rack_line_follows_its_spec():
     rack = {"op": "pipe_rack", "name": "R", "container": "$g", "at_mm": [0, 0]}
     del rack  # the rack's own rules are tested elsewhere: here only that its lines come out as pipes with the spec's data
-    from blender_mcp import pipespecs
+    from unified_3d_modeling_engine import pipespecs
     made, problems = pipespecs.fill([pipe(name="L-1"), pipe(name="L-2", size="DN150")], ["a", "b"], {"A1": A1}, lambda v: v)
     assert made[0]["flange"] == "PN40" and len(problems) == 1 and "L-2" in problems[0]
 

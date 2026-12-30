@@ -1,2 +1,1 @@
-"""Blender MCP: verified IFC and STEP jobs in headless Blender + Bonsai, driven by an AI agent over MCP."""
-__version__ = "0.1.0"
+"""The old name of unified_3d_modeling_engine, kept so that clients set up before 2026-12-30 (python -m blender_mcp.mcp_server) still start. Use the new name."""

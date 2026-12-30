@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from blender_mcp import render, system
+from unified_3d_modeling_engine import render, system
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"x" * 5000 + b"\x00\x00\x00\x00IEND\xaeB`\x82"
 

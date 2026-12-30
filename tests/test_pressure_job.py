@@ -3,7 +3,7 @@ import copy
 
 import pytest
 
-from blender_mcp import schema, supervisor
+from unified_3d_modeling_engine import schema, supervisor
 
 FLOW = {"m3_h": 30, "density_kg_m3": 998, "viscosity_mpa_s": 1.0}
 PIPE = {"op": "pipe", "name": "P-1", "container": "$g", "size": "DN80", "from": {"at_mm": [0, 0, 1500], "facing": "-x"}, "to": {"at_mm": [9000, 0, 1500], "facing": "+x"}}

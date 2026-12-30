@@ -5,9 +5,9 @@ import re
 
 import pytest
 
-from blender_mcp import loops, schema
-from blender_mcp.loops import ExprError, evaluate, interpolate
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import loops, schema
+from unified_3d_modeling_engine.loops import ExprError, evaluate, interpolate
+from unified_3d_modeling_engine.state import ROOT
 from test_schema import minimal
 
 

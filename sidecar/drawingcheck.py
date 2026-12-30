@@ -186,8 +186,8 @@ def _said(t):
 
 def _box(t):
     words, x, y = _said(t), float(t.getAttribute("x")), float(t.getAttribute("y"))
-    size = float((re.search(r"font-size:\s*([\d.]+)", t.getAttribute("style")) or [0, {"blender-mcp-part-cut": 5, "blender-mcp-part-names": 5}.get(t.parentNode.getAttribute("class"), 3.5)])[1])
-    w, h, middle = 0.54 * size * len(words), 0.72 * size, t.parentNode.getAttribute("class") != "blender-mcp-part-note" and t.parentNode.getAttribute("class") != "blender-mcp-title"
+    size = float((re.search(r"font-size:\s*([\d.]+)", t.getAttribute("style")) or [0, {"u3d-part-cut": 5, "u3d-part-names": 5}.get(t.parentNode.getAttribute("class"), 3.5)])[1])
+    w, h, middle = 0.54 * size * len(words), 0.72 * size, t.parentNode.getAttribute("class") != "u3d-part-note" and t.parentNode.getAttribute("class") != "u3d-title"
     x0 = x - w / 2 if middle else x
     if "rotate(-90" in t.getAttribute("transform"):
         return shapely.box(x - h, y - w / 2, x, y + w / 2)
@@ -205,7 +205,7 @@ class Look:
         self.cut = ("xyz".index(cut["across"]), cut.get("at_mm", 0)) if cut else None
 
     def group(self, name):
-        return [g for g in self.g.childNodes if g.nodeName == "g" and g.getAttribute("class") == f"blender-mcp-part-{name}"]
+        return [g for g in self.g.childNodes if g.nodeName == "g" and g.getAttribute("class") == f"u3d-part-{name}"]
 
     def paths(self, name):
         return [_vertices(p) for g in self.group(name) for p in g.getElementsByTagName("path")]
@@ -728,7 +728,7 @@ def _as_said(body, bore, words, asked):
 
 def readable(looks, root):
     out, boxes = [], []
-    title = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-title")
+    title = next(g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-title")
     frame, block = [_vertices(p) for p in title.getElementsByTagName("path") if p.getAttribute("class") == "frame"]
     for look in looks:
         texts = [(t, _box(t)) for t in look.g.getElementsByTagName("text")]
@@ -743,7 +743,7 @@ def readable(looks, root):
                 out.append(f"{look.name}: a line runs through {_said(t)!r}")
         whole = np.concatenate([np.array(s.bounds).reshape(2, 2) for _, s in strokes] + [np.array(b.bounds).reshape(2, 2) for _, b in texts])
         boxes.append((look.name, shapely.box(*whole.min(0), *whole.max(0))))
-    picture = next((g for g in root.getElementsByTagName("g") if "blender-mcp-part-picture" in g.getAttribute("class")), None)
+    picture = next((g for g in root.getElementsByTagName("g") if "u3d-part-picture" in g.getAttribute("class")), None)
     if picture:
         p = np.concatenate([_vertices(q) for q in picture.getElementsByTagName("path")])
         boxes.append(("the picture", shapely.box(*p.min(0), *p.max(0))))
@@ -776,13 +776,13 @@ def on_paper(root):
     """([(text, (middle, half its length, height, way it runs))], points on the part's lines) of the views, for a look at the rendered sheet."""
     words, lines = [], []
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") != "blender-mcp-part-view":
+        if g.getAttribute("class") != "u3d-part-view":
             continue
         for t in g.getElementsByTagName("text"):
             x0, y0, x1, y1 = _box(t).bounds
             up = "rotate" in t.getAttribute("transform")
             words.append((_said(t), (np.array([(x0 + x1) / 2, (y0 + y1) / 2]), (y1 - y0 if up else x1 - x0) / 2, (x1 - x0 if up else y1 - y0) / 2, np.array([0.0, 1.0] if up else [1.0, 0.0]))))
-        lines += [_along([_vertices(p) for h in g.childNodes if h.nodeName == "g" and h.getAttribute("class") == "blender-mcp-part-lines" for p in h.getElementsByTagName("path")], 2.0)]
+        lines += [_along([_vertices(p) for h in g.childNodes if h.nodeName == "g" and h.getAttribute("class") == "u3d-part-lines" for p in h.getElementsByTagName("path")], 2.0)]
     return words, np.concatenate(lines)
 
 
@@ -790,7 +790,7 @@ def check(svg, solid, job, body=None):
     """{"problems": [...], "sizes": n, "notes": n, "views": [...], "warnings": [what the sheet says it leaves out]}. body: Body(solid), when one solid is held against several sheets."""
     root = minidom.parseString(svg.encode("utf-8")).documentElement
     spec = job["outputs"]["drawing"] if isinstance(job["outputs"]["drawing"], dict) else {}
-    looks = [Look(g, scale(root), {s["name"]: s for s in spec.get("sections", [])}) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-part-view"]
+    looks = [Look(g, scale(root), {s["name"]: s for s in spec.get("sections", [])}) for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-part-view"]
     body = body or Body(solid)
     body.mirrored = any(f["op"] == "mirror" for f in job["features"])
     out = titles(root, job)
@@ -799,7 +799,7 @@ def check(svg, solid, job, body=None):
     for look in looks:
         out += lines(body, look)
     rings, wrong = _rings(body, looks)
-    note = next((_said(t) for t in root.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note"), "")
+    note = next((_said(t) for t in root.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note"), "")
     of_sizes, count, given, texts = sizes(body, looks, job, rings)
     of_notes, noted = notes(body, looks, job, given)
     texts += [_said(t) for look in looks for g in look.group("notes") for t in g.getElementsByTagName("text")]

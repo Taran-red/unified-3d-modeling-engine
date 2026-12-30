@@ -8,7 +8,7 @@ import numpy as np
 
 KINDS = ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy")
 CSS = """
-.blender-mcp-equipment path { fill: #fff; fill-rule: evenodd; stroke: #000; stroke-width: 0.25; }
+.u3d-equipment path { fill: #fff; fill-rule: evenodd; stroke: #000; stroke-width: 0.25; }
 """
 GENTLE = math.cos(math.radians(30))  # strips of a round face meet at less than this
 FLAT = math.cos(math.radians(0.5))
@@ -22,7 +22,7 @@ def outline(ifc, group):
     """Mark the cut equipment of one view and put it on top of what the view shows behind it. Returns how many parts."""
     cut = [g for g in group.childNodes if g.nodeType == 1 and g.getAttribute("ifc:guid") and is_equipment(ifc.by_guid(g.getAttribute("ifc:guid")))]
     for g in cut:
-        g.setAttribute("class", g.getAttribute("class") + " blender-mcp-equipment")
+        g.setAttribute("class", g.getAttribute("class") + " u3d-equipment")
         group.appendChild(g)
     return len(cut)
 

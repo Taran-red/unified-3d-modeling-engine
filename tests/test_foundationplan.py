@@ -7,7 +7,7 @@ from xml.dom import minidom
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path.insert(0, str(ROOT / "blender"))
 import foundationcheck as fc  # noqa: E402
@@ -135,8 +135,8 @@ def tamper(what):
     root, items, _ = sheet()
     text = root.toxml()
     footing = re.search(r'<g [^>]*data-footing="p1".*?</g>', text, re.S).group()
-    label = re.search(r'<g [^>]*class="blender-mcp-footing-label"[^>]*data-line="p1".*?</g>|<g [^>]*data-line="p1"[^>]*>.*?</g>', text, re.S).group()
-    dim = next(d for d in re.findall(r'<g class="blender-mcp-dim">.*?</g>', text, re.S) if ">3100<" in d)
+    label = re.search(r'<g [^>]*class="u3d-footing-label"[^>]*data-line="p1".*?</g>|<g [^>]*data-line="p1"[^>]*>.*?</g>', text, re.S).group()
+    dim = next(d for d in re.findall(r'<g class="u3d-dim">.*?</g>', text, re.S) if ">3100<" in d)
     change = {
         "gone": (footing, ""),
         "moved": (footing, re.sub(r"([\d.-]+),([\d.-]+)", lambda m: f"{float(m[1]) + 1:.4f},{m[2]}", footing)),

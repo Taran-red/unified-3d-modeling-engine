@@ -68,9 +68,9 @@ def test_tanks_are_clean_outlines_and_walls_stay_filled(tmp_path, version, prefi
             guid = g.getAttribute("ifc:guid")
             if guid and p.ifc.by_guid(guid).Name == "Cut tank":
                 cut += 1
-                assert "blender-mcp-equipment" in g.getAttribute("class") and order.index(g.getAttribute("class")) > order.index("projection")
+                assert "u3d-equipment" in g.getAttribute("class") and order.index(g.getAttribute("class")) > order.index("projection")
             elif guid:
-                assert "blender-mcp-equipment" not in g.getAttribute("class")
+                assert "u3d-equipment" not in g.getAttribute("class")
         for name in ("Cut tank", "Low tank"):
             wrong = ec.line_problems(name, parts, lines, 50)
             assert wrong == [], (view["name"], wrong)

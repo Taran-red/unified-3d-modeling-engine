@@ -52,7 +52,7 @@ def test_cut_equipment_is_an_outline_over_what_lies_behind_it():
                               '<g class="IfcBuildingElementProxy" ifc:guid="p"/><g class="projection"/></g></svg>')
     group = doc.getElementsByTagName("g")[0]
     assert equipment.outline(Ifc(), group) == 2
-    assert [g.getAttribute("class") for g in group.childNodes] == ["IfcWall", "projection", "IfcTank blender-mcp-equipment", "IfcBuildingElementProxy blender-mcp-equipment"]
+    assert [g.getAttribute("class") for g in group.childNodes] == ["IfcWall", "projection", "IfcTank u3d-equipment", "IfcBuildingElementProxy u3d-equipment"]
 
 
 # --- the verifier's own look at it (blender/equipmentcheck.py)

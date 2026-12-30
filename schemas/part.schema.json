@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Blender MCP part job",
+ "title": "Unified 3D Modeling Engine part job",
  "description": "One machine part made from sketches and features, as an exact STEP file.",
  "type": "object",
  "additionalProperties": false,
@@ -331,6 +331,55 @@
       "minimum": 0
      },
      "description": "How many holes there are of a kind: by bolt (\"M12\"), thread (\"M6 thread\") or drill (\"62\")."
+    },
+    "print": {
+     "description": "The part is for a 3D printer (filament): measure walls, gaps, holes, what hangs in the air and whether it fits the bed. True: PLA, a 0.4 mm nozzle, z up.",
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "material": {
+         "enum": [
+          "PLA",
+          "PETG",
+          "TPU",
+          "other"
+         ]
+        },
+        "nozzle_mm": {
+         "$ref": "#/$defs/num"
+        },
+        "bed_mm": {
+         "type": "array",
+         "minItems": 3,
+         "maxItems": 3,
+         "items": {
+          "$ref": "#/$defs/num"
+         },
+         "description": "The printer's room: x, y and height."
+        },
+        "up": {
+         "enum": [
+          "x",
+          "y",
+          "z",
+          "-x",
+          "-y",
+          "-z"
+         ],
+         "description": "The part's axis that points up on the printer."
+        },
+        "supports": {
+         "type": "boolean",
+         "description": "False: fail when something needs supports."
+        }
+       }
+      }
+     ]
     }
    },
    "description": "What the finished part must measure, from the user's own figures."

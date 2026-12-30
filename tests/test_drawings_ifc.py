@@ -109,7 +109,7 @@ def test_without_true_north_names_and_no_arrow(tmp_path):
     doc, g = view_group(tmp_path / plan["file"])
     u, w, _ = plane_axes(g)
     assert dc.north_arrows(doc.documentElement, u, w, dc.model_north(ifc)) == ([], [])
-    assert "north_arrow" not in plan and "blender-mcp-north" not in (tmp_path / plan["file"]).read_text("utf-8")
+    assert "north_arrow" not in plan and "u3d-north" not in (tmp_path / plan["file"]).read_text("utf-8")
 
 
 @pytest.mark.parametrize("north", [30.0, -100.0, 0.0])
@@ -273,7 +273,7 @@ def test_a_schedule_cut_to_size_and_a_plan_note(tmp_path):
     info = drawings.make(ifc, tmp_path, {"views": ["plans"], "paper": "fit", "scale": 50}, "t-r1", "t.ifc")
     plan, table = sheets(tmp_path, info)
     assert dc.sheet_problems(table, None) == []
-    said = [t.firstChild.data for t in plan.getElementsByTagName("text") if t.getAttribute("class") == "blender-mcp-note"]
+    said = [t.firstChild.data for t in plan.getElementsByTagName("text") if t.getAttribute("class") == "u3d-note"]
     assert said == [drawings.PLAN_NOTE]
 
 

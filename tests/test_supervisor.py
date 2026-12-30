@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from blender_mcp import state, supervisor
+from unified_3d_modeling_engine import state, supervisor
 from test_schema import minimal
 
 PASS_HOST = {"status": "PASS", "blender": "test", "bonsai_version": "0", "ifcopenshell": "0"}

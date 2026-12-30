@@ -3,7 +3,7 @@
 Run inside Blender (IfcOpenShell 0.9 ships with Bonsai):
   blender -b --python-exit-code 1 --python samples/make_office_ifc.py -- samples/small-office.ifc
 
-It is deliberately unlike the files blender-mcp writes itself, the way Revit/ArchiCAD exports are:
+It is deliberately unlike the files unified-3d-modeling-engine writes itself, the way Revit/ArchiCAD exports are:
 IFC2X3 (not IFC4), METRE units (not mm), two storeys with elements placed relative to their storey, walls with
 openings filled by doors and windows, spaces, columns, materials and Pset_WallCommon.
 Footprint 10 m x 7 m, storey height 3.2 m, walls 0.3 m thick (outer faces at x=0..10, y=0..7).

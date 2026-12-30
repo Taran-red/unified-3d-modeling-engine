@@ -6,7 +6,7 @@ import numpy as np
 
 NUM = re.compile(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?")
 OFF = 0.06  # mm of paper a line may be beside its place
-GRIDS = "blender-mcp-grid"
+GRIDS = "u3d-grid"
 
 
 def _pieces(node):
@@ -28,7 +28,7 @@ def _groups(root, cls):
 def read(root):
     """[{"name" (the words in its circle), "circle": (x, y, r), "text": (x, y), "pieces": [2 x 2]}] of the grid lines on a sheet."""
     out = []
-    for g in _groups(root, "blender-mcp-axis"):
+    for g in _groups(root, "u3d-axis"):
         ring, words = g.getElementsByTagName("circle"), g.getElementsByTagName("text")
         out.append({"name": _said(g), "circle": tuple(float(ring[0].getAttribute(k)) for k in ("cx", "cy", "r")) if ring else None,
                     "text": tuple(float(words[0].getAttribute(k)) for k in ("x", "y")) if words else None, "pieces": [s for s, _ in _pieces(g)]})
@@ -38,7 +38,7 @@ def read(root):
 def bays(root):
     """[{"mm" (as written), "a", "b" (paper)}] of the sizes between grid lines."""
     out = []
-    for g in _groups(root, "blender-mcp-grid-dim"):
+    for g in _groups(root, "u3d-grid-dim"):
         line = next(s for s, c in _pieces(g) if c == "line")
         out.append({"mm": float(_said(g) or "nan"), "a": line[0], "b": line[1]})
     return out

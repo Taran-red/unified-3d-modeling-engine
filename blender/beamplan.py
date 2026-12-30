@@ -5,7 +5,7 @@ import numpy as np
 
 import pipeplan
 
-CSS = ".blender-mcp-overbeam path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 2.4 0.9; }\n"
+CSS = ".u3d-overbeam path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 2.4 0.9; }\n"
 WITH = ("IfcCurtainWall", "IfcRailing", "IfcStair", "IfcRamp", "IfcDoor", "IfcWindow")  # members of these belong to them
 SKIN = "Hall cladding"  # the purlins and rails that elements.hall_cladding makes: hundreds of lines that would cover a floor plan
 

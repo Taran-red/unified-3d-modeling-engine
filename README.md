@@ -1,6 +1,7 @@
-# Blender MCP
+# Unified 3D Modeling Engine
 
-**Blender MCP** (`blender-mcp`, this repository: *Blender-MCP-with-skills*) is an MCP server that lets an AI agent
+**Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026, and still in the repository
+*Blender-MCP-with-skills*) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
 and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, using headless **Blender + Bonsai** and an open CAD kernel.
 
@@ -37,8 +38,8 @@ git clone https://github.com/Taran-red/Blender-MCP-with-skills.git
 cd Blender-MCP-with-skills
 uv venv --python 3.12 .venv
 uv pip install --python .venv\Scripts\python.exe -r requirements.txt
-.venv\Scripts\python.exe -m blender_mcp env          # should report "status": "PASS"
-claude mcp add blender-mcp --scope user -e "PYTHONPATH=$PWD" -- "$PWD\.venv\Scripts\python.exe" -m blender_mcp.mcp_server
+.venv\Scripts\python.exe -m unified_3d_modeling_engine env          # should report "status": "PASS"
+claude mcp add unified-3d-modeling-engine --scope user -e "PYTHONPATH=$PWD" -- "$PWD\.venv\Scripts\python.exe" -m unified_3d_modeling_engine.mcp_server
 ```
 
 Then ask your agent: *"Call blender_environment and tell me the status."* The full steps, other clients and
@@ -48,9 +49,9 @@ troubleshooting are below and in [docs/installation.md](docs/installation.md).
 
 Most Blender MCP servers forward code or commands to a running Blender window and report what the script printed.
 That is flexible, but the agent can't tell a model that *looks* finished from one that is *right*, and a mistake in
-step 3 of 20 surfaces only at the end, if ever. Blender MCP is built around proving the result:
+step 3 of 20 surfaces only at the end, if ever. The Unified 3D Modeling Engine is built around proving the result:
 
-| | Typical Blender MCP | Blender MCP |
+| | Typical Blender MCP | Unified 3D Modeling Engine |
 |---|---|---|
 | What the agent sends | Python or commands, one at a time | A whole job: parameters, features (with loops for repeated elements), outputs, and the checks that prove it |
 | Before running | Nothing | Schema check, cross-field rules, and every IfcOpenShell call checked against the installed version, with suggestions |
@@ -87,6 +88,7 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   element must survive.
 - A **bearing housing made from sketches**: flange, boss, bearing seat, bolt holes, tapped holes, a rounded root and a chamfer, driven by parameters, out as an exact STEP
   file and an STL. Points on both sides of every face are compared with the job by separate maths, so a hole 0.1 mm off is named.
+- A **sensor bracket for a 3D printer**: the finished STL is measured for thin walls, narrow gaps, holes that are too small, anything hanging in the air and the printer's bed, and each problem names its feature.
 - An **8-part pump skid from a STEP assembly**: parts matched to their STEP solids by volume and size (within
   0.05 %), inch and mm units converted, a flange rotated onto a nozzle and proven to sit on it.
 - **Plans, elevations and sections** (SVG, PNG and PDF, at scale). The checker reads them back: every cut wall sits
@@ -264,7 +266,7 @@ far: a typed steel column.
   about 5,000 elements is the end; without drawings larger models should work, but none has been tried. Keep several GB of memory free.
 - STEP export: a part with rounded edges that was changed after it came in (a hole cut in it), or whose STEP file isn't one of the job's, still goes
   out as triangles where the model has no exact shape for it: the sample pump skid is 32 MB that way, against 0.2 MB as exact solids.
-- macOS and Linux: the code is written for them (`blender_mcp/system.py`) and that part has tests, but no job has been run on either yet.
+- macOS and Linux: the code is written for them (`unified_3d_modeling_engine/system.py`) and that part has tests, but no job has been run on either yet.
   Text on drawings is laid out for Arial and could sit differently where Arial isn't installed.
 
 ## Requirements
@@ -296,9 +298,9 @@ far: a typed steel column.
    Without uv: `py -3.12 -m venv .venv`, then `.venv\Scripts\python.exe -m pip install -r requirements.txt`.
 5. **Check the setup**. This starts Blender headless, enables Bonsai and reports versions:
    ```powershell
-   .venv\Scripts\python.exe -m blender_mcp env
+   .venv\Scripts\python.exe -m unified_3d_modeling_engine env
    ```
-   `"status": "PASS"` means ready. If Blender is somewhere else, set `BLENDER_MCP_BLENDER` to its `blender.exe`.
+   `"status": "PASS"` means ready. If Blender is somewhere else, set `UNIFIED_3D_BLENDER` to its `blender.exe`.
 6. **Connect your AI client** (next section).
 
 ### With an AI agent
@@ -313,12 +315,12 @@ Open the cloned folder in an AI coding agent (Claude Code, Cursor, Codex...) and
 
 ## Connecting to an MCP client
 
-The server runs over stdio: `<repo>\.venv\Scripts\python.exe -m blender_mcp.mcp_server`, with `PYTHONPATH` set to
+The server runs over stdio: `<repo>\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server`, with `PYTHONPATH` set to
 the repository folder. Replace `C:\path\to\Blender-MCP-with-skills` below with your clone's full path.
 
 **Claude Code** (once, for all your projects):
 ```powershell
-claude mcp add blender-mcp --scope user -e PYTHONPATH=C:\path\to\Blender-MCP-with-skills -- C:\path\to\Blender-MCP-with-skills\.venv\Scripts\python.exe -m blender_mcp.mcp_server
+claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH=C:\path\to\Blender-MCP-with-skills -- C:\path\to\Blender-MCP-with-skills\.venv\Scripts\python.exe -m unified_3d_modeling_engine.mcp_server
 ```
 Or copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json` in the repository and fix the paths: it then works
 for Claude Code opened in this folder.
@@ -328,9 +330,9 @@ and restart Claude Desktop:
 ```json
 {
   "mcpServers": {
-    "blender-mcp": {
+    "unified-3d-modeling-engine": {
       "command": "C:\\path\\to\\Blender-MCP-with-skills\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "blender_mcp.mcp_server"],
+      "args": ["-m", "unified_3d_modeling_engine.mcp_server"],
       "env": {"PYTHONPATH": "C:\\path\\to\\Blender-MCP-with-skills"}
     }
   }
@@ -338,6 +340,10 @@ and restart Claude Desktop:
 ```
 
 **Other MCP clients** (Cursor, VS Code, Codex...): use the same command, arguments and `PYTHONPATH`.
+
+**Set up under the old name?** It goes on working: `python -m blender_mcp.mcp_server` starts the same server, `BLENDER_MCP_*` settings count
+unless the `UNIFIED_3D_*` one is set too, and models made before the change are read as before. To move over, change `blender_mcp` to
+`unified_3d_modeling_engine` and the server's name in your client's settings.
 
 **To check it's connected**, ask the agent: *"Call blender_environment and tell me the status."* It should report
 `PASS` with the Blender, Bonsai and IfcOpenShell versions.
@@ -359,7 +365,7 @@ Ask for what you want in plain words. The agent reads the main skill and writes 
 
 The agent calls `check_job`, then `run_job`, looks at the preview and reports which checks passed, with the path
 of the verified model. Results go to `runs/<job_id>/verified/`; your input files are never changed. You can also run
-a job yourself: `.venv\Scripts\python.exe -m blender_mcp run jobs\examples\demo-house-r1.json`.
+a job yourself: `.venv\Scripts\python.exe -m unified_3d_modeling_engine run jobs\examples\demo-house-r1.json`.
 
 More in [docs/usage.md](docs/usage.md).
 
@@ -410,14 +416,14 @@ prove it. Lengths in a job are millimetres. This one (it passes `check_job`) mak
 | Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `pid`, `flow_diagram`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
 
 The complete format, with every field, unit rule and the run, read, fix loop, is in the main skill:
-[blender_mcp/skills/blender-mcp/SKILL.md](blender_mcp/skills/blender-mcp/SKILL.md). The schema is
+[unified_3d_modeling_engine/skills/unified-3d-modeling-engine/SKILL.md](unified_3d_modeling_engine/skills/unified-3d-modeling-engine/SKILL.md). The schema is
 [schemas/job.schema.json](schemas/job.schema.json), and worked examples are in [jobs/examples/](jobs/examples).
 
 ### Tools
 
 | Tool | What it does |
 |---|---|
-| `get_skill` | Lists the skills, or returns one (`get_skill("blender-mcp")` is the main skill) |
+| `get_skill` | Lists the skills, or returns one (`get_skill("unified-3d-modeling-engine")` is the main skill) |
 | `blender_environment` | Preflight: Blender, Bonsai, IfcOpenShell and STEP support, warm Blender processes, drawing renderer |
 | `check_job` | Validates a job without running it (and says how many features its loops expand to); a wrong field name gets the likely right one |
 | `run_job` | Runs a job: build, verify in a fresh process, publish. Returns the pictures too: a sheet of four views, the job's own elements, and any drawings |
@@ -429,8 +435,10 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 
 | Skill | Covers |
 |---|---|
-| `blender-mcp` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
+| `unified-3d-modeling-engine` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
+| `strength-and-pressure` | Steel frames under loads and pressure drop in pipes: the job, what is counted, what an engineer still has to approve |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
+| `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |
 | `flow-diagrams` | Process flow diagrams and block diagrams: streams, the stream table, what has to add up |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |
@@ -456,10 +464,10 @@ Set these in your MCP client's `env` block (or the shell) when you need them:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `BLENDER_MCP_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` | The Blender executable used for every build and check |
-| `BLENDER_MCP_BROWSER` | Edge, then Chrome, from the usual install folders | The browser that renders drawings to PNG and PDF |
-| `BLENDER_MCP_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
-| `BLENDER_MCP_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
+| `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` | The Blender executable used for every build and check |
+| `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | The browser that renders drawings to PNG and PDF |
+| `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
+| `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
 
 ## Safety
 

@@ -456,7 +456,7 @@ def _gauges(ifc, run, els):
             side = np.eye(3)[2 if abs(way[2]) < 0.9 else 0]
             solids.append(_push(ifc, ifc.createIfcCircleProfileDef("AREA", None, _flat(ifc), u(s["dia"] / 2)), long, at=s["start"], axis=way, ref=side))
         api.geometry.assign_representation(ifc, product=el, representation=ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids))
-        pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Instrument")
+        pset = api.pset.add_pset(ifc, product=el, name="Unified3D_Instrument")
         api.pset.edit_pset(ifc, pset=pset, properties={"Kind": called, "Line": run["name"]})
         api.geometry.connect_element(ifc, relating_element=els[g["piece"]], related_element=el)
 
@@ -840,7 +840,7 @@ def write_lines(ifc, folder, asked):
             instruments.append(dict(zip(linelist.INSTRUMENT_HEAD, [g["name"], gauges.KINDS[g["kind"]][3], run["name"], said or "", f"{g.get('case') or gauges.CASE:g}", *(f"{c:.0f}" for c in at)])))
         if run["data"]:
             row = rows[-1]
-            pset = api.pset.add_pset(ifc, product=system, name="BlenderMCP_Line")
+            pset = api.pset.add_pset(ifc, product=system, name="Unified3D_Line")
             api.pset.edit_pset(ifc, pset=pset, properties={k: v for k, v in row.items() if v and k in ("Tag", "Service", "Number", "Spec", "Fluid", "Design_bar", "Design_C", "Operating_bar", "Operating_C", "Insulation")})
     linelist.write(folder / "lines.csv", linelist.LINE_HEAD, rows)
     linelist.write(folder / "valves.csv", linelist.VALVE_HEAD, valves)

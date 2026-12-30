@@ -4,7 +4,7 @@ import copy
 from test_cladding_job import SKIN
 from test_halls_job import JOB
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 PADS = {"op": "hall_foundations", "name": "Base", "hall": "$hall", "cladding": "$skin", "pad": {"size_mm": [1800, 2400], "depth_mm": 600}, "post_pad": {"size_mm": [1100, 1400], "depth_mm": 500},
         "top_mm": -200, "ground_beam": {"width_mm": 300, "depth_mm": 500, "top_mm": -200}, "material": "C30/37"}

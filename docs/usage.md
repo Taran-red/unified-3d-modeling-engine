@@ -1,4 +1,4 @@
-# Using Blender MCP
+# Using the Unified 3D Modeling Engine
 
 ## The loop
 
@@ -45,7 +45,7 @@ you ask → agent reads the main skill → writes a job → check_job → run_jo
 ```
 
 The full format (every operation, value form and check) is in the main skill,
-[blender_mcp/skills/blender-mcp/SKILL.md](../blender_mcp/skills/blender-mcp/SKILL.md), and the JSON Schema in
+[unified_3d_modeling_engine/skills/unified-3d-modeling-engine/SKILL.md](../unified_3d_modeling_engine/skills/unified-3d-modeling-engine/SKILL.md), and the JSON Schema in
 [schemas/job.schema.json](../schemas/job.schema.json). Working jobs to copy from:
 [jobs/examples/](../jobs/examples) (built from scratch) and [jobs/samples/](../jobs/samples) (working on the
 files in [samples/](../samples)).
@@ -275,7 +275,7 @@ files in [samples/](../samples)).
   that is taken. Its tag, such as `DN100-CW-101-A1-H50`, follows `line_tag`; what a line doesn't have is left out. Two lines with one number or one tag are refused before the run.
 - `lines.csv` lists every line of the job: tag, size, data, where it starts and ends, metres of pipe and valves; `valves.csv` lists every valve with its line and place. With `gauges` on a pipe there is an
   `instruments.csv` too: tag, kind, line and place of each. Drawings get them as sheets.
-  The data also goes into the model, on the line's system (`BlenderMCP_Line`). Lines of a `rack_lines` step take `data` in the same way.
+  The data also goes into the model, on the line's system (`Unified3D_Line`). Lines of a `rack_lines` step take `data` in the same way.
 - The `line_lists` check compares every cell with the job and with the lengths, ends, valves and tags measured in the finished model, and the sheets with the lists.
 - The data is written down as given: nothing here works out a wall thickness, a pressure class or an insulation from it.
 
@@ -395,8 +395,12 @@ exact STEP file, plus an STL for 3D printing and a list of holes. Its parameters
 measured against the job by separate maths: every face, every hole and every rounded edge.
 
 [`jobs/examples/demo-bearing-housing-r1.json`](../jobs/examples/demo-bearing-housing-r1.json) is a flanged bearing housing. How to write such a job, with all its
-features and checks, is in the [machine-parts skill](../blender_mcp/skills/machine-parts/SKILL.md). A finished part can go into a building or plant as a dependency:
+features and checks, is in the [machine-parts skill](../unified_3d_modeling_engine/skills/machine-parts/SKILL.md). A finished part can go into a building or plant as a dependency:
 `{"kind": "step", "job": "demo-bearing-housing-r1"}`.
+
+For a part that will be 3D printed, add `"print": {"material": "PETG", "bed_mm": [220, 220, 250], "supports": false}` to `validation`. The STL is then read back and measured: walls and gaps
+against the nozzle, small and lying holes, what would hang in the air and which way up is best, and the bed. [`jobs/examples/demo-sensor-bracket-r1.json`](../jobs/examples/demo-sensor-bracket-r1.json)
+is an example, and the [3d-printing skill](../unified_3d_modeling_engine/skills/3d-printing/SKILL.md) has the clearances, insert holes and shapes to start from. Strength isn't calculated.
 
 With `"drawing": true` in its outputs, a part also gets a dimensioned drawing: views in first or third angle, sections with hatching, centre lines, hole notes, fits, plus-minus tolerances,
 surface finish and a title block, as PDF, PNG, SVG and DXF. A second program reads the finished sheet and compares every line and number with the solid; a size that is missing, given twice or
@@ -411,7 +415,7 @@ its own name, a parts list (`parts.csv`) and, with `"drawing": true`, a sheet wi
 The finished file is measured again: every item and its shape, every mate, clashes, how far each screw is in its thread, and the gaps, size or mass you ask for in `validation`.
 
 [`jobs/examples/demo-bearing-unit-r1.json`](../jobs/examples/demo-bearing-unit-r1.json) is a shaft in a bearing housing on a base plate,
-[`jobs/examples/demo-drive-set-r1.json`](../jobs/examples/demo-drive-set-r1.json) a motor, a coupling and a gearbox on a base frame. The [assemblies skill](../blender_mcp/skills/assemblies/SKILL.md) has the format and the limits.
+[`jobs/examples/demo-drive-set-r1.json`](../jobs/examples/demo-drive-set-r1.json) a motor, a coupling and a gearbox on a base frame. The [assemblies skill](../unified_3d_modeling_engine/skills/assemblies/SKILL.md) has the format and the limits.
 
 ### Flow diagrams
 
@@ -421,7 +425,7 @@ number in the table, and the balance once more with the printed numbers. No Blen
 
 A building's job can name the diagram (`"dependencies": {"flow": {"kind": "flow", "job": "demo-distillation-flow-r1"}}` with `"validation": {"flow_diagram": "flow"}`): both must have the same equipment, and every stream a line of pipe
 from its start to its end. Examples: [`demo-distillation-flow-r1.json`](../jobs/examples/demo-distillation-flow-r1.json) and the plant [`demo-distillation-r2.json`](../jobs/examples/demo-distillation-r2.json). The
-[flow diagrams skill](../blender_mcp/skills/flow-diagrams/SKILL.md) has the format and the limits.
+[flow diagrams skill](../unified_3d_modeling_engine/skills/flow-diagrams/SKILL.md) has the format and the limits.
 
 ### Loops
 ```json
@@ -630,10 +634,10 @@ Your input files are copied into the job folder with their SHA-256 and never wri
 The same operations without an AI client, for scripts and CI:
 
 ```powershell
-.venv\Scripts\python.exe -m blender_mcp env
-.venv\Scripts\python.exe -m blender_mcp check jobs\examples\demo-house-r2.json
-.venv\Scripts\python.exe -m blender_mcp run jobs\examples\demo-house-r2.json
-.venv\Scripts\python.exe -m blender_mcp status demo-house-r2
+.venv\Scripts\python.exe -m unified_3d_modeling_engine env
+.venv\Scripts\python.exe -m unified_3d_modeling_engine check jobs\examples\demo-house-r2.json
+.venv\Scripts\python.exe -m unified_3d_modeling_engine run jobs\examples\demo-house-r2.json
+.venv\Scripts\python.exe -m unified_3d_modeling_engine status demo-house-r2
 ```
 
 ## Tips for good results

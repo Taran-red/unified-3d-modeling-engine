@@ -162,7 +162,7 @@ def symbols(root):
     from drawcheck import path_vertices
     out = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-gate":
+        if g.getAttribute("class") == "u3d-gate":
             out[g.getAttribute("data-door")] = [np.array(path_vertices(p.getAttribute("d")), float) for p in g.getElementsByTagName("path")]
     return out
 

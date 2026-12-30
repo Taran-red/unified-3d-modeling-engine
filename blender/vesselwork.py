@@ -128,7 +128,7 @@ def vessel(ifc, res, body, f):
     if "material" in f:
         api.material.assign_material(ifc, products=[el], type="IfcMaterial", material=material_named(ifc, f["material"]))
     MADE[el.GlobalId] = "silo" if kind == "silo" else "drum" if r["lying"] else kind
-    pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Vessel")
+    pset = api.pset.add_pset(ifc, product=el, name="Unified3D_Vessel")
     api.pset.edit_pset(ifc, pset=pset, properties={"Kind": kind, "OutsideDiameterMm": r["diameter"], "ShellMm": r["shell"]["long"], "WallMm": r["wall"], "HoldsM3": round(r["holds_m3"], 3),
                                                    **({"Nozzles": "; ".join(f"{n['name']} {n['size']['name']} {n['standard']}" for n in r["nozzles"])} if r["nozzles"] else {})})
     return el

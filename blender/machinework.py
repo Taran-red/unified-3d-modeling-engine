@@ -73,6 +73,6 @@ def equipment(ifc, res, body, f):
     if "material" in f:
         api.material.assign_material(ifc, products=[el], type="IfcMaterial", material=material_named(ifc, f["material"]))
     MADE[el.GlobalId] = "box" if kind == "machine" else kind  # what a P&ID draws it as
-    pset = api.pset.add_pset(ifc, product=el, name="BlenderMCP_Equipment")
+    pset = api.pset.add_pset(ifc, product=el, name="Unified3D_Equipment")
     api.pset.edit_pset(ifc, pset=pset, properties={"Kind": "relief valve" if kind == "relief" else kind, **{k: v for k, v in (("Orifice", f.get("relief", {}).get("orifice")), ("SetPressureBarg", num(res, f["relief"]["set_barg"]) if "set_barg" in f.get("relief", {}) else None)) if v is not None}, **({"Nozzles": "; ".join(f"{n['name']} {n['size']['name']} {n['standard']}" for n in r["nozzles"])} if r["nozzles"] else {})})
     return el

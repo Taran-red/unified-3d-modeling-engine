@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "blender"))
 import linelistcheck as lc  # noqa: E402

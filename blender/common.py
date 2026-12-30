@@ -9,7 +9,7 @@ from pathlib import Path
 
 def progress(stage, call=""):
     """Heartbeat line read by the supervisor."""
-    print(f"BLENDER_MCP_PROGRESS\t{time.time():.1f}\t{stage}\t{str(call)[:120]}", flush=True)
+    print(f"UNIFIED_3D_PROGRESS\t{time.time():.1f}\t{stage}\t{str(call)[:120]}", flush=True)
 
 
 def cli():
@@ -123,6 +123,12 @@ def meetings(model, changed, old):
     return {"into": free(into), "cross": free(cross), "near": {p for p in near | into if p[0] != p[1]}}
 
 
+def our_data(el, name):
+    """The engine's own data on an element, {} where it has none: Unified3D_<name>, or BlenderMCP_<name> in models made before the rename of 2026-12-30."""
+    import ifcopenshell.util.element as ue
+    return ue.get_pset(el, f"Unified3D_{name}") or ue.get_pset(el, f"BlenderMCP_{name}") or {}
+
+
 def quantify(ifc, elements, rules):
     """ifc5d's quantities. A layer or section without a material has no weight: IfcOpenShell 0.9 falls over it, so say so in its place."""
     import ifc5d.qto as qto
@@ -213,6 +219,33 @@ def enable_bonsai():
     return mod
 
 
+def load_model(path):
+    """The model through Bonsai in an emptied scene: {entity id: object}. Bonsai's usual geometry engine leaves out solids made by cutting one
+    from another (a vessel's shell), without a word; the exact one, which everything else here measures with, doesn't."""
+    import bpy
+    for o in list(bpy.data.objects):  # the startup scene: cube, light, camera
+        bpy.data.objects.remove(o, do_unlink=True)
+    enable_bonsai()
+    bpy.context.scene.BIMProjectProperties.geometry_library = "opencascade"
+    bpy.ops.bim.load_project(filepath=str(path), should_start_fresh_session=False)  # a fresh session would forget the engine
+    linked = ((o, getattr(o, "BIMObjectProperties", None)) for o in bpy.data.objects)
+    return {p.ifc_definition_id: o for o, p in linked if p and p.ifc_definition_id}
+
+
+def partly(shown, real):
+    """What is wrong when a loaded shape isn't all of the model's, else None. Both (corners in mm, triangles); round things may differ a little."""
+    import numpy as np
+    (a, f), (b, g) = shown, real
+    if not len(f):
+        return "nothing of it"
+    area = [float(np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum()) for v, t in (shown, real)]
+    if area[0] < 0.9 * area[1]:
+        return f"{100 * area[0] / area[1]:.0f}% of its surface"
+    a, b = a[np.unique(f)], b[np.unique(g)]
+    off = max(np.abs(a.min(0) - b.min(0)).max(), np.abs(a.max(0) - b.max(0)).max())
+    return f"it, {off:.0f} mm short at one end" if off > max(5.0, 0.03 * float(np.ptp(b, axis=0).max())) else None
+
+
 TINTS = (  # preview colours by class, first match wins (r, g, b)
     ("IfcSlab ROOF", (0.62, 0.30, 0.24)), ("IfcDoor", (0.55, 0.33, 0.16)), ("IfcWindow", (0.35, 0.62, 0.85)), ("IfcRoof", (0.62, 0.30, 0.24)),
     ("IfcSlab", (0.62, 0.62, 0.60)), ("IfcWall", (0.86, 0.83, 0.76)), ("IfcStair", (0.80, 0.62, 0.30)), ("IfcRamp", (0.62, 0.62, 0.60)),
@@ -229,7 +262,7 @@ def tint(objects, flagged=()):
     for o, cls in objects.items():
         rgb = FLAGGED if o in flagged else next((c for k, c in TINTS if cls.startswith(k)), (0.72, 0.72, 0.72))
         o.color = (*rgb, 1.0)
-        o["blender_mcp_class"] = cls
+        o["unified_3d_class"] = cls
 
 
 def corners(objects):
@@ -267,7 +300,7 @@ def _render(path, objects, resolution, view, label):
     sc = bpy.context.scene
     cam = sc.camera
     if cam is None:
-        cam = bpy.data.objects.new("blender_mcp_cam", bpy.data.cameras.new("blender_mcp_cam"))
+        cam = bpy.data.objects.new("unified_3d_cam", bpy.data.cameras.new("unified_3d_cam"))
         sc.collection.objects.link(cam)
         sc.camera = cam
     d = Vector(view).normalized()
@@ -353,12 +386,12 @@ def cut_model(objects, height):
                 pair = [ends.get(w) or ends.setdefault(w, caps.verts.new(w.co)) for w in e.verts]
                 if caps.edges.get(pair) is None:
                     caps.edges.new(pair)
-        add("blender_mcp_cut", bm, o.color[:])
+        add("unified_3d_cut", bm, o.color[:])
         bm.free()
-        if caps.edges and not o.get("blender_mcp_class", "").startswith("IfcDoor"):  # a door's leaf is no solid cut
+        if caps.edges and not o.get("unified_3d_class", "").startswith("IfcDoor"):  # a door's leaf is no solid cut
             bmesh.ops.triangle_fill(caps, use_beauty=True, edges=caps.edges[:], normal=(0, 0, 1))
             if caps.faces:
-                add("blender_mcp_caps", caps, (0.12, 0.12, 0.14, 1.0))
+                add("unified_3d_caps", caps, (0.12, 0.12, 0.14, 1.0))
         caps.free()
     bpy.context.view_layer.update()
     return made
@@ -410,7 +443,7 @@ def render_sheet(path, objects, floor=None, cell=(800, 520)):
             row, col = 1 - i // 2, i % 2  # Blender's images start at the bottom
             sheet[row * h:(row + 1) * h, col * w:(col + 1) * w] = px.reshape(h, w, 4)
     sheet[h - 1:h + 1, :, :3] = sheet[:, w - 1:w + 1, :3] = 0.25
-    out = bpy.data.images.new("blender_mcp_sheet", 2 * w, 2 * h)
+    out = bpy.data.images.new("unified_3d_sheet", 2 * w, 2 * h)
     out.pixels.foreach_set(sheet.ravel())
     out.filepath_raw, out.file_format = str(path), "PNG"
     out.save()

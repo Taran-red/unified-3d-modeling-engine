@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "blender"))
 import linelistcheck as lc  # noqa: E402
@@ -88,6 +88,6 @@ def test_the_lists_are_written_when_they_are_asked_for_or_a_pipe_has_something_f
     import linelist
     job = {"features": [pipe("P-1", 0, **more)], "outputs": {"model": "a.ifc", **({"lists": lists} if lists is not None else {})}}
     assert linelist.wanted(job) is has
-    from blender_mcp import supervisor
+    from unified_3d_modeling_engine import supervisor
     assert ("lines.csv" in supervisor.declared_outputs({**job, "document_type": "ifc_new"})) is has
     assert ("instruments.csv" in supervisor.declared_outputs({**job, "document_type": "ifc_new"})) is ("gauges" in more)

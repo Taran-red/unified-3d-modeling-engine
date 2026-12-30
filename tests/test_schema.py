@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from blender_mcp.schema import check
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.schema import check
+from unified_3d_modeling_engine.state import ROOT
 
 EXAMPLES = sorted((ROOT / "jobs" / "examples").glob("*.json"))
 

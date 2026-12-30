@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 pytest.importorskip("ifcopenshell.draw")
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]

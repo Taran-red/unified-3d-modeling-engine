@@ -55,7 +55,7 @@
   ],
   "outputs": {"model": "bearing-unit.step", "drawing": {
     "views": ["top"], "sections": [{"name": "A", "across": "y", "at_mm": 0, "whole": ["Shaft"]}],
-    "title_block": {"drawn_by": "Blender MCP", "revision": "1"}}},
+    "title_block": {"drawn_by": "Unified 3D Modeling Engine", "revision": "1"}}},
   "validation": {
     "count": {"Housing bolt": 4, "M12 nut": 4, "M12 washer": 8, "Cover screw": 4, "Bearing": 1},
     "gaps": [{"between": ["Shaft", "Cover"], "mm": 11}, {"between": ["Shaft", "Housing"], "at_least_mm": 5}, {"between": ["Shaft", "Base plate"], "at_least_mm": 5}]

@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "blender"))
 import pidcheck  # noqa: E402
 
-from blender_mcp import schema  # noqa: E402
+from unified_3d_modeling_engine import schema  # noqa: E402
 
 LINES = [{"name": "P-1", "size": "DN80", "tag": None, "ends": [("equipment", "T-1"), ("equipment", "P-9")],
           "pieces": [("gate", "HV-1"), ("tee", "P-2"), ("globe", "HV-2"), ("reducer", ["DN50", "DN80"])]},

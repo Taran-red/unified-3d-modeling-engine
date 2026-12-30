@@ -20,7 +20,7 @@ def read(root):
     """({a line's guid: its outline's closed rings}, [{"text", "box": (middle, half length, half height, way), "points_at", "line"}])."""
     outlines = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-overhead":
+        if g.getAttribute("class") == "u3d-overhead":
             for p in g.getElementsByTagName("path"):
                 outlines.setdefault(g.getAttribute("data-line"), []).extend(_points(part) for part in p.getAttribute("d").split("M")[1:])
     return outlines, labels(root, "pipe")
@@ -30,7 +30,7 @@ def labels(root, kind):
     """The names of the pipes or the valves (kind) on a sheet, as read() gives them."""
     found = []
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == f"blender-mcp-{kind}-label":
+        if g.getAttribute("class") == f"u3d-{kind}-label":
             t = g.getElementsByTagName("text")[0]
             said = "".join(c.data for c in t.childNodes)
             turn = re.search(r"rotate\(([-\d.]+)", t.getAttribute("transform"))
@@ -47,7 +47,7 @@ def beams(root):
     """{a beam's guid: its dashed outline's closed rings}."""
     out = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-overbeam":
+        if g.getAttribute("class") == "u3d-overbeam":
             out.setdefault(g.getAttribute("data-beam"), []).extend(_points(part) for p in g.getElementsByTagName("path") for part in p.getAttribute("d").split("M")[1:])
     return out
 

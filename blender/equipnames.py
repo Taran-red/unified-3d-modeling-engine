@@ -93,7 +93,7 @@ def drawn_lines(g):
     for part in g.getElementsByTagName("g"):
         what = part.getAttribute("class")
         edges = [e for p in part.childNodes if p.nodeName == "path" for e in pieces_of(p.getAttribute("d"))]
-        soft = "blender-mcp-equipment" in what or "blender-mcp-stair" in what or what.startswith(("IfcSpace", "IfcDoor", "IfcWindow", "IfcStair"))
+        soft = "u3d-equipment" in what or "u3d-stair" in what or what.startswith(("IfcSpace", "IfcDoor", "IfcWindow", "IfcStair"))
         if part.getAttribute("ifc:guid") and not soft:
             solids.append(edges)
         elif not what.startswith("IfcSpace"):
@@ -187,11 +187,11 @@ def tall(page):
 
 def table(doc, page, x0, y0):
     """One page of the list, its top left corner at (x0, y0)."""
-    g, y = schedule._el(doc, "g", cls="blender-mcp-schedule"), y0 + schedule.HEIGHT["heading"]
+    g, y = schedule._el(doc, "g", cls="u3d-schedule"), y0 + schedule.HEIGHT["heading"]
     g.appendChild(schedule._words(doc, x0, y - 2.2, "Equipment", cls="heading"))
     for r in [None, *page]:
         y += schedule.HEIGHT["row" if r else "head"]
-        one, x = schedule._el(doc, "g", cls="blender-mcp-item" if r else "blender-mcp-head", **({"data_item": r["guid"]} if r else {})), x0
+        one, x = schedule._el(doc, "g", cls="u3d-item" if r else "u3d-head", **({"data_item": r["guid"]} if r else {})), x0
         for key, heading, wide in COLUMNS:
             said = heading if not r else " x ".join(map(str, r["sizes"])) if key == "size" else r[key]
             one.appendChild(schedule._words(doc, x + 1, y - 1.8, schedule.fit(said, 2.5 if r else 2.0, wide - 1.5), data_col=key, **({} if r else {"cls": "head"})))

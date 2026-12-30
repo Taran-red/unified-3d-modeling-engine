@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from blender_mcp import schema, state, supervisor, warm
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine import schema, state, supervisor, warm
+from unified_3d_modeling_engine.state import ROOT
 
 HOUSING = json.loads((ROOT / "jobs/examples/demo-bearing-housing-r1.json").read_text(encoding="utf-8"))
 
@@ -98,7 +98,7 @@ def test_a_program_that_is_not_blender_never_gets_a_waiting_blender(tmp_path, mo
 
 
 def test_the_engine_covers_everything_that_makes_and_checks_a_part():
-    assert {"sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "blender_mcp/partjob.py"} <= set(supervisor.ENGINE)
+    assert {"sidecar/make_part.py", "sidecar/check_part.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "unified_3d_modeling_engine/partjob.py"} <= set(supervisor.ENGINE)
 
 
 def test_a_finished_part_can_go_into_a_building(runs):

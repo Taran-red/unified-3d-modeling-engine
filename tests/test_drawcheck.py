@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path[:0] = [str(ROOT / "blender"), str(ROOT / "tests")]
 import drawcheck as dc  # noqa: E402
@@ -63,7 +63,7 @@ def test_generator_and_checker_agree_on_names_at_ties(north):
 
 
 def test_doors_have_a_visible_line():
-    css = drawings.BLENDER_MCP_CSS.replace(" ", "")
+    css = drawings.UNIFIED_3D_CSS.replace(" ", "")
     assert ".IfcDoorpath{stroke:#000;" in css  # ifcopenshell.draw's own style gives door paths no line at all
 
 

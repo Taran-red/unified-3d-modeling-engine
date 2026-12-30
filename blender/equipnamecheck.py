@@ -60,7 +60,7 @@ def read_csv(path):
 def printed(roots):
     """What the sheets say: [(GlobalId, {column: words})], in order."""
     return [(g.getAttribute("data-item"), {t.getAttribute("data-col"): "".join(c.data for c in t.childNodes if c.nodeType == 3) for t in g.getElementsByTagName("text")})
-            for root in roots for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-item"]
+            for root in roots for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-item"]
 
 
 def _short(shown, whole):

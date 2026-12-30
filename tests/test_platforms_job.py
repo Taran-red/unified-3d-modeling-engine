@@ -3,7 +3,7 @@ import copy
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 PLATFORM = {"op": "platform", "name": "PF-1", "container": "$g", "at_mm": [1000, 2000], "length_mm": 6000, "width_mm": 3000, "top_mm": 3000, "column": "HEB140", "beam": "IPE160",
             "joist": "IPE120", "ladders": [{"side": "end", "at_mm": 1500}]}

@@ -1,6 +1,6 @@
 """Job validation: JSON Schema first, then the cross-field rules a schema can't express.
 
-Loops (`repeat`, `grid`) are expanded into ordinary features first (blender_mcp.loops): the job as written is checked
+Loops (`repeat`, `grid`) are expanded into ordinary features first (unified_3d_modeling_engine.loops): the job as written is checked
 against the schema, expanded, and the expanded job is checked again and is what gets hashed, built and verified.
 Problems in a feature a loop made name where it came from, e.g. `features/2 (repeat, i=1, j=0) → features/0`.
 """
@@ -173,7 +173,7 @@ def _overlapping_openings(features, parameters):
 @lru_cache(maxsize=None)
 def _shapes(name="shapes"):
     """The builder's own geometry (blender/shapes.py, railings.py, framing.py: plain numbers, no Blender), to refuse a shape before a run."""
-    spec = importlib.util.spec_from_file_location(f"blender_mcp_{name}", ROOT / "blender" / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"unified_3d_{name}", ROOT / "blender" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.path.insert(0, str(ROOT / "blender"))  # some of them use each other
     try:

@@ -1,9 +1,9 @@
-"""What an assembly job may say (blender_mcp/asmjob.py), before anything is made."""
+"""What an assembly job may say (unified_3d_modeling_engine/asmjob.py), before anything is made."""
 import copy
 
 import pytest
 
-from blender_mcp import schema
+from unified_3d_modeling_engine import schema
 
 PLATE = {"features": [{"op": "extrude", "name": "Body", "on": "xy", "from_mm": 0, "to_mm": {"param": "thick"}, "shapes": [{"rect_mm": [60, 40]}]},
                       {"op": "hole", "name": "Holes", "on": "xy", "from_mm": {"param": "thick"}, "into": "-", "at_mm": [[-20, 0], [20, 0]], "for": "M8", "through": True}],

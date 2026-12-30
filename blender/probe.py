@@ -1,4 +1,4 @@
-"""Host probe: prints one line `BLENDER_MCP_HOST {json}` describing headless Blender + Bonsai."""
+"""Host probe: prints one line `UNIFIED_3D_HOST {json}` describing headless Blender + Bonsai."""
 import json
 import sys
 
@@ -19,4 +19,4 @@ try:
     out["status"] = "PASS" if out["bonsai_installed"] else "BLOCKED"
 except Exception as exc:
     out["error"] = f"{type(exc).__name__}: {exc}"
-print("BLENDER_MCP_HOST " + json.dumps(out), flush=True)
+print("UNIFIED_3D_HOST " + json.dumps(out), flush=True)

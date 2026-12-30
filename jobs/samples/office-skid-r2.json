@@ -21,7 +21,7 @@
     {"op": "insert_step", "dependency": "skid", "solid": 6, "ifc_class": "IfcBuildingElementProxy", "name": "Tank Nozzle N1", "container": {"query": "IfcBuildingStorey, Name=\"Level 1\""}, "location_mm": [7000, 2000, 15], "as": "nozzle"},
     {"op": "insert_step", "dependency": "skid", "solid": 7, "ifc_class": "IfcBuildingElementProxy", "name": "Pump Motor P-101", "container": {"query": "IfcBuildingStorey, Name=\"Level 1\""}, "location_mm": [7000, 2000, 15], "as": "motor"},
     {"op": "insert_step", "dependency": "flange", "ifc_class": "IfcBuildingElementProxy", "name": "Spare Flange 4in", "container": {"query": "IfcBuildingStorey, Name=\"Level 1\""}, "location_mm": [8250, 2450, 500], "as": "flange"},
-    {"op": "pset", "element": "$tank", "name": "BlenderMCP_Equipment", "properties": {"Tag": "T-101", "Capacity_l": 250}}
+    {"op": "pset", "element": "$tank", "name": "Unified3D_Equipment", "properties": {"Tag": "T-101", "Capacity_l": 250}}
   ],
   "outputs": {"model": "small-office-skid.ifc", "preview": true},
   "validation": {

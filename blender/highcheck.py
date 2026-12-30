@@ -13,7 +13,7 @@ def read(root):
     """{a window's guid: {"gap", "frame": closed rings on paper}} of a sheet."""
     out = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-high":
+        if g.getAttribute("class") == "u3d-high":
             one = out.setdefault(g.getAttribute("data-window"), {"gap": [], "frame": []})
             for p in g.getElementsByTagName("path"):
                 for run in p.getAttribute("d").split("M")[1:]:

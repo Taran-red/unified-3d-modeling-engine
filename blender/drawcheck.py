@@ -133,7 +133,7 @@ def to_paper(u, w, scale, a, b):
 def north_arrows(svg_root, u, w, north_xy):
     """Every north arrow in one plan's SVG: its measured angle against true north on that paper. Returns
     (problems, rows). With no TrueNorth there must be no arrow."""
-    groups = [g for g in svg_root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-north"]
+    groups = [g for g in svg_root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-north"]
     if north_xy is None:
         return ([f"{len(groups)} north arrow(s) but the model has no TrueNorth"] if groups else []), []
     if not groups:
@@ -144,7 +144,7 @@ def north_arrows(svg_root, u, w, north_xy):
     if len(groups) > 1:
         problems.append(f"{len(groups)} north arrows")
     for g in groups:
-        axis = [p for p in g.getElementsByTagName("path") if p.getAttribute("class") == "blender-mcp-north-axis"]
+        axis = [p for p in g.getElementsByTagName("path") if p.getAttribute("class") == "u3d-north-axis"]
         pts = path_vertices(axis[0].getAttribute("d")) if axis else []
         if len(pts) < 2:
             problems.append("north arrow has no axis line")
@@ -321,7 +321,7 @@ def dims(root):
     out = []
     for g in root.getElementsByTagName("g"):
         names = g.getAttribute("class").split()
-        if "blender-mcp-dim" not in names:
+        if "u3d-dim" not in names:
             continue
         line = next(p for p in g.getElementsByTagName("path") if p.getAttribute("class") == "line")
         points = np.array(path_vertices(line.getAttribute("d")))
@@ -470,7 +470,7 @@ def level_marks(root):
     """[(storey name, metres, paper y)] of the level marks on a sheet."""
     out = []
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "blender-mcp-level":
+        if g.getAttribute("class") == "u3d-level":
             line = next(p for p in g.getElementsByTagName("path") if p.getAttribute("class") == "line")
             value, name = ("".join(c.data for c in t.childNodes) for t in g.getElementsByTagName("text"))
             out.append((name, float(value.replace("±", "")), path_vertices(line.getAttribute("d"))[0][1]))
@@ -493,7 +493,7 @@ def title_problems(root, want):
             problems.append(f"the title block has no {key}")
         elif got != value and not (got.endswith("…") and len(got) > 4 and value.startswith(got[:-1])):
             problems.append(f"the title block's {key} says {got!r}, expected {value!r}")
-    block = next((g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "blender-mcp-title"), None)
+    block = next((g for g in root.getElementsByTagName("g") if g.getAttribute("class") == "u3d-title"), None)
     if block is None:
         return problems + ["no title block"]
     frame = np.array([q for p in block.getElementsByTagName("path") if p.getAttribute("class") == "frame" for q in path_vertices(p.getAttribute("d"))])
@@ -551,7 +551,7 @@ def sheet_problems(root, paper):
         problems.append(f"the page isn't at its scale ({w:.0f} x {h:.0f} drawn on {size[0]:.0f} x {size[1]:.0f} mm)")
     frame, ink = [], []
     for g in (n for n in root.childNodes if n.nodeName == "g"):
-        title = g.getAttribute("class") == "blender-mcp-title"
+        title = g.getAttribute("class") == "u3d-title"
         for p in g.getElementsByTagName("path"):
             if title and p.getAttribute("class") == "frame":
                 frame.append(np.array(path_vertices(p.getAttribute("d"))))
@@ -572,7 +572,7 @@ def sheet_problems(root, paper):
 
 def frame_and_block(root):
     """((lowest, highest) corner of the frame, the same of the title block) of a sheet."""
-    title = next(g for g in root.childNodes if g.nodeName == "g" and g.getAttribute("class") == "blender-mcp-title")
+    title = next(g for g in root.childNodes if g.nodeName == "g" and g.getAttribute("class") == "u3d-title")
     frame, block = [np.array(path_vertices(p.getAttribute("d"))) for p in title.getElementsByTagName("path") if p.getAttribute("class") == "frame"]
     return (frame.min(0), frame.max(0)), (block.min(0), np.maximum(block.max(0), frame.max(0)))
 
@@ -979,7 +979,7 @@ def radii(root):
     """The radii a sheet gives: [{"mm", "tip" (its arrow's, on the wall), "tail", "box" (its number's, as in dims)}]."""
     out = []
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") != "blender-mcp-radius":
+        if g.getAttribute("class") != "u3d-radius":
             continue
         line = next(p for p in g.getElementsByTagName("path") if p.getAttribute("class") == "line")
         points = [np.array(p) for p in path_vertices(line.getAttribute("d"))]

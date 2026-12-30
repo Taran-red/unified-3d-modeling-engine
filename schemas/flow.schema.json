@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Blender MCP flow diagram job",
+ "title": "Unified 3D Modeling Engine flow diagram job",
  "description": "A process flow diagram or a block diagram: equipment, numbered streams and a table of their flows and conditions. Drawn before the P&ID, without a model. What flows into each piece of equipment must equal what flows out.",
  "type": "object",
  "additionalProperties": false,

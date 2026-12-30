@@ -21,14 +21,14 @@ STYLES = ((1, 2.8), (-1, 2.8), (1, 1.7), (-1, 1.7), (1, 4.2), (-1, 4.2))  # hatc
 SMALLEST = 100.0                          # mm on paper: an assembly drawn smaller than this gets larger paper, if there is any
 APART_H = 85.0                            # at least this much height for the items drawn apart
 FASTENERS = ("screw", "nut", "washer")
-CSS = ps.CSS.replace(".blender-mcp-title path {", """.blender-mcp-part-balloon path { stroke-width: 0.25; }
-.blender-mcp-part-balloon path.a { fill: #000; stroke: none; }
-.blender-mcp-part-balloon text { text-anchor: middle; }
-.blender-mcp-parts-list path { stroke-width: 0.2; }
-.blender-mcp-parts-list path.frame { stroke-width: 0.5; }
-.blender-mcp-parts-list text { font-size: 2.8px; }
-.blender-mcp-parts-list .label { font-size: 2.1px; fill: #555; }
-.blender-mcp-title path {""", 1)
+CSS = ps.CSS.replace(".u3d-title path {", """.u3d-part-balloon path { stroke-width: 0.25; }
+.u3d-part-balloon path.a { fill: #000; stroke: none; }
+.u3d-part-balloon text { text-anchor: middle; }
+.u3d-parts-list path { stroke-width: 0.2; }
+.u3d-parts-list path.frame { stroke-width: 0.5; }
+.u3d-parts-list text { font-size: 2.8px; }
+.u3d-parts-list .label { font-size: 2.1px; fill: #555; }
+.u3d-title path {""", 1)
 
 
 class Thing:
@@ -421,7 +421,7 @@ def _balloon(number, of, tip, at):
     way = (tip - at) / np.linalg.norm(tip - at)
     turn = np.linspace(0, 2 * math.pi, 41)[:-1]
     ring = lambda c, r: ps.d(np.stack([c[0] + r * np.cos(turn), c[1] + r * np.sin(turn)], 1), True)  # noqa: E731
-    return (f'<g class="blender-mcp-part-balloon" data-pos="{number}"><path d="{ps.d([at + way * BALLOON, tip])}"/><path class="a" d="{ring(tip, 0.6)}"/><path d="{ring(at, BALLOON)}"/>'
+    return (f'<g class="u3d-part-balloon" data-pos="{number}"><path d="{ps.d([at + way * BALLOON, tip])}"/><path class="a" d="{ring(tip, 0.6)}"/><path d="{ring(at, BALLOON)}"/>'
             f'<text x="{at[0]:.3f}" y="{at[1] + 1.25:.3f}">{number}</text></g>')
 
 
@@ -447,8 +447,8 @@ def table(rows, right, bottom):
             if value:
                 cells.append(f'<text data-col="{key}" style="font-size: {size:.2f}px" x="{x + 1.5:.2f}" y="{y + 4.1:.2f}">{escape(value)}</text>')
             x += w
-        out.append(f'<g class="blender-mcp-parts-row" data-pos="{row["pos"]}">{"".join(cells)}</g>')
-    return f'<g class="blender-mcp-parts-list">{"".join(out)}</g>', top
+        out.append(f'<g class="u3d-parts-row" data-pos="{row["pos"]}">{"".join(cells)}</g>')
+    return f'<g class="u3d-parts-list">{"".join(out)}</g>', top
 
 
 # ---- the sheet
@@ -561,11 +561,11 @@ def _svg(job, spec, made, k, paper, room, look, high, rows, numbers, mass, first
     paths = lambda those, extra="": "".join(f'<path{extra} d="{q if isinstance(q, str) else ps.d(q)}"/>' for q in those)  # noqa: E731
     for name, p in parts.items():
         x, y = spots[name][0] + dx, spots[name][1] + dy
-        out.append(f'<g class="blender-mcp-part-view" data-view="{escape(name)}" data-at="{x:.4f} {y:.4f}">')
-        out += [f'<g class="blender-mcp-part-hatch" data-part="{escape(of)}">{ps._moved(paths(those), x, y)}</g>' for of, those in p.hatch if those]
+        out.append(f'<g class="u3d-part-view" data-view="{escape(name)}" data-at="{x:.4f} {y:.4f}">')
+        out += [f'<g class="u3d-part-hatch" data-part="{escape(of)}">{ps._moved(paths(those), x, y)}</g>' for of, those in p.hatch if those]
         for cls, inner in (("lines", paths(p.lines)), ("cut", "".join(p.cuts)), ("dims", "".join(p.dims)), ("names", "".join(p.names)), ("balloons", "".join(p.balloons))):
             if inner:
-                out.append(f'<g class="blender-mcp-part-{cls}">{ps._moved(inner, x, y)}</g>')
+                out.append(f'<g class="u3d-part-{cls}">{ps._moved(inner, x, y)}</g>')
         out.append("</g>")
     if look:
         lo, hi = look.box()
@@ -580,14 +580,14 @@ def _svg(job, spec, made, k, paper, room, look, high, rows, numbers, mass, first
         lost = [of for of in numbers if of not in spots_]
         if lost:
             raise ValueError(f"{', '.join(lost)}: too small to point at on {paper}: use larger paper")
-        out.append(f'<g class="blender-mcp-part-exploded" data-k="{small:.8f}" data-at="{at[0] - m[0] * small:.5f} {at[1] + m[1] * small:.5f}">'
-                   f'<g class="blender-mcp-part-lines">{paths([put(p) for p in look.shown], " style=" + chr(34) + "stroke-width:0.3" + chr(34))}</g>'
-                   f'<g class="blender-mcp-part-centre">{paths([[put(look.flat(a)), put(look.flat(b))] for a, b in look.trails])}</g>'
-                   f'<g class="blender-mcp-part-balloons">{"".join(_balloon(*b) for b in balloons(edge, spots_, numbers))}</g></g>')
+        out.append(f'<g class="u3d-part-exploded" data-k="{small:.8f}" data-at="{at[0] - m[0] * small:.5f} {at[1] + m[1] * small:.5f}">'
+                   f'<g class="u3d-part-lines">{paths([put(p) for p in look.shown], " style=" + chr(34) + "stroke-width:0.3" + chr(34))}</g>'
+                   f'<g class="u3d-part-centre">{paths([[put(look.flat(a)), put(look.flat(b))] for a, b in look.trails])}</g>'
+                   f'<g class="u3d-part-balloons">{"".join(_balloon(*b) for b in balloons(edge, spots_, numbers))}</g></g>')
     out.append("</g>")
     out.append(table(rows, right, ph - ps.BORDER - ps.TITLE_H)[0])
     top = job["assembly"]
     fields = {"part": top["name"], "number": top.get("number", ""), "material": "see the parts list", "mass": f"{mass:.3g} kg" if mass else "", "scale": ps.said_scale(k), "sheet": "1 of 1",
               "date": date.today().isoformat(), **(spec.get("title_block") or {})}
-    out.append(f'<g class="blender-mcp-title">{ps._title(ps.BORDER, ps.BORDER, right, ph - ps.BORDER, fields, first_angle)}</g>')
+    out.append(f'<g class="u3d-title">{ps._title(ps.BORDER, ps.BORDER, right, ph - ps.BORDER, fields, first_angle)}</g>')
     return "".join(out) + "</svg>"

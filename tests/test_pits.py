@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 
-from blender_mcp.state import ROOT
+from unified_3d_modeling_engine.state import ROOT
 
 sys.path.insert(0, str(ROOT / "blender"))
 import pits  # noqa: E402
