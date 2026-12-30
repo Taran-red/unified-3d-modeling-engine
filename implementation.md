@@ -80,7 +80,7 @@ and speed: 25 items take one to two minutes with a drawing, so a few hundred wou
 
 | # | Item | What it has to do | Done when | Size |
 |---|---|---|---|---|
-| D1 | **Process and block diagrams** | Flow diagrams with streams and a table of flows, before the P&ID (P3) and drawn by the same layout | A flow diagram and its P&ID name the same equipment | M |
+| D1 | **Flow diagrams, the rest** (process and block diagrams with stream tables are done: `document_type: "flow_diagram"`) | Several sheets that continue each other, volume and mole flows, a heat balance, main control loops, positions set by hand; lines of a model that have no stream listed | A plant on three sheets whose flows add up across them | M |
 | D2 | **Electrical diagrams** | Single line diagrams, motor starters and control circuits, terminal and cable lists, with standard symbols | A panel with four motors: every wire on the diagram is on the list, and the other way round | L |
 | D3 | **Hydraulic and pneumatic diagrams** | Standard symbols, ports and connections, a parts list | A press circuit is drawn and every port is joined or marked closed | M |
 | D4 | **Drafting in 2D** | A DXF drawing from a job (lines, arcs, text, layers, blocks, hatches, dimensions), and changes to a DXF file somebody else made: layers, text, blocks, moved and added parts, two versions compared | A plan from another program is opened, changed and saved with everything else the same | L |
@@ -274,6 +274,7 @@ Newest first. Older work is in [docs/capabilities.md](docs/capabilities.md).
 
 | Date | Item | What the round taught |
 |---|---|---|
+| 2026-12-30 | Flow diagrams (D1): `document_type: "flow_diagram"`, `validation.flow_diagram` | Every number was right and the sheet still read wrong: a column's vapour left from its side. No check says that; looking did. The real distillation example had no line for its product, which only showed when the flows had to add up. And a word is only seen on black by its edge, so the check has to look a little round it |
 | 2026-12-30 | Relief valves, gauges and transmitters on their pipe (P5, second part), with an instrument list | A relief valve whose type in the model was wrong passed every check until that fault was planted: what a part is called and what it is are two checks |
 | 2026-12-30 | Fuller isometrics (P7, first part): weld numbers and `welds.csv`, cut pieces, flow arrows, gaskets and bolts, gauges, line data | Which way a tee is entered came out wrong at first: the port of a branch that flows in also says "in". 30 random lines found what the designed ones hadn't: a gauge at half a millimetre was refused, because the check compared words and not numbers. So a fix or a new check is also tried on random cases that it wasn't made with |
 | 2026-12-30 | A silo's name on plans | The drawing code and the check measured "near" in two ways, so a name could pass one and fail the other. The first test for it passed without the fix, because it used round numbers and not the real silo's |

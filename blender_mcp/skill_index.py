@@ -1,7 +1,7 @@
 """Skills that ship with Blender MCP, served to the agent by the MCP server (get_skill).
 
 `skills/blender-mcp/` is the main skill: how to write, run and fix jobs. The `skills/ifc-*` reference skills cover
-the IfcOpenShell API for `api` features, `skills/machine-parts` part jobs, `skills/assemblies` assembly jobs. The IFC skills' examples are Python for IfcOpenShell 0.8, so every time one is read it
+the IfcOpenShell API for `api` features, `skills/machine-parts` part jobs, `skills/assemblies` assembly jobs, `skills/flow-diagrams` flow diagram jobs. The IFC skills' examples are Python for IfcOpenShell 0.8, so every time one is read it
 is checked against the IfcOpenShell API of this Blender (`data/ifcopenshell-api.json`, written by
 `blender/api_manifest.py`) and served with a note on writing its calls as job features and listing the names and
 arguments that don't exist here.
@@ -155,7 +155,7 @@ def _frontmatter(text):
 
 @lru_cache(maxsize=1)
 def catalogue():
-    """{name: {"path", "description", "files", "reference"}}: the main skill first, then the IFC reference skills and those for machine parts and assemblies."""
+    """{name: {"path", "description", "files", "reference"}}: the main skill first, then the IFC reference skills and those for machine parts, assemblies and flow diagrams."""
     out = {}
     for skill in sorted(SKILLS.glob("*/SKILL.md"), key=lambda p: (p.parent.name != MAIN, p.parent.name)):
         meta, _ = _frontmatter(skill.read_text(encoding="utf-8"))

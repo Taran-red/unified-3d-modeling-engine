@@ -67,6 +67,11 @@ that file and the job, finds the faces and holes the mates speak of on the solid
 items lie face to face, so lost lines are looked for with rays and put back. For the view with the items apart, each one moves away from what it sits on until it is clear and can be seen. `sidecar/asmdrawingcheck.py` reads the
 sheet back with the same rules as a part's drawing, and also asks what every number points at.
 
+## Flow diagrams
+`blender_mcp/flowjob.py` adds up the job's own figures before anything is drawn. `sidecar/flowsheet.py` lays the sheet out with the P&ID's layout (`blender/pid.py`) and sets the table under it. `sidecar/flowcheck.py` reads the finished
+sheet: it knows equipment by the shape of its symbol, follows every line to what it touches, takes the direction from the arrow, finds each number's row and column by its place on the paper, and adds up the
+printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes.
+
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
 an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind

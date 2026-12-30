@@ -334,7 +334,7 @@ files in [samples/](../samples)).
 - A tall column is a `vessel` of `kind: "column"` on a skirt. Its bottom nozzle would sit inside the skirt, so take the bottoms from the shell, low down.
 - Pipes start from and end at the nozzles as at any other equipment, with `facing` and `near_mm` in the equipment's own axes. It is named on the drawings, listed, and drawn with its own symbol on a P&ID.
 - The `equipment_shapes` check looks for metal in the finished solid where the sizes say there is some and beside it where there should be none, and measures every nozzle. **Sizes only**: no flow, heat, pressure or strength is
-  calculated. Example: `jobs/examples/demo-distillation-r1.json`.
+  calculated. Example: `jobs/examples/demo-distillation-r2.json`.
 - Example: `jobs/examples/demo-tank-farm-r1.json`.
 
 ### Platforms, walkways and mezzanine floors
@@ -413,6 +413,16 @@ The finished file is measured again: every item and its shape, every mate, clash
 [`jobs/examples/demo-bearing-unit-r1.json`](../jobs/examples/demo-bearing-unit-r1.json) is a shaft in a bearing housing on a base plate,
 [`jobs/examples/demo-drive-set-r1.json`](../jobs/examples/demo-drive-set-r1.json) a motor, a coupling and a gearbox on a base frame. The [assemblies skill](../blender_mcp/skills/assemblies/SKILL.md) has the format and the limits.
 
+### Flow diagrams
+
+A job with `"document_type": "flow_diagram"` draws a process flow diagram or a block diagram: equipment, numbered streams and a table with their phase, temperature, pressure and flows, on one sheet as PDF, PNG, SVG and DXF, and the table
+as `streams.csv`. What flows into each piece of equipment has to flow out of it, in total and per component, or the job is refused with both sums. The finished sheet is read back: where every stream starts and ends, every
+number in the table, and the balance once more with the printed numbers. No Blender is needed.
+
+A building's job can name the diagram (`"dependencies": {"flow": {"kind": "flow", "job": "demo-distillation-flow-r1"}}` with `"validation": {"flow_diagram": "flow"}`): both must have the same equipment, and every stream a line of pipe
+from its start to its end. Examples: [`demo-distillation-flow-r1.json`](../jobs/examples/demo-distillation-flow-r1.json) and the plant [`demo-distillation-r2.json`](../jobs/examples/demo-distillation-r2.json). The
+[flow diagrams skill](../blender_mcp/skills/flow-diagrams/SKILL.md) has the format and the limits.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [
@@ -445,7 +455,7 @@ unit, written `{"model_mm": 200}`.
 
 ### Checks (`validation`)
 `expect_counts`, `expect_props`, `expect_bbox_mm` (size, and `min_mm` for position), `expect_quantities`,
-`step_match` (inserted STEP solids against their source: size, volume, faces and position), `clash`, `clearance`, `pid` (an existing P&ID written out), `ids` (an IDS file), `layout`, `allow_removed`. Always
+`step_match` (inserted STEP solids against their source: size, volume, faces and position), `clash`, `clearance`, `pid` (an existing P&ID written out), `flow_diagram` (a flow diagram job, see above), `ids` (an IDS file), `layout`, `allow_removed`. Always
 checked too: schema validity (edits are judged only on errors they add), every alias present, every original element
 kept (edits), every inserted STEP part true to its source in shape, size and position, Bonsai loads every element, previews render and aren't blank. Outputs get their own checks:
 quantities, STEP export (read back; every part's volume, size and place compared, and parts from the job's own STEP files must be those exact solids), drawings (read back and measured).
