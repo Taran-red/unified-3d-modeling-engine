@@ -126,10 +126,12 @@ class Place:
         self.roomy = set()  # lines with something beside them: an instrument, an actuator, a branch
         self.at, self.x, self.y, self.column = {}, 0, 0, 0
         self.side = {}  # of an exchanger, where it is known: {end: "tube" or "shell"}
+        self.over = {}  # {end: "top" or "bottom"}, where it is asked for
 
     def spread(self, order):
         """Give each line that ends here a place on a side: what leaves on the right, what comes in on the left. order: how high its other end is."""
-        sides = {"left": sorted((e for e in self.ends if e[1] == "to"), key=order), "right": sorted((e for e in self.ends if e[1] == "from"), key=order)}
+        beside_ = [e for e in self.ends if e not in self.over]
+        sides = {"left": sorted((e for e in beside_ if e[1] == "to"), key=order), "right": sorted((e for e in beside_ if e[1] == "from"), key=order)}
         if self.kind == "relief":  # an angle valve: in from below, out to the side
             if any(len(v) > 1 for v in sides.values()):
                 raise ValueError(f"{self.tag} is a relief valve with {len(self.ends)} lines: one comes in and one goes out")
@@ -158,6 +160,8 @@ class Place:
             first = (self.h - sum(steps[side])) // 2
             for n, e in enumerate(ends):
                 self.at[e] = ((0 if side == "left" else self.w, first + sum(steps[side][:n])), side)
+        for e, at in self.over.items():
+            self.at[e] = ((self.w // 2, 0), "up") if at == "top" else ((self.w // 2, self.h), "down")
 
     def label(self, half):
         """The middle of its name in grid steps, half as long as `half`: right below it, or beside the line that leaves there."""
@@ -432,6 +436,8 @@ def lay_out(want, stretch, longer=()):
                 p.ends.append((ln["name"], way))
                 if ln[way].get("side"):
                     p.side[ln["name"], way] = ln[way]["side"]
+                if ln[way].get("at"):
+                    p.over[ln["name"], way] = ln[way]["at"]
     roomy = {ln["name"] for ln in want["lines"] if any(p["kind"] in ("tap", "tee", "control") for p in ln["parts"])}
     for p in places.values():
         p.roomy = roomy

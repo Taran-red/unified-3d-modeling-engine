@@ -1,6 +1,7 @@
 """A flow diagram's sheet: equipment and numbered streams laid out from left to right as on a P&ID (pid.py), below them the table of the streams, and a title
 block. flowcheck.py reads it back without this file."""
 import csv
+import json
 import math
 import sys
 from datetime import date
@@ -132,10 +133,16 @@ def _title(doc, x0, y0, x1, y1, fields):
 def wanted(job):
     """The job as pid.sheet() takes it: every stream a line with its number on it."""
     blocks = job["diagram"]["kind"] == "block"
-    end = lambda e: {k: v for k, v in e.items()}  # noqa: E731
+    kinds, streams = {e["tag"]: e.get("kind") for e in job["equipment"]}, json.loads(json.dumps(job["streams"]))
+    met = {(s[w]["equipment"], s[w].get("at")) for s in streams for w in ("from", "to") if "equipment" in s[w]}
+    for t, kind in kinds.items():  # what the job leaves open: vapour goes off at the top, a column's liquid at the bottom
+        for phase, at, those in (("vapour", "top", ("column", "drum", "vessel")), ("liquid", "bottom", ("column",))):
+            off = [s["from"] for s in streams if s["from"].get("equipment") == t and s.get("phase") == phase]
+            if kind in those and len(off) == 1 and "at" not in off[0] and (t, at) not in met:
+                off[0]["at"] = at
     return {"equipment": [{"tag": e["tag"], "kind": "block" if blocks else e["kind"], "name": e.get("name", "")} for e in job["equipment"]],
-            "lines": [{"name": f"stream {s['number']}", "tag": s["number"], "from": end(s["from"]), "to": end(s["to"]), "thin": bool(s.get("utility")), "parts": [{"kind": "stream", "tag": s["number"]}]}
-                      for s in job["streams"]],
+            "lines": [{"name": f"stream {s['number']}", "tag": s["number"], "from": s["from"], "to": s["to"], "thin": bool(s.get("utility")), "parts": [{"kind": "stream", "tag": s["number"]}]}
+                      for s in streams],
             "instruments": [], "signals": []}
 
 

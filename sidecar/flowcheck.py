@@ -110,6 +110,8 @@ def diagram(root, job):
                 cx, cy = e.rings[0][0]
                 if ("tube" if abs(p[0] - cx) > abs(p[1] - cy) else "shell") != q[way]["side"]:  # its zigzag, across it, is its tubes
                     out.append(f"stream {n} meets the wrong side of {name}: it should be its {q[way]['side']} side")
+            elif q[way].get("at") and abs(p[1] - e.box[1 if q[way]["at"] == "top" else 3]) > NEAR:
+                out.append(f"stream {n} doesn't meet {name} at its {q[way]['at']}")
             if kind == "sheet":
                 flagged.append(p)
         (ax, ay), (bx, by) = r[-2], r[-1]

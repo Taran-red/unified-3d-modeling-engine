@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-distillation-flow-r1",
+  "document_type": "flow_diagram",
+  "description": "The process flow diagram of the small distillation unit in demo-distillation-r2, with its table of streams. The figures only show how the table works: they add up, but no process was calculated.",
+  "diagram": {"name": "Ethanol distillation", "kind": "process"},
+  "equipment": [
+    {"tag": "C-101", "kind": "column", "name": "Ethanol column"},
+    {"tag": "E-101", "kind": "exchanger", "name": "Condenser"},
+    {"tag": "V-101", "kind": "drum", "name": "Reflux drum"},
+    {"tag": "P-101", "kind": "pump", "name": "Reflux pump"},
+    {"tag": "P-102", "kind": "pump", "name": "Bottoms pump"}
+  ],
+  "streams": [
+    {"number": "1", "name": "Feed", "from": {"sheet": "Fermentation"}, "to": {"equipment": "C-101"}, "phase": "mixed", "temperature_c": 88, "pressure_barg": 0.3, "components_kg_h": {"Ethanol": 2000, "Water": 3000}},
+    {"number": "2", "name": "Overhead", "from": {"equipment": "C-101"}, "to": {"equipment": "E-101", "side": "shell"}, "phase": "vapour", "temperature_c": 80, "pressure_barg": 0.2, "components_kg_h": {"Ethanol": 2550, "Water": 195}},
+    {"number": "3", "name": "Condensate", "from": {"equipment": "E-101", "side": "shell"}, "to": {"equipment": "V-101"}, "phase": "liquid", "temperature_c": 60, "pressure_barg": 0.1, "components_kg_h": {"Ethanol": 2550, "Water": 195}},
+    {"number": "4", "name": "Pump suction", "from": {"equipment": "V-101"}, "to": {"equipment": "P-101"}, "phase": "liquid", "temperature_c": 60, "pressure_barg": 0.1, "components_kg_h": {"Ethanol": 2550, "Water": 195}},
+    {"number": "5", "name": "Reflux", "from": {"equipment": "P-101"}, "to": {"equipment": "C-101"}, "phase": "liquid", "temperature_c": 60, "pressure_barg": 2.5, "components_kg_h": {"Ethanol": 850, "Water": 65}},
+    {"number": "6", "name": "Distillate", "from": {"equipment": "P-101"}, "to": {"sheet": "Product storage"}, "phase": "liquid", "temperature_c": 60, "pressure_barg": 2.5, "components_kg_h": {"Ethanol": 1700, "Water": 130}},
+    {"number": "7", "name": "Bottoms", "from": {"equipment": "C-101"}, "to": {"equipment": "P-102"}, "phase": "liquid", "temperature_c": 95, "pressure_barg": 0.4, "components_kg_h": {"Ethanol": 300, "Water": 2870}},
+    {"number": "8", "name": "Pumped bottoms", "from": {"equipment": "P-102"}, "to": {"sheet": "Waste water"}, "phase": "liquid", "temperature_c": 95, "pressure_barg": 2, "components_kg_h": {"Ethanol": 300, "Water": 2870}},
+    {"number": "9", "name": "Cooling water", "utility": true, "from": {"sheet": "Cooling tower"}, "to": {"equipment": "E-101", "side": "tube"}, "phase": "liquid", "temperature_c": 20, "pressure_barg": 3, "flow_kg_h": 50000},
+    {"number": "10", "name": "Cooling water return", "utility": true, "from": {"equipment": "E-101", "side": "tube"}, "to": {"sheet": "Cooling tower"}, "phase": "liquid", "temperature_c": 32, "pressure_barg": 2.5, "flow_kg_h": 50000}
+  ],
+  "outputs": {"drawing": {"title_block": {"project": "Small distillation unit", "client": "Example client", "number": "PFD-101", "revision": "A"}}}
+}

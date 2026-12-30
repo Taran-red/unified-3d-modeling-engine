@@ -55,6 +55,36 @@ def test_a_thin_line_is_a_utility():
     assert "stream 4" in wrong(ready, svg.replace("run thin", "run", 1))
 
 
+def ends(svg):
+    """{stream: (where its line starts, where it ends)}"""
+    s = flowcheck.pidcheck.Sheet(minidom.parseString(svg.encode("utf-8")).documentElement)
+    return s, {d.tag: next((r[0], r[-1]) for r in s.runs if flowcheck.pidcheck._along(r, d.mid)[1] < 0.3) for d in s.streams}
+
+
+def column(svg):
+    s, at = ends(svg)
+    return next(e.box for e in s.equipment if flowcheck.pidcheck.equipment_kind(e) == "column"), at
+
+
+def test_vapour_leaves_a_column_at_its_top_and_liquid_at_its_bottom():
+    job = copy.deepcopy(JOB)
+    job["streams"][5]["phase"], job["streams"][6]["phase"] = "vapour", "liquid"
+    ready, svg = drawn(job)
+    (_, y0, _, y1), at = column(svg)
+    assert abs(at["6"][0][1] - y0) < 0.1 and abs(at["7"][0][1] - y1) < 0.1 and wrong(ready, svg) == ""
+
+
+def test_the_job_may_say_where_a_stream_meets_its_equipment():
+    job = copy.deepcopy(JOB)
+    job["streams"][2]["to"]["at"], job["streams"][6]["from"]["at"] = "top", "bottom"
+    ready, svg = drawn(job)
+    (_, y0, _, y1), at = column(svg)
+    assert abs(at["3"][1][1] - y0) < 0.1 and abs(at["7"][0][1] - y1) < 0.1 and wrong(ready, svg) == ""
+    turned = copy.deepcopy(ready)
+    turned["streams"][2]["to"]["at"], turned["streams"][6]["from"]["at"] = "bottom", "top"
+    assert "stream 3" in wrong(turned, svg) and "stream 7" in wrong(turned, svg)
+
+
 def swap(svg, a, b):
     return svg.replace(f">{a}<", ">@<").replace(f">{b}<", f">{a}<").replace(">@<", f">{b}<")
 
@@ -121,6 +151,11 @@ def plant(seed, blocks=False):
             if sum(missing.values()) > 1e-9:  # what the way back can't bring comes from outside
                 add({"sheet": "Make-up"}, {"equipment": f"U-{back}"}, missing)
         add({"equipment": f"U-{k}", **side}, {"equipment": f"U-{k + 1}"} if k < n else {"sheet": "Sales"}, flow)
+    for e in equipment:  # some of them met at the top or at the bottom
+        for at in ("top", "bottom"):
+            near = [s[w] for s in streams for w in ("from", "to") if s[w].get("equipment") == e["tag"] and "at" not in s[w]]
+            if e["kind"] not in ("pump", "compressor", "exchanger") and near and r.random() < 0.3:
+                r.choice(near)["at"] = at
     if blocks:
         equipment = [{"tag": e["tag"]} for e in equipment]
         for s in streams:

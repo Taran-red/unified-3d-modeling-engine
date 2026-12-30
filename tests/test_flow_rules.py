@@ -76,7 +76,8 @@ def test_a_stream_without_a_flow_leaves_its_equipment_unchecked_and_says_so():
     (lambda j: j["streams"][0]["to"].update(equipment="P-999"), "P-999"), (lambda j: j["streams"][1]["to"].pop("side"), "E-101"),
     (lambda j: j["streams"][2]["to"].update(side="tube"), "T-101"), (lambda j: j["streams"][0].update(flow_kg_h=4000), "stream 1"),
     (lambda j: j["equipment"].append({"tag": "V-9", "kind": "vessel"}), "V-9"), (lambda j: j["equipment"][0].update(kind="box car"), "box car"),
-    (lambda j: j["streams"][0].update(to={"sheet": "Elsewhere"}), "stream 1")])
+    (lambda j: j["streams"][0].update(to={"sheet": "Elsewhere"}), "stream 1"), (lambda j: j["streams"][0]["to"].update(at="top"), "P-101"),
+    (lambda j: [j["streams"][k]["from"].update(at="top") for k in (5, 6)], "T-101")])
 def test_what_can_not_be_drawn_is_refused(change, words):
     j = job()
     change(j)

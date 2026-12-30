@@ -150,6 +150,13 @@
            "shell"
           ],
           "description": "Of an exchanger with two flows: which side of it. Each side has to add up on its own."
+         },
+         "at": {
+          "enum": [
+           "top",
+           "bottom"
+          ],
+          "description": "Where it meets a vessel, column, drum, tank, silo, filter or box. Left out: on the left when it comes in and on the right when it leaves, but the only vapour leaving a column, drum or vessel at the top, and the only liquid leaving a column at the bottom."
          }
         }
        },
@@ -192,6 +199,13 @@
            "shell"
           ],
           "description": "Of an exchanger with two flows: which side of it. Each side has to add up on its own."
+         },
+         "at": {
+          "enum": [
+           "top",
+           "bottom"
+          ],
+          "description": "Where it meets a vessel, column, drum, tank, silo, filter or box. Left out: on the left when it comes in and on the right when it leaves, but the only vapour leaving a column, drum or vessel at the top, and the only liquid leaving a column at the bottom."
          }
         }
        },

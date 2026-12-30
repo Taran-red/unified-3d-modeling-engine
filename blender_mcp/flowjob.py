@@ -108,6 +108,12 @@ def prepare(job):
                 problems.append(f"{what}: {t} is no exchanger, so it has no {s[way]['side']} side")
     problems += [f"no stream meets {t}" for t in kinds if t not in met]
     for t, kind in kinds.items():
+        for at in ("top", "bottom"):
+            there = [s["number"] for s in out["streams"] for w in ("from", "to") if s[w].get("equipment") == t and s[w].get("at") == at]
+            if there and kind in ("pump", "compressor", "exchanger"):
+                problems.append(f"stream {there[0]}: {t} is drawn round, as {kind}s are: leave out at" + (" and say side" if kind == "exchanger" else ""))
+            elif len(there) > 1:
+                problems.append(f"streams {', '.join(there)} all meet {t} at the {at}: one at most")
         ends = [s[w] for s in out["streams"] for w in ("from", "to") if s[w].get("equipment") == t]
         if kind == "exchanger" and 0 < sum("side" in e for e in ends) < len(ends):
             problems.append(f"{t}: say side (tube or shell) on every stream that meets it, or on none")
