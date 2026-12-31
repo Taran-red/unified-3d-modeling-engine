@@ -78,6 +78,11 @@ printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes
 `sidecar/elecdrawing.py` reads the finished sheets without either: it knows a symbol by its lines, joins wires only where they end on each other or cross at a dot, takes tags and pin numbers from the words beside them, and follows a wire number
 from sheet to sheet. `sidecar/eleccheck.py` then puts that circuit under power, presses its buttons, trips its relays and runs its timers, and looks at which phases reach which motor. The lists are compared with the drawing, both ways.
 
+## Hydraulic and pneumatic diagrams
+`unified_3d_modeling_engine/fluidjob.py` refuses circuits that can't work. `sidecar/fluidnet.py` works out the components, what each valve joins in each position, and every line; `sidecar/fluidsheet.py` draws them on the sheets of the electrical
+diagrams. `sidecar/fluiddrawing.py` reads them back without either, down to which ports the lines in each box of a valve join. `sidecar/fluidcheck.py` then operates what was read: it follows the pressure from the pump and the way back to
+the tank through each valve position, with check valves that open one way, or by their pilot line. The forces and speeds in the list are worked out a second time.
+
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
 an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind

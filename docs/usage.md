@@ -436,6 +436,15 @@ carry its motor's current is refused. The finished sheets are read back by their
 Nothing is calculated (cable sizes, short-circuit currents, selectivity), and a qualified electrician has to check a panel before it is built. Example: [`demo-motor-panel-r1.json`](../jobs/examples/demo-motor-panel-r1.json). The
 [electrical diagrams skill](../unified_3d_modeling_engine/skills/electrical-diagrams/SKILL.md) has the format and the limits.
 
+### Hydraulic and pneumatic diagrams
+
+A job with `"document_type": "fluid_power_diagram"` draws the circuit of up to six cylinders or motors run by oil or compressed air: the supply, a directional valve for each axis, and the check valves, throttles and limit switches you ask
+for. The result is A3 sheets as PDF, PNG, SVG and DXF, `components.csv`, and `axes.csv` with each axis's force and speed without losses. The finished sheet is read back by its lines and operated coil by coil. No Blender is needed.
+
+A qualified person has to check a circuit before it is built. Examples: [`demo-press-hydraulics-r1.json`](../jobs/examples/demo-press-hydraulics-r1.json),
+[`demo-pick-and-place-air-r1.json`](../jobs/examples/demo-pick-and-place-air-r1.json). The
+[hydraulics and pneumatics skill](../unified_3d_modeling_engine/skills/hydraulics-and-pneumatics/SKILL.md) has the format and the limits.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

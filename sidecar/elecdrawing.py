@@ -188,6 +188,8 @@ def off(p, a, b):
 
 
 class Sheet:
+    symbol = Symbol
+
     def __init__(self, name, root):
         self.name, self.root, self.found = name, root, []
         groups = {}
@@ -197,7 +199,7 @@ class Sheet:
         self.wires = [points(e) for e in paths if e.nodeName == "path"]
         self.heavy = [e.getAttribute("class") == "power" for e in paths if e.nodeName == "path"]
         self.dots = [(float(e.getAttribute("cx")), float(e.getAttribute("cy"))) for e in paths if e.nodeName == "circle"]
-        self.symbols = [Symbol(g) for g in groups.get("u3d-electrical", ())]
+        self.symbols = [self.symbol(g) for g in groups.get("u3d-electrical", ()) if g.childNodes]
         self.words = [Word(t) for g in groups.get("u3d-electrical-words", ()) for t in g.getElementsByTagName("text")]
         self.rules = [points(e) for g in groups.get("u3d-list", ()) for e in g.getElementsByTagName("path")]
         fields = {t.getAttribute("data-field"): "".join(c.data for c in t.childNodes) for g in groups.get("u3d-title", ()) for t in g.getElementsByTagName("text") if t.getAttribute("data-field")}

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-pick-and-place-air-r1",
+  "document_type": "fluid_power_diagram",
+  "description": "The pneumatic circuit of a pick-and-place unit: a lift, a slide, a gripper that keeps its grip when the power fails, and a stopper. The sizes are typical ones, not calculated for a real machine.",
+  "medium": "pneumatic",
+  "circuit": {"tag": "PU-3", "name": "Pick and place"},
+  "supply": {"from": "Compressed air main", "pressure_bar": 8, "set_bar": 6, "filter_um": 40},
+  "axes": [
+    {"name": "Lift", "kind": "double", "bore_mm": 40, "rod_mm": 16, "stroke_mm": 150, "valve": "5/3", "centre": "closed", "throttle": ["extend", "retract"], "switches": ["retracted", "extended"], "load_kn": {"extend": 0.3}},
+    {"name": "Slide", "kind": "double", "bore_mm": 32, "rod_mm": 12, "stroke_mm": 300, "valve": "5/2", "throttle": ["extend", "retract"], "switches": ["retracted", "extended"]},
+    {"name": "Gripper", "kind": "double", "bore_mm": 25, "rod_mm": 10, "stroke_mm": 20, "valve": "5/2", "coils": 2, "switches": ["extended"]},
+    {"name": "Stopper", "kind": "single", "bore_mm": 20, "rod_mm": 8, "stroke_mm": 15, "valve": "3/2"}
+  ],
+  "outputs": {"drawing": {"title_block": {"client": "Example Tools", "drawn_by": "UME", "number": "P-301", "revision": "A"}}}
+}

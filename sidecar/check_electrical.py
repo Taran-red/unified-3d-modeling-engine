@@ -32,13 +32,13 @@ def on_paper(s):
     return words, np.array(points)
 
 
-def check(folder, job):
-    out = elecdrawing.check(folder, job)
+def check(folder, job, reader=elecdrawing):
+    out = reader.check(folder, job)
     asked = job["outputs"]["drawing"].get("title_block", {}) if isinstance(job["outputs"]["drawing"], dict) else {}
     block, sheet, files, titles = [], [], {}, {}
     for file in sorted(folder.glob("drawing-*.svg")):
         root = minidom.parse(str(file)).documentElement
-        s = elecdrawing.Sheet(file.name, root)
+        s = reader.Sheet(file.name, root)
         block += [f"sheet {s.number}: the title block says {k} {s.fields.get(k) or 'nothing'}, not {v}" for k, v in asked.items() if s.fields.get(k) != v]
         title = s.fields.get("title")
         if not title or title in titles:
@@ -51,7 +51,7 @@ def check(folder, job):
     return out | {"title_block": (block, {}), "sheet": (sheet, {"paper": "A3"})} | files
 
 
-def main(folder):
+def main(folder, check=check):
     job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
     checks = {k: {"ok": not problems, "problems": problems[:MOST], **({"found": len(problems)} if len(problems) > MOST else {}), **more} for k, (problems, more) in check(folder, job).items()}
     failed = [k for k, c in checks.items() if not c["ok"]]

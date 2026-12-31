@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-press-hydraulics-r1",
+  "document_type": "fluid_power_diagram",
+  "description": "The hydraulic circuit of a small workshop press: a ram that is held by pilot-operated check valves and slowed on its way down, a clamp with a spring return, and a turntable. The sizes are typical ones, not calculated for a real press.",
+  "medium": "hydraulic",
+  "circuit": {"tag": "HPU-1", "name": "Workshop press"},
+  "supply": {"tank_l": 120, "pump_lpm": 25, "motor_kw": 7.5, "relief_bar": 160, "filter_um": 10, "cooler": true, "accumulator_l": 6},
+  "axes": [
+    {"name": "Press ram", "kind": "double", "bore_mm": 100, "rod_mm": 56, "stroke_mm": 400, "valve": "4/3", "centre": "float", "hold": true, "throttle": ["extend"], "switches": ["retracted", "extended"], "load_kn": {"extend": 100, "retract": 5}},
+    {"name": "Clamp", "kind": "single", "bore_mm": 40, "rod_mm": 20, "stroke_mm": 50, "valve": "3/2", "switches": ["extended"], "load_kn": {"extend": 12}},
+    {"name": "Turntable", "kind": "motor", "displacement_cc": 50, "valve": "4/3", "centre": "closed", "throttle": ["extend", "retract"]}
+  ],
+  "outputs": {"drawing": {"title_block": {"client": "Example Tools", "drawn_by": "UME", "number": "H-201", "revision": "A"}}}
+}

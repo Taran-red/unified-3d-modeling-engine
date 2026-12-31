@@ -21,6 +21,7 @@ PITCH = 8.0  # between two poles
 CSS = """
 .u3d-wire path { fill: none; stroke: #000; stroke-width: 0.25; }
 .u3d-wire path.power { stroke-width: 0.35; }
+.u3d-wire path.pilot { stroke-dasharray: 1.6 0.8; }
 .u3d-wire circle { fill: #000; stroke: none; }
 .u3d-electrical path, .u3d-electrical circle { fill: none; stroke: #000; stroke-width: 0.35; stroke-linejoin: round; }
 .u3d-electrical path.link { stroke-width: 0.18; stroke-dasharray: 1.2 0.8; }

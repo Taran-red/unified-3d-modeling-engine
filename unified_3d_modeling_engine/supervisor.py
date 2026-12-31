@@ -42,7 +42,8 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
           "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py",
-          "unified_3d_modeling_engine/elecjob.py", "sidecar/make_electrical.py", "sidecar/elecnet.py", "sidecar/elecsheet.py", "sidecar/check_electrical.py", "sidecar/elecdrawing.py", "sidecar/eleccheck.py"]
+          "unified_3d_modeling_engine/elecjob.py", "sidecar/make_electrical.py", "sidecar/elecnet.py", "sidecar/elecsheet.py", "sidecar/check_electrical.py", "sidecar/elecdrawing.py", "sidecar/eleccheck.py",
+          "unified_3d_modeling_engine/fluidjob.py", "sidecar/make_fluid.py", "sidecar/fluidnet.py", "sidecar/fluidsheet.py", "sidecar/check_fluid.py", "sidecar/fluiddrawing.py", "sidecar/fluidcheck.py"]
 
 
 class Rejected(ValueError):
@@ -195,7 +196,7 @@ def place_exact(folder: Path, exported: dict, name: str) -> str | None:
 
 
 CAD = {"part": ("make_part.py", "check_part.py"), "assembly": ("make_assembly.py", "check_assembly.py"),
-       "flow_diagram": ("make_flow.py", "check_flow.py"), "electrical_diagram": ("make_electrical.py", "check_electrical.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
+       "flow_diagram": ("make_flow.py", "check_flow.py"), "electrical_diagram": ("make_electrical.py", "check_electrical.py"), "fluid_power_diagram": ("make_fluid.py", "check_fluid.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
 
 
 def cad_command(script, attempt):
@@ -215,6 +216,8 @@ def declared_outputs(job):
         return ["streams.csv", "drawings.png", "drawings.pdf"]
     if job["document_type"] == "electrical_diagram":
         return ["wires.csv", "terminals.csv", "cables.csv", "parts.csv", "drawings.png", "drawings.pdf"]
+    if job["document_type"] == "fluid_power_diagram":
+        return ["components.csv", "axes.csv", "drawings.png", "drawings.pdf"]
     names = meshes + (["quantities.csv"] if out.get("quantities") else [])
     if job.get("strength"):
         names += ["strength.csv", "support_loads.csv"]
