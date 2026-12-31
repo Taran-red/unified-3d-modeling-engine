@@ -103,3 +103,47 @@ def records(data):
         if out:
             out[-1].append(code + b"\n" + value)
     return [b"\n".join(r) for r in out]
+
+
+def random_job(seed):
+    """A new drawing with a random number of everything a job can draw, in blocks too."""
+    import math
+    import random
+    r = random.Random(seed)
+    near = lambda: [round(r.uniform(-5000, 5000), r.choice((0, 1, 4))) for _ in "xy"]  # noqa: E731
+    size = lambda a, b: round(r.uniform(a, b), 2)  # noqa: E731
+    layers = [{"name": n, "color": r.randrange(1, 256), **({"linetype": r.choice(("CENTER", "DASHED", "HIDDEN", "PHANTOM", "DOT", "CONTINUOUS"))} if r.random() < 0.5 else {}),
+               **({"lineweight_mm": r.choice((0.13, 0.25, 0.5, 1.4))} if r.random() < 0.5 else {})} for n in r.sample(["Walls", "Doors", "Räume", "Axes", "Notes", "Fill 2"], 4)]
+    on = lambda: r.choice(layers)["name"]  # noqa: E731
+    said = lambda: r.choice(("Workshop", "Ø 40 ±0.1", "100 %% full", "%%c", "Größe 5", "a\\P{b}", "20°"))  # noqa: E731
+
+    def shape(op):
+        f = {"op": op, "layer": on()}
+        if op == "line":
+            f |= {"from": near(), "to": near()}
+        elif op == "circle":
+            f |= {"center": near(), "radius": size(5, 900)}
+        elif op == "arc":
+            a = size(-400, 400)
+            f |= {"center": near(), "radius": size(5, 900), "from_deg": a, "to_deg": a + size(5, 350)}
+        elif op == "polyline":
+            f |= {"points": [near() + ([size(-1, 1)] if r.random() < 0.4 else []) for _ in range(r.randrange(3, 8))], "closed": r.random() < 0.5}
+        elif op == "text":
+            f |= {"at": near(), "text": said(), "height": size(20, 300), "align": r.choice(("left", "center", "right", "middle_left", "middle_center", "middle_right")), "rotate_deg": r.choice((0, 90, 33.3))}
+        elif op == "hatch":
+            (x, y), w, n = near(), size(100, 900), r.randrange(3, 7)
+            f |= {"points": [[round(x + w * math.cos(2 * math.pi * k / n), 3), round(y + w * math.sin(2 * math.pi * k / n), 3)] for k in range(n)]}
+            f |= r.choice(({}, {"pattern": "SOLID"}, {"pattern": r.choice(("ANSI31", "ANSI32", "ANSI37", "AR-CONC", "EARTH", "NET", "BRICK")), "scale": size(20, 60)}))
+        elif op == "dimension":
+            a, b = near(), near()
+            f |= {"from": a, "to": b, "line_at": near(), "direction": r.choice(("horizontal", "vertical", "aligned")), "text_height": size(20, 300), "decimals": r.randrange(5)}
+        return f
+    simple = ["line", "circle", "arc", "polyline", "text", "hatch"]
+    door = {"name": "Door 900", "features": [shape(op) for op in r.sample(simple, 3)], "attributes": [{"tag": "NUMBER", "at": near(), "height": size(20, 200), "text": "D?"}, {"tag": "FIRE", "at": near(), "height": 50, "layer": on()}]}
+    pair = {"name": "Räder", "features": [shape("circle"), {"op": "insert", "layer": on(), "block": "door 900", "at": near(), "rotate_deg": 90, "scale": 0.5, "attributes": {"NUMBER": "D7"}}]}
+    inserts = [{"op": "insert", "layer": on(), "block": b, "at": near(), **({"rotate_deg": size(-300, 300), "scale": size(0.2, 3)} if r.random() < 0.7 else {}),
+                **({"attributes": {"NUMBER": said()}} if b == "Door 900" and r.random() < 0.7 else {})} for b in ("Door 900", "Door 900", "RÄDER")]
+    things = [shape(op) for op in (*simple, "dimension", "dimension", *r.choices((*simple, "dimension"), k=6))] + inserts
+    r.shuffle(things)
+    return {"schema_version": 1, "job_id": f"t-draft-{seed}", "document_type": "drafting", "description": "A random drawing", "units": r.choice(("mm", "cm", "m", "in", "ft")), "layers": layers, "blocks": [pair, door],
+            "features": [{"id": f"f{i}", **f} for i, f in enumerate(things)], "outputs": {"model": "random.dxf"}}

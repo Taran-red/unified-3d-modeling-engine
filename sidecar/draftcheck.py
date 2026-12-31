@@ -649,3 +649,310 @@ def _changes(was, now, job):
             rest = [] if renamed else rest
     out["nothing_else"] = (rest, {"records": len(_records(now))})
     return out
+
+
+# ---- a new drawing, read without the library that wrote it
+
+SAME = 1e-6
+UNITS = {"in": 1, "ft": 2, "mm": 4, "cm": 5, "m": 6}
+PLACED = {"left": (0, 0), "center": (1, 0), "right": (2, 0), "middle_left": (0, 2), "middle_center": (1, 2), "middle_right": (2, 2)}
+LOOKS = {6, 48, 60, 62, 370, 420, 430, 440}  # codes that give one thing another look than its layer's
+SIGN = re.compile(r"%%(?:(\d{3})|([dcpuok%]))", re.I)
+
+
+class Read:
+    """A DXF file's layers, blocks and things, by its codes."""
+
+    def __init__(self, data):
+        self.units, self.layers, self.blocks, self.model, self.version = None, {}, {}, [], ""
+        section, block, last, holder = None, None, None, None
+        for _, pairs, _ in _records(data):
+            kind, first = pairs[0][1].strip().decode("ascii", "replace"), {}
+            body = [(c, v.decode("utf-8", "replace") if c in (1, 2, 3, 6, 7, 8) else v.strip().decode("utf-8", "replace")) for c, v in _loose(pairs)[1:]]
+            for c, v in body:
+                first.setdefault(c, v)
+            if kind == "SECTION":
+                section, block = first.get(2), None
+                if section == "HEADER":
+                    self.units = next((int(b[1]) for a, b in zip(body, body[1:]) if a == (9, "$INSUNITS")), None)
+            elif section == "TABLES" and kind == "LAYER":
+                self.layers[first[2].lower()] = (int(first.get(62, 7)), first.get(6, "").upper(), int(first.get(370, -3)), int(first.get(70, 0)) & 5)
+            elif section == "BLOCKS" and kind == "BLOCK":
+                block = self.blocks.setdefault(first[2].lower(), {"at": (float(first.get(10, 0)), float(first.get(20, 0))), "things": []})
+            elif section == "BLOCKS" and kind == "ENDBLK":
+                block = None
+            elif section in ("BLOCKS", "ENTITIES") and kind != "ENDSEC":
+                thing = {"kind": kind, "body": body, "first": first, "layer": first.get(8, "").lower(), "parts": []}
+                into = self.model if section == "ENTITIES" and first.get(67, "0").strip() == "0" else block["things"] if block else []
+                if kind == "ATTRIB" and last is not None:
+                    last["parts"].append(thing)
+                elif kind != "SEQEND":
+                    into.append(thing)
+                    last = thing if kind == "INSERT" else None
+
+
+def _n(thing, code, default=0.0):
+    return float(thing["first"].get(code, default))
+
+
+def _at(thing, code=10):
+    return _n(thing, code), _n(thing, code + 10)
+
+
+def _close(a, b, by=1.0):
+    return abs(a - b) <= SAME * max(1, abs(a), abs(b)) * by
+
+
+def _spot(a, b):
+    return _close(a[0], b[0]) and _close(a[1], b[1])
+
+
+def _turn(a, b):
+    """Are two angles the same but for full turns?"""
+    return abs((a - b + 180) % 360 - 180) < 1e-6
+
+
+def _tells(value):
+    return SIGN.sub(lambda m: chr(int(m[1])) if m[1] else {"d": "°", "c": "Ø", "p": "±", "%": "%"}.get(m[2].lower(), ""), value)
+
+
+def _text_is(t, said, at, high, align, turned):
+    if _tells(t["first"].get(1, "")) != said:
+        return f"says {_tells(t['first'].get(1, ''))!r}, not {said!r}"
+    if not _close(_n(t, 40), high):
+        return f"is {_n(t, 40):g} high, not {high:g}"
+    if not _turn(_n(t, 50), turned):
+        return f"is turned by {_n(t, 50):g}°, not {turned:g}°"
+    if (int(_n(t, 72)), int(_n(t, 74 if t["kind"] in ("ATTRIB", "ATTDEF") else 73))) != PLACED[align]:
+        return f"isn't aligned {align}"
+    if _n(t, 71) or not _close(_n(t, 41, 1), 1) or _n(t, 51):
+        return "is mirrored, slanted or stretched"
+    for code in (10, 11) if align != "left" or 11 in t["first"] else (10,):  # both points: programs differ in which one they use
+        if not _spot(_at(t, code), at):
+            return f"stands at {_at(t, code)}, not {tuple(at)}"
+    return None
+
+
+def _outline(t):
+    """[(x, y, bulge)] of an LWPOLYLINE."""
+    out = []
+    for c, v in t["body"]:
+        if c == 10:
+            out.append([float(v), 0.0, 0.0])
+        elif c in (20, 42) and out:
+            out[-1][1 if c == 20 else 2] = float(v)
+    return out
+
+
+def _hatch_is(t, f, metric):
+    pattern = f.get("pattern", "SOLID")
+    if t["first"].get(2) != pattern or int(_n(t, 70)) != (pattern == "SOLID"):
+        return f"is filled with {t['first'].get(2)}, not {pattern}"
+    if int(_n(t, 91)) != 1:
+        return f"has {int(_n(t, 91))} outlines, not 1"
+    k = next(i for i, (c, _) in enumerate(t["body"]) if c == 93)
+    pts, n = [], int(t["body"][k][1])
+    for c, v in t["body"][k:]:
+        if c == 10 and len(pts) < n:
+            pts.append([float(v), 0.0])
+        elif c == 20 and pts and len(pts) <= n:
+            pts[-1][1] = float(v)
+        elif c in (97, 75):
+            break
+    if len(pts) != len(f["points"]) or not all(_spot(a, b) for a, b in zip(pts, f["points"])):
+        return "has another outline"
+    if pattern != "SOLID":
+        if not _close(_n(t, 41), f.get("scale", 1)):
+            return f"has its pattern at scale {_n(t, 41):g}, not {f.get('scale', 1):g}"
+        known = {name.upper(): lines for name, lines in _patterns().items()}[pattern]
+        size, body = f.get("scale", 1) * (1 if metric else 1 / 25.4), [(c, float(v)) for c, v in t["body"] if c in (53, 43, 44, 45, 46, 49)]
+        rows = []
+        for c, v in body:
+            if c == 53:
+                rows.append([v, [], []])
+            elif rows:
+                rows[-1][2 if c == 49 else 1].append(v)
+        if len(rows) != len(known):
+            return f"has {len(rows)} families of lines, and {pattern} has {len(known)}"
+        for (angle, place, dashes), (a, base, off, items) in zip(rows, known):
+            want, gaps = [v * size for v in (*base, *off)], [v * size for v in items]
+            if not _turn(angle, a) or len(dashes) != len(gaps) or not all(abs(x - y) < 1e-4 * size for x, y in zip([*place, *dashes], [*want, *gaps])):
+                return f"isn't {pattern} at scale {f.get('scale', 1):g}"
+    return None
+
+
+def _patterns():
+    from ezdxf.tools.pattern import load
+    return load(measurement=1, factor=1.0)
+
+
+def _dimension_is(t, f, read):
+    a, b, at, way = f["from"], f["to"], f["line_at"], f["direction"]
+    turn = {"horizontal": 0.0, "vertical": 90.0}.get(way, math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
+    if not -90 < turn <= 90:  # as it is read: from below, or from the right
+        turn += 180 if turn <= -90 else -180
+    u = (math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+    v = (-u[1], u[0])
+    along, across = (lambda p: p[0] * u[0] + p[1] * u[1]), (lambda p: p[0] * v[0] + p[1] * v[1])
+    big = max(1.0, *(abs(c) for p in (a, b, at) for c in p))
+    near = lambda x, y: abs(x - y) <= 1e-6 * big  # noqa: E731
+    long, high, decimals = abs(along(b) - along(a)), f["text_height"], f.get("decimals", 0)
+    if not any(_spot(_at(t, 13), p) and _spot(_at(t, 14), q) for p, q in ((a, b), (b, a))):
+        return f"measures from {_at(t, 13)} to {_at(t, 14)}"
+    if int(_n(t, 70)) & 7 not in (0, 1) or int(_n(t, 70)) & 7 == 0 and not _turn(2 * _n(t, 50), 2 * turn):
+        return f"isn't {way}"
+    if not near(across(_at(t)), across(at)) or not any(near(along(_at(t)), along(p)) for p in (a, b, at)):
+        return "has its line in another place"
+    if not near(_n(t, 42), long):
+        return f"says it measured {_n(t, 42):g}, not {long:g}"
+    if t["first"].get(1, "") not in ("", "<>"):
+        return f"has a text of its own, {t['first'][1]!r}"
+    drawn = read.blocks.get(t["first"].get(2, "").lower())
+    if drawn is None:
+        return "isn't drawn"
+    said = [x for x in drawn["things"] if x["kind"] in ("TEXT", "MTEXT")]
+    want = f"{long:.{decimals}f}"
+    if len(said) != 1 or not re.fullmatch(r"-?[\d.]+", said[0]["first"].get(1, "")) or abs(float(said[0]["first"][1]) - long) > 0.5000001 * 10 ** -decimals or len(said[0]["first"][1].partition(".")[2]) != decimals:
+        return f"shows {', '.join(repr(x['first'].get(1)) for x in said) or 'no number'}, not {want}"
+    if not all(near(x, y) for x, y in zip(_at(t, 11), _at(said[0]))):
+        return "has its number in two places"
+    if not _close(_n(said[0], 40), high):
+        return f"has a number {_n(said[0], 40):g} high, not {high:g}"
+    if any(x["layer"] not in (("defpoints",) if x["kind"] == "POINT" else ("0", t["layer"])) for x in drawn["things"]):  # layer 0 in a block is the layer of what holds it
+        return "has a part on another layer"
+    return _strokes(drawn["things"], said[0], (a, b), across(at), high, turn, along, across, near)
+
+
+def _strokes(things, number, points, row, high, turn, along, across, near):
+    """What is wrong with the arrows, lines and the number's place of a dimension: it has these and nothing else."""
+    (low, a), (top, b) = sorted((along(p), across(p)) for p in points)
+    head, middle = 0.8 * high, (low + top) / 2
+    if any((LOOKS & x["first"].keys()) - {62} or int(_n(x, 62, 256)) not in (0, 256) for x in things):
+        return "has a part with a look of its own"
+    arrows = sorted((x for x in things if x["kind"] == "INSERT"), key=lambda x: along(_at(x)))
+    if len(arrows) != 2 or not all(near(along(_at(x)), e) and near(across(_at(x)), row) and all(_close(_n(x, c, 1), head) for c in (41, 42)) and x["first"].get(2, "").lower() == "_closedfilled" for x, e in zip(arrows, (low, top))):
+        return "has other arrows than one at each end of its line"
+    inside = _turn(_n(arrows[0], 50), turn + 180) and _turn(_n(arrows[1], 50), turn)
+    if not inside and not (_turn(_n(arrows[0], 50), turn) and _turn(_n(arrows[1], 50), turn + 180)):
+        return "has an arrow that points another way"
+    want = [(low + head, top - head)] if inside else [(low - 2 * head, low - head), (top + head, top + 2 * head), (low, top)]
+    rows, sides = [], []
+    for x in things:
+        if x["kind"] == "LINE":
+            p, q = _at(x), _at(x, 11)
+            if near(across(p), row) and near(across(q), row):
+                rows.append(sorted((along(p), along(q))))
+            else:
+                sides.append((along(p), along(q), across(p), across(q)))
+    if len(rows) != len(want) or not all(any(near(r[0], w[0]) and near(r[1], w[1]) for r in rows) for w in want):
+        return "has another line between its arrows"
+    asked = []
+    for e, c in ((low, a), (top, b)):
+        if not near(c, row):
+            way = math.copysign(0.4 * high, row - c)
+            asked.append((e, e, c + way, row + way))
+    if len(sides) > 2 or not all(any(all(near(x, y) for x, y in zip(s, w)) for w in asked) for s in sides) or not all(any(all(near(x, y) for x, y in zip(s, w)) for s in sides) for w in asked):
+        return "has other lines from what it measures"
+    place, lean = _at(number), _n(number, 50)
+    if not near(along(place), middle) or not 0.5 * high < across(place) - row < 2.5 * high or int(_n(number, 71)) != 5:
+        return "has its number in another place"
+    if not _turn(lean, turn):
+        return "has its number turned another way"
+    kinds = {x["kind"] for x in things} - {"INSERT", "LINE", "MTEXT", "TEXT", "POINT"}
+    return f"has a {kinds.pop()} in it" if kinds else None
+
+
+def _is(t, f, job, read):
+    """What is wrong with one thing of the file, or None."""
+    op = f["op"]
+    kind = {"line": "LINE", "circle": "CIRCLE", "arc": "ARC", "polyline": "LWPOLYLINE", "text": "TEXT", "hatch": "HATCH", "dimension": "DIMENSION", "insert": "INSERT"}[op]
+    if t["kind"] != kind:
+        return f"is a {t['kind']}"
+    if t["layer"] != f["layer"].lower():
+        return f"is on layer {t['first'].get(8)}, not {f['layer']}"
+    if op != "hatch" and (own := LOOKS & t["first"].keys()) and not (own == {62} and int(_n(t, 62)) == 256):
+        return "has a look of its own"
+    if op == "hatch" and int(_n(t, 62, 256)) != 256:
+        return "has a colour of its own"
+    if any(c == 210 and float(v) for c, v in t["body"]) or any(c in (30, 31, 38, 39) and float(v) for c, v in t["body"]):
+        return "isn't flat"
+    if op == "line":
+        return None if _spot(_at(t), f["from"]) and _spot(_at(t, 11), f["to"]) else f"runs from {_at(t)} to {_at(t, 11)}"
+    if op in ("circle", "arc"):
+        if not _spot(_at(t), f["center"]) or not _close(_n(t, 40), f["radius"]):
+            return f"has radius {_n(t, 40):g} round {_at(t)}"
+        if op == "arc" and not (_turn(_n(t, 50), f["from_deg"]) and _turn(_n(t, 51), f["to_deg"])):
+            return f"goes from {_n(t, 50):g}° to {_n(t, 51):g}°"
+        return None
+    if op == "polyline":
+        pts = _outline(t)
+        same = len(pts) == len(f["points"]) and all(_spot(p, q) and abs(p[2] - (q[2] if len(q) > 2 else 0)) < 1e-9 for p, q in zip(pts, f["points"]))
+        if not same or any(c in (40, 41, 43) and float(v) for c, v in t["body"]):
+            return "has other points, bends or widths"
+        return None if bool(int(_n(t, 70)) & 1) == f.get("closed", False) else "is open" if f.get("closed") else "is closed"
+    if op == "text":
+        return _text_is(t, f["text"], f["at"], f["height"], f.get("align", "left"), f.get("rotate_deg", 0))
+    if op == "hatch":
+        return _hatch_is(t, f, job["units"] in ("mm", "cm", "m"))
+    if op == "dimension":
+        return _dimension_is(t, f, read)
+    block, size, turn = next(b for b in job["blocks"] if b["name"].lower() == f["block"].lower()), f.get("scale", 1), math.radians(f.get("rotate_deg", 0))
+    if t["first"].get(2, "").lower() != f["block"].lower():
+        return f"is of block {t['first'].get(2)!r}, not {f['block']!r}"
+    if not _spot(_at(t), f["at"]) or not all(_close(_n(t, c, 1), size) for c in (41, 42, 43)) or not _turn(_n(t, 50), f.get("rotate_deg", 0)) or {44, 45, 70, 71} & t["first"].keys():
+        return "has another place, size or angle"
+    asked = block.get("attributes", [])
+    if len(t["parts"]) != len(asked):
+        return f"has {len(t['parts'])} attributes, not {len(asked)}"
+    for p, a in zip(t["parts"], asked):
+        x, y = a["at"][0] * size, a["at"][1] * size
+        place = (f["at"][0] + x * math.cos(turn) - y * math.sin(turn), f["at"][1] + x * math.sin(turn) + y * math.cos(turn))
+        if p["first"].get(2) != a["tag"] or p["layer"] != (f["layer"] if a.get("layer", "0") == "0" else a["layer"]).lower() or int(_n(p, 70)):
+            return f"has attribute {p['first'].get(2)!r} on layer {p['first'].get(8)}, where {a['tag']!r} should be"
+        if why := _text_is(p, f.get("attributes", {}).get(a["tag"], a.get("text", "")), place, a["height"] * size, "left", f.get("rotate_deg", 0)):
+            return f"attribute {a['tag']} {why}"
+    return None
+
+
+def made(data, job):
+    """{check: (problems, more)} of a new drawing's file."""
+    try:
+        read = Read(data)
+        _, auditor = load(data)
+    except (ezdxf.DXFError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        return {"opens": ([f"the file can't be read: {type(exc).__name__}: {str(exc)[:200]}"], {})}
+    out = {"opens": ([f"the file has an error: {e.message}" for e in auditor.errors], {})}
+    wrong = [] if read.units == UNITS[job["units"]] else [f"$INSUNITS is {read.units}, which isn't {job['units']}"]
+    want = {x["name"].lower(): (x.get("color", 7), x.get("linetype", "CONTINUOUS"), round(x["lineweight_mm"] * 100) if "lineweight_mm" in x else -3, 0) for x in job.get("layers", [])}
+    for name in (want.keys() | read.layers.keys()) - {"0", "defpoints"}:
+        if read.layers.get(name) != want.get(name):
+            wrong.append(f"layer {name} is {read.layers.get(name) or 'missing'}, not {want.get(name) or 'asked for'}")
+    out["layers"] = (wrong, {"layers": len(want)})
+
+    def compare(things, asked, where):
+        out = [f"{where}there are {len(things)} things, not {len(asked)}"] if len(things) != len(asked) else []
+        for t, f in zip(things, asked):
+            try:
+                why = _is(t, f, job, read)
+            except (ValueError, KeyError, IndexError, StopIteration) as exc:
+                why = f"can't be read: {type(exc).__name__}: {exc}"
+            if why:
+                out.append(f"{where}{f.get('id', f['op'])} {why}")
+        return out
+    out["drawn"] = (compare(read.model, job["features"], ""), {"things": len(read.model)})
+    wrong = []
+    for b in job.get("blocks", []):
+        got = read.blocks.get(b["name"].lower())
+        if got is None or got["at"] != (0, 0):
+            wrong.append(f"block {b['name']} " + ("is missing" if got is None else f"has its base at {got['at']}"))
+            continue
+        wrong += compare([t for t in got["things"] if t["kind"] != "ATTDEF"], b["features"], f"block {b['name']}: ")
+        defs, asked = [t for t in got["things"] if t["kind"] == "ATTDEF"], b.get("attributes", [])
+        if [t["first"].get(2) for t in defs] != [a["tag"] for a in asked]:
+            wrong.append(f"block {b['name']} has other attributes")
+            continue
+        wrong += [f"block {b['name']}: attribute {a['tag']} {why}" for t, a in zip(defs, asked)
+                  if (why := _text_is(t, a.get("text", ""), a["at"], a["height"], "left", 0) or (None if t["layer"] == a.get("layer", "0").lower() else f"is on layer {t['layer']}"))]
+    other = [n for n in read.blocks if not n.startswith(("*", "_")) and n not in {b["name"].lower() for b in job.get("blocks", [])}]
+    out["blocks"] = (wrong + [f"nobody asked for block {n}" for n in other], {"blocks": len(job.get("blocks", []))})
+    return out
