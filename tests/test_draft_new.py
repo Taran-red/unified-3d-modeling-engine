@@ -137,3 +137,13 @@ def test_a_dimension_reads_the_same_whichever_end_comes_first(way, a, b, at, num
         doc, _ = recover.read(io.BytesIO(data))
         text = doc.modelspace()[0].get_geometry_block().query("MTEXT").first
         assert tuple(text.dxf.insert)[:2] == pytest.approx(number, abs=0.01) and text.get_rotation() == pytest.approx(turn)  # above its line, and read from below or from the right
+
+
+def test_a_dimension_has_one_colour_and_dashes_show_on_paper():
+    job = {"units": "mm", "layers": [{"name": "Sizes", "color": 1}, {"name": "Axes", "linetype": "CENTER"}], "features": [
+        {"id": "a", "op": "line", "layer": "Axes", "from": [0, 0], "to": [36000, 0]},
+        {"id": "d", "op": "dimension", "layer": "Sizes", "from": [0, 0], "to": [36000, 0], "line_at": [0, -900], "direction": "horizontal", "text_height": 300}]}
+    doc, _ = recover.read(io.BytesIO(draftnew.write(job)))
+    assert {e.dxf.layer for e in doc.modelspace()[1].get_geometry_block()} == {"Sizes", "Defpoints"}
+    step = doc.linetypes.get("CENTER").pattern_tags.tags[2].value * doc.header["$LTSCALE"]  # of the drawing, 36 m on 400 mm of paper
+    assert 5 < step / 90 < 40

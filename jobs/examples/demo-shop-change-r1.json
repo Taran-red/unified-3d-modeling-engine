@@ -1,0 +1,167 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-shop-change-r1",
+ "document_type": "drafting",
+ "description": "The machine shop's plan with two machines moved, one more mill, a bench and a new door number",
+ "dependencies": {
+  "plan": {
+   "kind": "dxf",
+   "job": "demo-shop-plan-r1"
+  }
+ },
+ "base": "plan",
+ "layers": [
+  {
+   "name": "New",
+   "color": 6,
+   "lineweight_mm": 0.35
+  }
+ ],
+ "features": [
+  {
+   "id": "move-lathe",
+   "op": "move",
+   "select": {
+    "block": "Lathe",
+    "window": [
+     1200,
+     13400,
+     1400,
+     13600
+    ]
+   },
+   "by": [
+    400,
+    1000
+   ],
+   "expect": 1
+  },
+  {
+   "id": "turn-bar-lathe",
+   "op": "rotate",
+   "select": {
+    "type": "INSERT",
+    "layer": "Machines",
+    "window": [
+     4400,
+     5400,
+     4600,
+     5600
+    ]
+   },
+   "about": [
+    4500,
+    5500
+   ],
+   "angle_deg": -90,
+   "expect": 1
+  },
+  {
+   "id": "new-mill",
+   "op": "copy",
+   "select": {
+    "block": "Mill",
+    "window": [
+     24700,
+     13400,
+     24900,
+     13600
+    ]
+   },
+   "by": [
+    5700,
+    0
+   ],
+   "expect": 1
+  },
+  {
+   "id": "its-number",
+   "op": "set_attribute",
+   "select": {
+    "block": "Mill",
+    "window": [
+     30400,
+     13400,
+     30600,
+     13600
+    ]
+   },
+   "tag": "TAG",
+   "value": "M-203",
+   "expect": 1
+  },
+  {
+   "id": "revise",
+   "op": "replace_text",
+   "select": {
+    "text": "Sizes in mm*"
+   },
+   "find": "as delivered",
+   "replace": "as moved in June",
+   "expect": 1
+  },
+  {
+   "id": "door-number",
+   "op": "set_attribute",
+   "select": {
+    "block": "Door 1000"
+   },
+   "tag": "NUMBER",
+   "value": "D-01 EI30",
+   "expect": 1
+  },
+  {
+   "id": "no-office-area",
+   "op": "delete",
+   "select": {
+    "text": "49 m²"
+   },
+   "expect": 1
+  },
+  {
+   "id": "layer-name",
+   "op": "rename_layer",
+   "from": "Lanes",
+   "to": "Transport lanes"
+  },
+  {
+   "id": "bench",
+   "op": "polyline",
+   "layer": "New",
+   "points": [
+    [
+     10000,
+     1200
+    ],
+    [
+     14000,
+     1200
+    ],
+    [
+     14000,
+     2000
+    ],
+    [
+     10000,
+     2000
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "bench-name",
+   "op": "text",
+   "layer": "New",
+   "at": [
+    12000,
+    1600
+   ],
+   "text": "Assembly bench",
+   "height": 300,
+   "align": "middle_center"
+  }
+ ],
+ "outputs": {
+  "model": "machine-shop-b.dxf"
+ }
+}

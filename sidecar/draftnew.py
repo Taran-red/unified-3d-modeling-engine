@@ -34,6 +34,9 @@ def _dimension(doc, space, f, on):
     else:
         d = space.add_linear_dim(at, a, b, angle=0 if way == "horizontal" else 90, dimstyle=style, dxfattribs=on)
     d.render()
+    for e in d.dimension.get_geometry_block():
+        if e.dxf.layer == "0":  # some programs draw these in layer 0's own colour
+            e.dxf.layer = f["layer"]
     d.dimension.dxf.actual_measurement = abs((b - a).x) if way == "horizontal" else abs((b - a).y) if way == "vertical" else (b - a).magnitude
 
 
@@ -86,6 +89,7 @@ def write(job):
     box = ezdxf.bbox.extents(m, fast=True)
     if box.has_data:
         doc.set_modelspace_vport(height=max(box.size.y, box.size.x / 1.6) * 1.05, center=(box.center.x, box.center.y))  # it opens with everything in sight
+        doc.header["$LTSCALE"] = 4 * max(box.size.x / 400, box.size.y / 277)  # dashes that show when the drawing is on an A3 sheet
         m.dxf.extmin, m.dxf.extmax = box.extmin, box.extmax
     out = io.StringIO()
     doc.write(out)

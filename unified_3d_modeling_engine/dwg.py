@@ -45,7 +45,7 @@ def problems(job) -> list[str]:
     out = job.get("outputs") if isinstance(job, dict) else None
     if not isinstance(out, dict) or not out.get("dwg"):
         return []
-    if not (out.get("drawings") or out.get("drawing")):
+    if not (out.get("drawings") or out.get("drawing") or job.get("document_type") == "drafting"):
         return ["outputs.dwg turns the job's drawings into DWG, and it asks for no drawings"]
     return [] if find() else [HELP]
 
@@ -77,12 +77,12 @@ def _convert(files, out, to, tool):
             shutil.copy(got, out / got.name)
 
 
-def write(folder: Path, tool=None) -> list[str]:
-    """A DWG beside every drawing-*.dxf of the folder, and what it says when it is turned back, in BACK. Returns the names of the DWG files."""
+def write(folder: Path, tool=None, files=None) -> list[str]:
+    """A DWG beside every drawing-*.dxf of the folder (or beside `files`), and what it says when it is turned back, in BACK. Returns the names of the DWG files."""
     folder, tool = Path(folder), tool or find()
     if tool is None:
         raise OSError(HELP)
-    drawings = sorted(folder.glob("drawing-*.dxf"))
+    drawings = files or sorted(folder.glob("drawing-*.dxf"))
     if not drawings:
         raise OSError("there is no DXF to convert")
     _convert(drawings, folder, "DWG", tool)

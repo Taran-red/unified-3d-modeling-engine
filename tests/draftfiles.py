@@ -1,5 +1,6 @@
 """DXF files to change in the tests: written by ezdxf, then roughened to look like other programs' (padded codes, CRLF, comments)."""
 import io
+import random
 import re
 
 import ezdxf
@@ -147,3 +148,46 @@ def random_job(seed):
     r.shuffle(things)
     return {"schema_version": 1, "job_id": f"t-draft-{seed}", "document_type": "drafting", "description": "A random drawing", "units": r.choice(("mm", "cm", "m", "in", "ft")), "layers": layers, "blocks": [pair, door],
             "features": [{"id": f"f{i}", **f} for i, f in enumerate(things)], "outputs": {"model": "random.dxf"}}
+
+
+def random_edits(seed, version="R2010", rough=False, most=9):
+    """(file, job, the file with the job's changes): random changes to the small plan, later ones often to things that earlier ones made."""
+    import dxfedit
+    rng = random.Random(seed)
+    data, h = base(version, rough)
+    layers, fs, now = [{"name": "New", "color": 1}], [], data
+    spot = lambda far=9000: [round(rng.uniform(-far, far), rng.choice((0, 1, 3))) for _ in "xy"]  # noqa: E731
+
+    def select():
+        way = rng.randrange(6)
+        if way == 0:
+            return {"layer": rng.choice(["Walls", "Doors", "Text", "Fill", "New", ["Walls", "New"]])}
+        if way == 1:
+            return {"type": rng.choice(["LINE", "CIRCLE", "ARC", "TEXT", "INSERT", "POINT", ["LINE", "INSERT"]])}
+        if way == 2:
+            return {"block": "Door 900"}
+        if way == 3:
+            return {"handle": rng.choice([h["wall"], h["column"], h["bend"], h["door"], h["door2"], h["name"]])}
+        x, y = spot()
+        return {"window": [x, y, x + rng.choice((3000, 9000, 20000)), y + rng.choice((3000, 9000, 20000))]}
+    for k in range(60):
+        op, i = rng.choice(["move", "copy", "copy", "rotate", "delete", "change_layer", "replace_text", "set_attribute", "set_attribute", "insert", "text", "line"]), {"id": f"f{k}"}
+        f = {"move": lambda: {"select": select(), "by": spot()}, "copy": lambda: {"select": select(), "by": spot(), "times": rng.choice((1, 1, 2, 3))},
+             "rotate": lambda: {"select": select(), "about": spot(), "angle_deg": rng.choice((90, -90, 180, 33.5, -7))}, "delete": lambda: {"select": select()},
+             "change_layer": lambda: {"select": select(), "layer": rng.choice(["New", "Walls", "Text"])},
+             "replace_text": lambda: {"select": {"text": rng.choice(["Work*", "*shop*", "Note*"])}, "find": rng.choice(["shop", "Work", "o"]), "replace": rng.choice(["hall", "Größe ", "5 %"])},
+             "set_attribute": lambda: {"select": rng.choice([{"block": "Door 900"}, {**select(), "block": "Door 900"}]), "tag": "NUMBER", "value": rng.choice(["D7", "Ä 1", "D-08 EI30"])},
+             "insert": lambda: {"layer": rng.choice(["Doors", "New"]), "block": "Door 900", "at": spot(), "rotate_deg": rng.choice((0, 90, 41)), "attributes": {"NUMBER": f"N{k}"}},
+             "text": lambda: {"layer": "New", "at": spot(), "text": f"Note {k} shop", "height": rng.choice((100, 250))}, "line": lambda: {"layer": "New", "from": spot(), "to": spot()}}[op]()
+        new = [*fs, {**i, "op": op, **f}]
+        try:
+            if "select" in f:
+                f["expect"] = new[-1]["expect"] = len(dxfedit.choose(dxfedit.Drawing(now), f["select"]))
+                if not f["expect"]:
+                    continue
+            now, fs = dxfedit.apply(data, {"layers": layers, "features": new})[0], new
+        except dxfedit.EditError:  # nothing fits, or it is a kind that can't be changed so
+            continue
+        if len(fs) == most:
+            break
+    return data, {"layers": layers, "features": fs}, now

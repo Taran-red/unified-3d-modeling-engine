@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sidecar"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import draftcheck  # noqa: E402
 import dxfedit  # noqa: E402
-from draftfiles import VERSIONS, base  # noqa: E402
+from draftfiles import VERSIONS, base, random_edits  # noqa: E402
 
 LAYERS = [{"name": "New", "color": 1}]
 
@@ -110,3 +110,49 @@ def test_the_things_only_newer_files_have(rough):
     assert found(was, now, j) == []
     for k in range(len(j["features"])):
         assert found(was, dxfedit.apply(was, without(j, k))[0], j), k
+
+
+DOOR = {"block": "Door 900", "window": [900, 6900, 1100, 7100]}  # the copy of the first door
+
+
+@pytest.mark.parametrize("rough", [False, True])
+@pytest.mark.parametrize("version", VERSIONS)
+@pytest.mark.parametrize("change, wrong", [
+    ({"op": "set_attribute", "tag": "NUMBER", "value": "D3"}, {"value": "D4"}), ({"op": "move", "by": [500, 0]}, {"by": [501, 0]}), ({"op": "rotate", "about": [0, 0], "angle_deg": 30}, {"angle_deg": 31}),
+    ({"op": "change_layer", "layer": "New"}, {"layer": "Text"}), ({"op": "copy", "by": [0, 900]}, {"by": [0, 901]}), ({"op": "delete"}, None)])
+def test_a_copy_can_be_changed_in_the_same_job(version, rough, change, wrong):
+    was, h = base(version, rough)
+    asked = lambda *more: job({"op": "copy", "select": {"handle": h["door"]}, "by": [0, 7000], "expect": 1}, *({**m, "select": DOOR, "expect": 1} for m in more))  # noqa: E731
+    now = dxfedit.apply(was, asked(change))[0]
+    assert found(was, now, asked(change)) == []
+    other = asked({**change, **wrong}) if wrong else asked()
+    assert found(was, now, other) and found(was, dxfedit.apply(was, other)[0], asked(change))
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_random_changes_one_after_another(seed):
+    was, j, now = random_edits(seed, VERSIONS[seed % len(VERSIONS)], bool(seed // len(VERSIONS) % 2))
+    assert len(j["features"]) > 3 and found(was, now, j) == []
+    k = seed % len(j["features"])
+    try:
+        less = dxfedit.apply(was, without(j, k))[0]
+    except dxfedit.EditError:  # a later change was to what this one made
+        return
+    if less != now:
+        assert found(was, less, j)
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_another_value_than_asked_for_is_found_beside_other_changes(version):
+    was, h = base(version)
+    asked = lambda value: job({"op": "copy", "select": {"handle": h["column"]}, "by": [0, 7000], "expect": 1}, {"op": "set_attribute", "select": {"block": "Door 900"}, "tag": "NUMBER", "value": value, "expect": 2},  # noqa: E731
+                              {"op": "line", "layer": "New", "from": [0, 0], "to": [9, 9]})
+    assert found(was, dxfedit.apply(was, asked("D7"))[0], asked("D7")) == []
+    assert found(was, dxfedit.apply(was, asked("D8"))[0], asked("D7"))
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_a_copy_of_a_changed_copy_is_right(version):
+    was, h = base(version)
+    j = job({"op": "copy", "select": {"handle": h["door"]}, "by": [0, 7000], "expect": 1}, {"op": "set_attribute", "select": DOOR, "tag": "NUMBER", "value": "D3", "expect": 1}, {"op": "copy", "select": DOOR, "by": [0, 900], "expect": 1})
+    assert found(was, dxfedit.apply(was, j)[0], j) == []

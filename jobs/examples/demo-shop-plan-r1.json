@@ -1,0 +1,1521 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-shop-plan-r1",
+ "document_type": "drafting",
+ "description": "Floor plan of a machine shop, 36 x 18 m, as a DXF drawing with layers, blocks and dimensions",
+ "units": "mm",
+ "layers": [
+  {
+   "name": "Wall fill",
+   "color": 8,
+   "lineweight_mm": 0.13
+  },
+  {
+   "name": "Walls",
+   "color": 7,
+   "lineweight_mm": 0.5
+  },
+  {
+   "name": "Columns",
+   "color": 7,
+   "lineweight_mm": 0.35
+  },
+  {
+   "name": "Axes",
+   "color": 8,
+   "linetype": "CENTER",
+   "lineweight_mm": 0.18
+  },
+  {
+   "name": "Axis names",
+   "color": 8,
+   "lineweight_mm": 0.18
+  },
+  {
+   "name": "Doors",
+   "color": 3,
+   "lineweight_mm": 0.25
+  },
+  {
+   "name": "Machines",
+   "color": 5,
+   "lineweight_mm": 0.35
+  },
+  {
+   "name": "Lanes",
+   "color": 254,
+   "lineweight_mm": 0.13
+  },
+  {
+   "name": "Lane lines",
+   "color": 30,
+   "linetype": "DASHED",
+   "lineweight_mm": 0.25
+  },
+  {
+   "name": "Texts",
+   "color": 7,
+   "lineweight_mm": 0.25
+  },
+  {
+   "name": "Sizes",
+   "color": 1,
+   "lineweight_mm": 0.18
+  }
+ ],
+ "blocks": [
+  {
+   "name": "Column 400",
+   "features": [
+    {
+     "op": "hatch",
+     "layer": "0",
+     "points": [
+      [
+       -200,
+       -200
+      ],
+      [
+       200,
+       -200
+      ],
+      [
+       200,
+       200
+      ],
+      [
+       -200,
+       200
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Axis",
+   "features": [
+    {
+     "op": "circle",
+     "layer": "0",
+     "center": [
+      0,
+      500
+     ],
+     "radius": 500
+    }
+   ],
+   "attributes": [
+    {
+     "tag": "NAME",
+     "at": [
+      -120,
+      325
+     ],
+     "height": 350,
+     "text": "?"
+    }
+   ]
+  },
+  {
+   "name": "Axis side",
+   "features": [
+    {
+     "op": "circle",
+     "layer": "0",
+     "center": [
+      -500,
+      0
+     ],
+     "radius": 500
+    }
+   ],
+   "attributes": [
+    {
+     "tag": "NAME",
+     "at": [
+      -650,
+      -175
+     ],
+     "height": 350,
+     "text": "?"
+    }
+   ]
+  },
+  {
+   "name": "Door 1000",
+   "features": [
+    {
+     "op": "line",
+     "layer": "0",
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      0,
+      1000
+     ]
+    },
+    {
+     "op": "arc",
+     "layer": "0",
+     "center": [
+      0,
+      0
+     ],
+     "radius": 1000,
+     "from_deg": 0,
+     "to_deg": 90
+    }
+   ],
+   "attributes": [
+    {
+     "tag": "NUMBER",
+     "at": [
+      250,
+      1150
+     ],
+     "height": 250,
+     "text": "D-?"
+    }
+   ]
+  },
+  {
+   "name": "Gate 5000",
+   "features": [
+    {
+     "op": "line",
+     "layer": "0",
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      5000,
+      0
+     ]
+    },
+    {
+     "op": "line",
+     "layer": "0",
+     "from": [
+      0,
+      300
+     ],
+     "to": [
+      5000,
+      300
+     ]
+    },
+    {
+     "op": "text",
+     "layer": "0",
+     "at": [
+      2500,
+      700
+     ],
+     "text": "Gate 5.0 x 5.0 m",
+     "height": 300,
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "name": "Lathe",
+   "features": [
+    {
+     "op": "polyline",
+     "layer": "0",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       3800,
+       0
+      ],
+      [
+       3800,
+       1700
+      ],
+      [
+       0,
+       1700
+      ]
+     ],
+     "closed": true
+    },
+    {
+     "op": "polyline",
+     "layer": "0",
+     "points": [
+      [
+       500,
+       350
+      ],
+      [
+       1500,
+       350
+      ],
+      [
+       1500,
+       1350
+      ],
+      [
+       500,
+       1350
+      ]
+     ],
+     "closed": true
+    },
+    {
+     "op": "circle",
+     "layer": "0",
+     "center": [
+      1000,
+      850
+     ],
+     "radius": 300
+    },
+    {
+     "op": "polyline",
+     "layer": "0",
+     "points": [
+      [
+       1700,
+       450
+      ],
+      [
+       3500,
+       450
+      ],
+      [
+       3500,
+       1250
+      ],
+      [
+       1700,
+       1250
+      ]
+     ],
+     "closed": true
+    }
+   ],
+   "attributes": [
+    {
+     "tag": "TAG",
+     "at": [
+      200,
+      -500
+     ],
+     "height": 300,
+     "text": "M-?"
+    },
+    {
+     "tag": "NAME",
+     "at": [
+      200,
+      -900
+     ],
+     "height": 220,
+     "text": ""
+    }
+   ]
+  },
+  {
+   "name": "Mill",
+   "features": [
+    {
+     "op": "polyline",
+     "layer": "0",
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       3000,
+       0
+      ],
+      [
+       3000,
+       2500
+      ],
+      [
+       0,
+       2500
+      ]
+     ],
+     "closed": true
+    },
+    {
+     "op": "polyline",
+     "layer": "0",
+     "points": [
+      [
+       600,
+       300
+      ],
+      [
+       2400,
+       300
+      ],
+      [
+       2400,
+       1200
+      ],
+      [
+       600,
+       1200
+      ]
+     ],
+     "closed": true
+    },
+    {
+     "op": "circle",
+     "layer": "0",
+     "center": [
+      1500,
+      1700
+     ],
+     "radius": 350
+    }
+   ],
+   "attributes": [
+    {
+     "tag": "TAG",
+     "at": [
+      200,
+      -500
+     ],
+     "height": 300,
+     "text": "M-?"
+    },
+    {
+     "tag": "NAME",
+     "at": [
+      200,
+      -900
+     ],
+     "height": 220,
+     "text": ""
+    }
+   ]
+  }
+ ],
+ "features": [
+  {
+   "id": "fill-south-west",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     12500,
+     0
+    ],
+    [
+     12500,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-south-west",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     0,
+     0
+    ],
+    [
+     12500,
+     0
+    ],
+    [
+     12500,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-south-east",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     17500,
+     0
+    ],
+    [
+     36000,
+     0
+    ],
+    [
+     36000,
+     300
+    ],
+    [
+     17500,
+     300
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-south-east",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     17500,
+     0
+    ],
+    [
+     36000,
+     0
+    ],
+    [
+     36000,
+     300
+    ],
+    [
+     17500,
+     300
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-north",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     0,
+     17700
+    ],
+    [
+     36000,
+     17700
+    ],
+    [
+     36000,
+     18000
+    ],
+    [
+     0,
+     18000
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-north",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     0,
+     17700
+    ],
+    [
+     36000,
+     17700
+    ],
+    [
+     36000,
+     18000
+    ],
+    [
+     0,
+     18000
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-west",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     0,
+     300
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     300,
+     17700
+    ],
+    [
+     0,
+     17700
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-west",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     0,
+     300
+    ],
+    [
+     300,
+     300
+    ],
+    [
+     300,
+     17700
+    ],
+    [
+     0,
+     17700
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-east",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     35700,
+     300
+    ],
+    [
+     36000,
+     300
+    ],
+    [
+     36000,
+     17700
+    ],
+    [
+     35700,
+     17700
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-east",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     35700,
+     300
+    ],
+    [
+     36000,
+     300
+    ],
+    [
+     36000,
+     17700
+    ],
+    [
+     35700,
+     17700
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-office",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     27000,
+     300
+    ],
+    [
+     27200,
+     300
+    ],
+    [
+     27200,
+     6000
+    ],
+    [
+     30000,
+     6000
+    ],
+    [
+     30000,
+     6200
+    ],
+    [
+     27000,
+     6200
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-office",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     27000,
+     300
+    ],
+    [
+     27200,
+     300
+    ],
+    [
+     27200,
+     6000
+    ],
+    [
+     30000,
+     6000
+    ],
+    [
+     30000,
+     6200
+    ],
+    [
+     27000,
+     6200
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "fill-office-2",
+   "op": "hatch",
+   "layer": "Wall fill",
+   "points": [
+    [
+     31000,
+     6000
+    ],
+    [
+     35700,
+     6000
+    ],
+    [
+     35700,
+     6200
+    ],
+    [
+     31000,
+     6200
+    ]
+   ],
+   "pattern": "ANSI31",
+   "scale": 60
+  },
+  {
+   "id": "wall-office-2",
+   "op": "polyline",
+   "layer": "Walls",
+   "points": [
+    [
+     31000,
+     6000
+    ],
+    [
+     35700,
+     6000
+    ],
+    [
+     35700,
+     6200
+    ],
+    [
+     31000,
+     6200
+    ]
+   ],
+   "closed": true
+  },
+  {
+   "id": "col-1A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "col-1B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    500,
+    17500
+   ]
+  },
+  {
+   "id": "axis-1",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    500,
+    -900
+   ],
+   "to": [
+    500,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-1",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    500,
+    19200
+   ],
+   "attributes": {
+    "NAME": "1"
+   }
+  },
+  {
+   "id": "col-2A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    6000,
+    500
+   ]
+  },
+  {
+   "id": "col-2B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    6000,
+    17500
+   ]
+  },
+  {
+   "id": "axis-2",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    6000,
+    -900
+   ],
+   "to": [
+    6000,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-2",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    6000,
+    19200
+   ],
+   "attributes": {
+    "NAME": "2"
+   }
+  },
+  {
+   "id": "col-3A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    12000,
+    500
+   ]
+  },
+  {
+   "id": "col-3B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    12000,
+    17500
+   ]
+  },
+  {
+   "id": "axis-3",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    12000,
+    -900
+   ],
+   "to": [
+    12000,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-3",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    12000,
+    19200
+   ],
+   "attributes": {
+    "NAME": "3"
+   }
+  },
+  {
+   "id": "col-4A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    18000,
+    500
+   ]
+  },
+  {
+   "id": "col-4B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    18000,
+    17500
+   ]
+  },
+  {
+   "id": "axis-4",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    18000,
+    -900
+   ],
+   "to": [
+    18000,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-4",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    18000,
+    19200
+   ],
+   "attributes": {
+    "NAME": "4"
+   }
+  },
+  {
+   "id": "col-5A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    24000,
+    500
+   ]
+  },
+  {
+   "id": "col-5B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    24000,
+    17500
+   ]
+  },
+  {
+   "id": "axis-5",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    24000,
+    -900
+   ],
+   "to": [
+    24000,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-5",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    24000,
+    19200
+   ],
+   "attributes": {
+    "NAME": "5"
+   }
+  },
+  {
+   "id": "col-6A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    30000,
+    500
+   ]
+  },
+  {
+   "id": "col-6B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    30000,
+    17500
+   ]
+  },
+  {
+   "id": "axis-6",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    30000,
+    -900
+   ],
+   "to": [
+    30000,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-6",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    30000,
+    19200
+   ],
+   "attributes": {
+    "NAME": "6"
+   }
+  },
+  {
+   "id": "col-7A",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    35500,
+    500
+   ]
+  },
+  {
+   "id": "col-7B",
+   "op": "insert",
+   "layer": "Columns",
+   "block": "Column 400",
+   "at": [
+    35500,
+    17500
+   ]
+  },
+  {
+   "id": "axis-7",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    35500,
+    -900
+   ],
+   "to": [
+    35500,
+    19200
+   ]
+  },
+  {
+   "id": "bubble-7",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis",
+   "at": [
+    35500,
+    19200
+   ],
+   "attributes": {
+    "NAME": "7"
+   }
+  },
+  {
+   "id": "axis-A",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    -3600,
+    500
+   ],
+   "to": [
+    37200,
+    500
+   ]
+  },
+  {
+   "id": "bubble-A",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis side",
+   "at": [
+    -3600,
+    500
+   ],
+   "attributes": {
+    "NAME": "A"
+   }
+  },
+  {
+   "id": "axis-B",
+   "op": "line",
+   "layer": "Axes",
+   "from": [
+    -3600,
+    17500
+   ],
+   "to": [
+    37200,
+    17500
+   ]
+  },
+  {
+   "id": "bubble-B",
+   "op": "insert",
+   "layer": "Axis names",
+   "block": "Axis side",
+   "at": [
+    -3600,
+    17500
+   ],
+   "attributes": {
+    "NAME": "B"
+   }
+  },
+  {
+   "id": "gate",
+   "op": "insert",
+   "layer": "Doors",
+   "block": "Gate 5000",
+   "at": [
+    12500,
+    0
+   ]
+  },
+  {
+   "id": "office-door",
+   "op": "insert",
+   "layer": "Doors",
+   "block": "Door 1000",
+   "at": [
+    30000,
+    6200
+   ],
+   "attributes": {
+    "NUMBER": "D-01"
+   }
+  },
+  {
+   "id": "lane",
+   "op": "hatch",
+   "layer": "Lanes",
+   "points": [
+    [
+     900,
+     8200
+    ],
+    [
+     26600,
+     8200
+    ],
+    [
+     26600,
+     10600
+    ],
+    [
+     900,
+     10600
+    ]
+   ]
+  },
+  {
+   "id": "m-101",
+   "op": "insert",
+   "layer": "Machines",
+   "block": "Lathe",
+   "at": [
+    1300,
+    13500
+   ],
+   "rotate_deg": 0,
+   "attributes": {
+    "TAG": "M-101",
+    "NAME": "CNC lathe"
+   }
+  },
+  {
+   "id": "m-102",
+   "op": "insert",
+   "layer": "Machines",
+   "block": "Lathe",
+   "at": [
+    6800,
+    13500
+   ],
+   "rotate_deg": 0,
+   "attributes": {
+    "TAG": "M-102",
+    "NAME": "CNC lathe"
+   }
+  },
+  {
+   "id": "m-201",
+   "op": "insert",
+   "layer": "Machines",
+   "block": "Mill",
+   "at": [
+    18800,
+    13500
+   ],
+   "rotate_deg": 0,
+   "attributes": {
+    "TAG": "M-201",
+    "NAME": "Milling machine"
+   }
+  },
+  {
+   "id": "m-202",
+   "op": "insert",
+   "layer": "Machines",
+   "block": "Mill",
+   "at": [
+    24800,
+    13500
+   ],
+   "rotate_deg": 0,
+   "attributes": {
+    "TAG": "M-202",
+    "NAME": "Milling machine"
+   }
+  },
+  {
+   "id": "m-103",
+   "op": "insert",
+   "layer": "Machines",
+   "block": "Lathe",
+   "at": [
+    4500,
+    5500
+   ],
+   "rotate_deg": 90,
+   "attributes": {
+    "TAG": "M-103",
+    "NAME": "Bar lathe"
+   }
+  },
+  {
+   "id": "line-55",
+   "op": "line",
+   "layer": "Lane lines",
+   "from": [
+    900,
+    8200
+   ],
+   "to": [
+    26600,
+    8200
+   ]
+  },
+  {
+   "id": "line-56",
+   "op": "line",
+   "layer": "Lane lines",
+   "from": [
+    900,
+    10600
+   ],
+   "to": [
+    26600,
+    10600
+   ]
+  },
+  {
+   "id": "lane-name",
+   "op": "text",
+   "layer": "Texts",
+   "at": [
+    14900,
+    9400
+   ],
+   "text": "Transport lane 2.4 m, keep clear",
+   "height": 350,
+   "align": "middle_center"
+  },
+  {
+   "id": "office-name",
+   "op": "text",
+   "layer": "Texts",
+   "at": [
+    31500,
+    3200
+   ],
+   "text": "Office",
+   "height": 450,
+   "align": "middle_center"
+  },
+  {
+   "id": "office-area",
+   "op": "text",
+   "layer": "Texts",
+   "at": [
+    31500,
+    2500
+   ],
+   "text": "49 m²",
+   "height": 300,
+   "align": "middle_center"
+  },
+  {
+   "id": "size-1",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    500,
+    0
+   ],
+   "to": [
+    6000,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-2",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    6000,
+    0
+   ],
+   "to": [
+    12000,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-3",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    12000,
+    0
+   ],
+   "to": [
+    18000,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-4",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    18000,
+    0
+   ],
+   "to": [
+    24000,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-5",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    24000,
+    0
+   ],
+   "to": [
+    30000,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-6",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    30000,
+    0
+   ],
+   "to": [
+    35500,
+    0
+   ],
+   "line_at": [
+    0,
+    -1600
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-length",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    0,
+    0
+   ],
+   "to": [
+    36000,
+    0
+   ],
+   "line_at": [
+    0,
+    -2800
+   ],
+   "direction": "horizontal",
+   "text_height": 300
+  },
+  {
+   "id": "size-width",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    0,
+    0
+   ],
+   "to": [
+    0,
+    18000
+   ],
+   "line_at": [
+    -2600,
+    0
+   ],
+   "direction": "vertical",
+   "text_height": 300
+  },
+  {
+   "id": "size-lane",
+   "op": "dimension",
+   "layer": "Sizes",
+   "from": [
+    26600,
+    8200
+   ],
+   "to": [
+    26600,
+    10600
+   ],
+   "line_at": [
+    27600,
+    0
+   ],
+   "direction": "vertical",
+   "text_height": 300
+  },
+  {
+   "id": "title",
+   "op": "text",
+   "layer": "Texts",
+   "at": [
+    0,
+    21600
+   ],
+   "text": "Machine shop, floor plan",
+   "height": 700
+  },
+  {
+   "id": "scale",
+   "op": "text",
+   "layer": "Texts",
+   "at": [
+    0,
+    20700
+   ],
+   "text": "Sizes in mm. Machines M-101 to M-202 as delivered.",
+   "height": 350
+  }
+ ],
+ "outputs": {
+  "model": "machine-shop.dxf"
+ }
+}

@@ -320,7 +320,7 @@ class Asked:
                     x0, y0, x1, y1 = select["window"]
                     near = 1e-6 * max(1, *map(abs, select["window"]))
                     spots = _spots(e)
-                    fits = bool(spots) and all(x0 - near <= v.x <= x1 + near and y0 - near <= v.y <= y1 + near for v in spots)
+                    fits = bool(spots) and all(x0 - near <= v.x <= x1 + near and y0 - near <= v.y <= y1 + near for v in map(Vec3, spots))
                 if fits:
                     out.append((space, e))
         return out
@@ -388,8 +388,11 @@ class Asked:
             space.add_entity(c)
             if c.dxftype() == "HATCH":
                 c.remove_association()
-            if id(e) in self.words:
-                self.words[id(c)] = self.words[id(e)]
+            for x, y in zip(self.own(e), self.own(c)):
+                if id(x) in self.words:
+                    self.words[id(y)] = self.words[id(x)]
+                if x.dxf.handle in self.touched:  # what was done to the one it is copied from shows in it too
+                    self.touched[y.dxf.handle] |= self.touched[x.dxf.handle]
             root = self.source.get(id(e)) or ([x.dxf.handle for x in self.own(e)] if e.dxf.handle in self.first else None)
             if root:
                 self.source[id(c)] = root
@@ -578,6 +581,11 @@ def _why(a, b):
     return "it has other points" if k is None else f"{b[1][k]:.6g}, not {a[1][k]:.6g}"
 
 
+def has_handles(data):
+    """Do the things of a file have handles of their own? R12 files may go without."""
+    return bool(re.search(rb"\n\s*5\r?\n\s*[0-9A-Fa-f]+\r?\n", data[data.find(b"ENTITIES"):]))
+
+
 def _all(doc):
     return [e for layout in doc.layouts for e in layout if e.dxftype() != "VIEWPORT"]
 
@@ -599,7 +607,8 @@ def _changes(was, now, job):
     known = Counter(e.code for e in old_errors.errors)
     out = {"opens": ([f"the file has an error it didn't have: {e.message}" for e in errors.errors if known[e.code] < sum(x.code == e.code for x in errors.errors)], {"dxf_version": doc.dxfversion})}
     with_handles = {e.dxf.handle for e in _all(before)}
-    named = bool(re.search(rb"\n\s*5\r?\n\s*[0-9A-Fa-f]+\r?\n", was[was.find(b"ENTITIES"):]))
+    named = has_handles(was)
+    there = set(before.entitydb.keys())  # attributes and such too, not only whole things
     asked = Asked(before, job)
     wrong, words = list(asked.wrong), asked.words
     layers = lambda d: {x.dxf.name.lower(): (x.dxf.color, x.dxf.linetype.upper(), x.dxf.get("lineweight", -3), x.dxf.flags) for x in d.layers}  # noqa: E731
@@ -608,7 +617,7 @@ def _changes(was, now, job):
 
     fresh = [e for e in _all(doc) if e.dxf.handle not in with_handles] if named else []
     if named:
-        for handle in asked.touched:
+        for handle in asked.touched.keys() & there:  # what the job made itself is looked for among the new things
             e = before.entitydb.get(handle)
             if e is None or not e.is_alive or handle in asked.dead or e.dxftype() in ("VERTEX", "SEQEND"):
                 continue
