@@ -38,7 +38,7 @@ Give a pipe a `flow`, and every control valve on it its `kv`:
 - The liquid runs from the pipe's `from` end to its `to` end. A branch with a flow of its own takes from the line or adds to it; one without counts as closed, and the list says so.
 - `pressure_drop.csv` has friction, fittings, valves, height and total per line. Losses in fittings and hand valves are usual textbook values, not a maker's. What is lost going in and out of equipment isn't counted. Liquids only: no gas, steam, slurry or networks that split and join again.
 
-Examples: `jobs/examples/demo-platform-r2.json` (loads), `jobs/examples/demo-pipe-instruments-r2.json` (pressure drop, PCF, GLB).
+Examples: `jobs/examples/demo-platform-r2.json` (loads), `jobs/examples/demo-pipe-instruments-r2.json` (pressure drop, weights, PCF, GLB).
 
 ## Strength of a machine part
 

@@ -578,6 +578,10 @@ near the building? By default it only warns (`warnings` in the result, and the p
   You get the highest stress and where it is, the safety against yield, the movement, the support forces and a picture in colours. The check cuts the part with planes and adds up the stress on them.
   **A first check: an engineer has to approve it.** Example: `jobs/examples/demo-pump-bracket-r1.json`.
 - **Pressure drop**: a `flow` on a pipe gives `pressure_drop.csv`: friction, fittings, valves and height for liquids, worked out again by the check from the measured solids.
+- **Weights**: `"weights": true` writes `weights.csv`: what every line of pipe, vessel and structure (per material) weighs, empty and full of water, with its centre of gravity, and a total. Metal is measured on
+  the solids. Valves, pumps, exchangers and gauges are only outlines, so give theirs: `"weights": {"contents_kg_m3": 850, "materials": {"Sandwich panel": 120}, "items": {"HV-1": 34, "P-201": {"empty_kg": 310, "full_kg": 325}}}`.
+  What nobody gave is named in the `Not_weighed` column and in a warning, and isn't in the sums. Known by name: steels like S355 and P265GH, 1.43xx and 1.44xx stainless, concrete like C30/37 (2500 kg/m3 with its bars).
+  Pipes without a material count as steel and say so. Bolts, gaskets, insulation, paint and what is in valves aren't counted. The check finds groups, contents and centres again in its own way.
 - **Dimensions** (on unless `false`): openings, set-backs, walls and overall sizes around each plan, every room's
   clear sizes inside it (both arms of an L-shaped room), and the width and place of doors between rooms; storey levels, heights and
   the overall width on elevations and sections. Sections are cut through the building's walls, also when something long, like a ramp, stands outside. In millimetres; levels in metres. Outside dimensions run to the outer faces
@@ -666,6 +670,7 @@ Everything is published to `runs/<job_id>/verified/`:
 | `drawing-*.dwg` | `outputs.dwg` |
 | `<model>.glb`, `<model>.3mf` | `outputs.glb`; `outputs.3mf` (parts and assemblies) |
 | `<line>.pcf` | `outputs.pcf` |
+| `weights.csv` | `outputs.weights` |
 | `strength.csv`, `support_loads.csv` | The job has `strength` cases |
 | `strength.csv`, `strength.json`, `preview_strength.png` | A part job has `strength` |
 | `pressure_drop.csv` | A pipe has a `flow` |

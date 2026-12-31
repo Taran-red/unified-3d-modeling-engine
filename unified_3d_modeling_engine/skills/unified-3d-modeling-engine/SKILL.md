@@ -332,6 +332,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     file again when a later job exports the model) and nothing is cut out of it. Other faceted parts go out as triangles and
     make big files (a filleted tank: ~30 MB); say so.
   - `glb: true`: the model as `<model>.glb` for a web browser. `pcf: true`: every line of pipe as a PCF file for isometric and fabrication programs.
+  - `weights: true`: `weights.csv` with the weight of every pipe line, vessel and structure, empty and full, and its centre of gravity (for foundations, supports, lifting). Valves, pumps, exchangers and
+    gauges are only outlines: ask the user for their data sheets and give `{"items": {"P-201": {"empty_kg": 310, "full_kg": 325}, "HV-1": 34}}`; never make a weight up. Other liquids: `contents_kg_m3`; other
+    materials: `materials`. Pass on what the check says wasn't weighed.
   - `drawings: true` (or `{"views": ["plans", "elevations", "sections"], "scale": 50}`, default all at 1:100): one
     true-scale SVG per view (`drawing-plan-level-1.svg`, `drawing-south-elevation.svg`, ...), `drawings.png` (every
     view on one sheet; many large sheets go on in `drawings-2.png`, ...: look at those too), `drawings.pdf` (one page per view, at scale) and a DXF per sheet for AutoCAD and other CAD programs

@@ -638,6 +638,14 @@ def c_pressure_drop():
     return not problems, {"problems": problems[:12], "found": len(problems), "bar": said}
 
 
+def c_weights():
+    """weights.csv: every line, piece of equipment and structure weighed again, empty and full, with its centre of gravity."""
+    import weightcheck
+    asked = job["outputs"]["weights"]
+    problems, left, said = weightcheck.check(ifc, folder / "weights.csv", asked if isinstance(asked, dict) else {}, lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
+    return not problems, {"problems": problems[:12], "found": len(problems), **said, **({"warnings": left} if left else {})}
+
+
 def c_pcf():
     """The PCF files, read from their text: every piece of the job's lines as what it is, with its ends, corners and bores where the solids have them."""
     import pcfcheck
@@ -3432,6 +3440,8 @@ try:
         check("strength", c_strength)
     if job["outputs"].get("pcf"):
         check("pcf", c_pcf)
+    if job["outputs"].get("weights"):
+        check("weights", c_weights)
     if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
         check("pressure_drop", c_pressure_drop)
     if swing_jobs() or native.get("door_swings"):

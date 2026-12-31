@@ -40,7 +40,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "unified_3d_modeling_engine/dxf.py", "blender/dxfcheck.py",
           "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "sidecar/partstrength.py", "sidecar/partstrengthcheck.py", "engine/src/solve.rs", "engine/src/dwg.rs", "unified_3d_modeling_engine/dwg.py", "unified_3d_modeling_engine/dwgread.py", "engine/src/cells.rs", "engine/bin/windows-x64/u3d-engine.exe", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
-          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
+          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/weights.py", "blender/weightcheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "unified_3d_modeling_engine/framejob.py", "sidecar/make_frame.py", "sidecar/check_frame.py", "schemas/frame.schema.json",
           "unified_3d_modeling_engine/sheetjob.py", "sidecar/make_sheet.py", "sidecar/bentsheet.py", "sidecar/check_sheet.py", "sidecar/bentcheck.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py",
@@ -229,7 +229,7 @@ def declared_outputs(job):
         return ["components.csv", "axes.csv", "drawings.png", "drawings.pdf"]
     if job["document_type"] == "drafting":
         return ["drawings.png", "drawings.pdf"] + (["changes.csv"] if "base" in job else []) + ([Path(out["model"]).stem + ".dwg"] if out.get("dwg") else [])
-    names = meshes + (["quantities.csv"] if out.get("quantities") else [])
+    names = meshes + (["quantities.csv"] if out.get("quantities") else []) + (["weights.csv"] if out.get("weights") else [])
     if job.get("strength"):
         names += ["strength.csv", "support_loads.csv"]
     if any(f["op"] == "pipe" for f in job["features"]):

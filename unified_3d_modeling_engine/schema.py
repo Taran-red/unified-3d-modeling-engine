@@ -818,6 +818,10 @@ def _rules(job) -> list[str]:
     problems += [f"outputs.drawings.pid: {p}" for p in pidasked.problems(asked.get("pid") if isinstance(asked, dict) else None, features)]
     if (job.get("validation") or {}).get("pid") and not any(f["op"] == "pipe" for f in features):
         problems.append("validation.pid is compared with the lines of the job's pipe features, and it has no pipe")
+    weights = job["outputs"].get("weights")
+    for name, said in (weights.get("items", {}) if isinstance(weights, dict) else {}).items():
+        if isinstance(said, dict) and "full_kg" in said and not said.get("empty_kg", said["full_kg"] + 1) <= said["full_kg"]:
+            problems.append(f"outputs.weights.items.{name}: " + ("the full weight is less than the empty one" if "empty_kg" in said else "full_kg needs empty_kg with it"))
     if job["outputs"].get("pcf"):
         lines, files = [f["name"] for f in features if f["op"] == "pipe"], {}
         if not lines:

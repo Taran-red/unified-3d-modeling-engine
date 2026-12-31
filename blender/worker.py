@@ -523,6 +523,11 @@ try:
         native["stage"] = "strength"
         progress("strength")
         native["strength"] = strength.write(ifc, job["strength"], folder)
+    if job["outputs"].get("weights"):
+        import weights
+        native["stage"] = "weights"
+        progress("weights")
+        native["weight_rows"] = weights.write(ifc, folder / "weights.csv", job["outputs"]["weights"] if isinstance(job["outputs"]["weights"], dict) else {})
     if job["outputs"].get("quantities"):
         progress("quantities", "ifc5d")
         native["quantities"] = take_quantities(job["outputs"]["quantities"])

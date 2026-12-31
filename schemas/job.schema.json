@@ -507,6 +507,71 @@
         "pcf": {
           "type": "boolean",
           "description": "Also each pipe of the job as <its name>.pcf, a piping component file for isometric, stress and pipe shop programs: its pieces with their ends, corners, bores, symbol keys and supports, what it meets, and a list of materials. Gaskets, bolts, welds and gauges aren't in it."
+        },
+        "weights": {
+          "description": "What every pipe line, piece of equipment and structure weighs, empty and full, with its centre of gravity, in weights.csv. true, or an object with what the model can't say.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "contents_kg_m3": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 30000,
+                  "description": "What lines and vessels are filled with when full (default 1000, water, as in a pressure test)."
+                },
+                "materials": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 30000
+                  },
+                  "description": "kg/m3 by material name, for materials it doesn't know or to override. Known: S235-type and P265GH-type steels, 1.43xx/1.44xx stainless, C30/37-type concrete (2500 with its bars)."
+                },
+                "items": {
+                  "type": "object",
+                  "description": "By element name, what its data sheet says: kg, or an object. Valves, pumps, exchangers and gauges are only outlines in the model: without this they are named as not weighed.",
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000000.0
+                      },
+                      {
+                        "type": "object",
+                        "minProperties": 1,
+                        "additionalProperties": false,
+                        "properties": {
+                          "empty_kg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000000.0
+                          },
+                          "full_kg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000000.0
+                          },
+                          "contents_kg_m3": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 30000
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
