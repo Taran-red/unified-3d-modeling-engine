@@ -9,7 +9,7 @@ A job with `"document_type": "part"` makes one solid part, step by step from ske
 kernel in the server's own Python makes it, and a separate process opens the STEP file and measures it. Example: `jobs/examples/demo-bearing-housing-r1.json`.
 Use it for a part of its own. For a building, plant or steel frame, write an IFC job; it can bring the finished part in as a STEP dependency.
 
-Take every size from the user or a cited standard. A bearing seat, a fit or a wall that must carry a load is theirs to decide: nothing is calculated for strength.
+Take every size from the user or a cited standard. A bearing seat, a fit or a wall that must carry a load is theirs to decide. Whether the part holds is worked out only when the job has `strength`: read `get_skill("strength-and-pressure")`.
 
 ```json
 {"schema_version": 1, "job_id": "cover-r1", "document_type": "part", "units": "mm", "description": "Round cover with four screws",
@@ -58,7 +58,7 @@ The finished file is compared with the job by maths of its own, not by the progr
 - `asked`: your `validation`: `size_mm`, `volume_mm3` (to 0.1 %), `mass_kg` (to 0.5 %, needs `density_kg_m3`), `holes` {"M12": 4, "M6 thread": 4, "62": 1}.
   Put in the figures the user gave, not ones read off the result.
 - `stl`: with `"stl": true` the file for a printer is read back: closed, the right way out, the solid's size. `print` (in `validation`): can a 3D printer make it? Read `get_skill("3d-printing")`.
-- `"glb": true` and `"3mf": true` add the part for a web browser and as 3MF for a printer; both are read back and measured against the solid. `"dwg": true` beside a drawing needs a converter the user has installed.
+- `"glb": true` and `"3mf": true` add the part for a web browser and as 3MF for a printer; both are read back and measured against the solid. `"dwg": true` beside a drawing adds it as DWG.
 
 Then look at `preview.png` (front right, back left, front, above). `measured` in the result has size, volume, area, mass and centre of gravity; `holes.csv` lists every hole.
 

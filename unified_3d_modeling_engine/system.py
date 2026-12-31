@@ -50,6 +50,17 @@ def dwg_converters(platform=HERE, env=os.environ, exists=os.path.isfile) -> list
     return [p for p in ["/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter"] if platform == "darwin" and exists(p)]
 
 
+def engine(platform=HERE, exists=os.path.isfile) -> str:
+    """The project's own engine: the program that comes with it, or on another system the one built there with `cargo build --release` in engine/."""
+    home = Path(__file__).resolve().parent.parent / "engine"
+    name = "u3d-engine.exe" if platform == "win32" else "u3d-engine"
+    places = [os.environ.get("UNIFIED_3D_ENGINE"), home / "target" / "release" / name, *([home / "bin" / "windows-x64" / name] if platform == "win32" else [])]
+    found = next((str(p) for p in places if p and exists(p)), None)
+    if not found:
+        raise ValueError("this needs the project's engine built for this system: install Rust, then `cargo build --release` in engine/")
+    return found
+
+
 def hidden(platform=HERE) -> dict:
     """For subprocess.run: a program with a window of its own doesn't show it."""
     if platform != "win32":

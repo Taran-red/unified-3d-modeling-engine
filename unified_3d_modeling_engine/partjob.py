@@ -249,6 +249,34 @@ def _bends(f, what):
     return out + [f"{what}: no room for the bends between points {i + 1} and {i + 2}" for i, u in enumerate(used) if u > ways[i][1] + 1e-6]
 
 
+def _strength(job):
+    s, out = job.get("strength"), []
+    if not s:
+        return []
+    m = s["material"]
+    if m["e_mpa"] <= 0 or m["yield_mpa"] <= 0 or not 0 <= m["poisson"] <= 0.49:
+        out.append("strength/material: e_mpa and yield_mpa must be more than 0, poisson 0 to 0.49")
+    if s.get("own_weight") and "density_kg_m3" not in job["part"].get("material", {}):
+        out.append("strength: own_weight needs the material's density_kg_m3")
+    if not s["held"]:
+        out.append("strength: say in held which faces hold the part")
+    if not s["loads"] and not s.get("own_weight"):
+        out.append("strength: there is no load")
+    names = [q["name"] for q in s["loads"]]
+    out += [f"strength: two loads are called {n!r}" for n in dict.fromkeys(names) if names.count(n) > 1]
+    for q in s["loads"]:
+        if ("force_n" in q) == ("pressure_mpa" in q):
+            out.append(f"strength, {q['name']}: give force_n or pressure_mpa")
+    for q in [*s["held"], *s["loads"]]:
+        name = q["faces"].get("hole")
+        if name and not any(f["op"] == "hole" and f["name"] == name for f in job["features"]):
+            out.append(f"strength: there is no hole {name!r}")
+    for k in ("safety", "most_move_mm"):
+        if s.get(k, 1) <= 0:
+            out.append(f"strength: {k} must be more than 0")
+    return out
+
+
 def _list(x):
     return x if isinstance(x, list) else [x]
 
@@ -262,7 +290,7 @@ def prepare(job):
     for name, value in job.get("parameters", {}).items():
         env[name] = _numbers(value, env, f"parameters/{name}", problems)
     out = {**json.loads(json.dumps(job)), "parameters": env}
-    for key in ("part", "features", "outputs", "validation"):
+    for key in ("part", "features", "outputs", "validation", "strength"):
         if key in out:
             out[key] = _numbers(out[key], env, key, problems)
     if problems:
@@ -278,6 +306,7 @@ def prepare(job):
         problems.append("validation/print: a part for a 3D printer needs its file too: say \"stl\": true in outputs")
     if isinstance(wanted, dict):
         problems += [f"validation/print: {k} must be more than 0" for k in ("nozzle_mm", "bed_mm") if k in wanted and min(_list(wanted[k])) <= 0]
+    problems += _strength(out)
     asked = out["outputs"].get("drawing")
     if isinstance(asked, dict):
         problems += [f"outputs/drawing/tolerances: there is no feature {t['of']!r}" for t in asked.get("tolerances", []) if t["of"] not in names]

@@ -89,6 +89,18 @@ claude mcp add unified-3d-modeling-engine --scope user -e PYTHONPATH="$PWD" -- "
 Set `UNIFIED_3D_BLENDER` when Blender 5.2 is unpacked somewhere else. Drawings are laid out for Arial: install it, or a font with the same
 widths such as Liberation Sans, for text to sit where it was planned.
 
+## Extra programs
+
+Nothing here is needed for ordinary work. `python -m unified_3d_modeling_engine tools` lists the programs with their licence, size and address, and fetches nothing.
+`tools install libredwg` fetches one (Windows), compares its size and SHA-256 with the ones in `tools.py`, and unpacks it into `tools/`.
+
+| Program | For | Licence |
+|---|---|---|
+| LibreDWG | A referee for the DWG files, or a converter in place of the project's engine | GPL-3.0-or-later |
+| CalculiX, Gmsh | Only to compare the project's own strength solver with, in `tests/engine/referee.py` | GPL-2.0-or-later, AGPL-3.0-or-later |
+
+They run as programs of their own and aren't part of this project. On macOS and Linux take them from the package manager. The engine itself (strength of parts, DWG files) comes with the project for Windows; on other systems build it with `cargo build --release` in `engine/`.
+
 ## Configuration
 
 All settings are environment variables, set in the shell or in the MCP client's `env` block.
@@ -97,7 +109,9 @@ All settings are environment variables, set in the shell or in the MCP client's 
 |---|---|---|
 | `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` (macOS and Linux: see above) | Blender executable |
 | `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | Browser used to render drawings to PNG/PDF |
-| `UNIFIED_3D_DWG_CONVERTER` | ODA File Converter in its usual folder, or `dxf2dwg` and `dwg2dxf` on the PATH | Optional program that turns drawings into DWG |
+| `UNIFIED_3D_DWG_CONVERTER` | None: the project's own engine writes DWG | ODA File Converter or LibreDWG's `dxf2dwg`, to use it instead |
+| `UNIFIED_3D_TOOLS` | `tools` in the project folder | Where `tools install` puts extra programs, and where they are looked for before the PATH |
+| `UNIFIED_3D_ENGINE` | The program in `engine/bin`, or one built in `engine/target/release` | The project's own engine: strength of parts, DWG files |
 | `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
 | `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
 

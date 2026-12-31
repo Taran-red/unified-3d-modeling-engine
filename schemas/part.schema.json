@@ -291,7 +291,7 @@
     },
     "dwg": {
      "type": "boolean",
-     "description": "Also each drawing as DWG, AutoCAD's own format. Needs a converter on this computer (ODA File Converter or LibreDWG); without one the job is refused. The DXF files are always written, and AutoCAD opens those too."
+     "description": "Also each drawing as DWG, AutoCAD's own format, as files of AutoCAD 2000, which it and everything since opens. The project's own engine writes them. The DXF files are always written too."
     },
     "glb": {
      "type": "boolean",
@@ -383,6 +383,155 @@
     }
    },
    "description": "What the finished part must measure, from the user's own figures."
+  },
+  "strength": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "material",
+    "held",
+    "loads"
+   ],
+   "description": "Work out stress and movement of the part under its loads, all acting together, and check them. A first check: an engineer has to approve the result.",
+   "properties": {
+    "material": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "e_mpa",
+      "poisson",
+      "yield_mpa"
+     ],
+     "properties": {
+      "e_mpa": {
+       "$ref": "#/$defs/num"
+      },
+      "poisson": {
+       "$ref": "#/$defs/num"
+      },
+      "yield_mpa": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "description": "Young's modulus, Poisson's ratio and yield strength, from the material's standard or data sheet."
+    },
+    "held": {
+     "type": "array",
+     "maxItems": 50,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "faces"
+      ],
+      "properties": {
+       "faces": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1,
+        "properties": {
+         "x": {
+          "$ref": "#/$defs/num"
+         },
+         "y": {
+          "$ref": "#/$defs/num"
+         },
+         "z": {
+          "$ref": "#/$defs/num"
+         },
+         "hole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "circle_mm": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "description": "Which faces: the flat ones at a height ({\"z\": 0}), the wall of a hole by its feature's name ({\"hole\": \"Pin\"}: every place of it), or the round ones of a diameter ({\"circle_mm\": 40})."
+       },
+       "how": {
+        "enum": [
+         "fixed",
+         "slide"
+        ],
+        "description": "fixed (as written when left out): can't move. slide: can move along its face, not out of it."
+       }
+      }
+     }
+    },
+    "loads": {
+     "type": "array",
+     "maxItems": 50,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "faces"
+      ],
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "faces": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "maxProperties": 1,
+        "properties": {
+         "x": {
+          "$ref": "#/$defs/num"
+         },
+         "y": {
+          "$ref": "#/$defs/num"
+         },
+         "z": {
+          "$ref": "#/$defs/num"
+         },
+         "hole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "circle_mm": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "description": "Which faces: the flat ones at a height ({\"z\": 0}), the wall of a hole by its feature's name ({\"hole\": \"Pin\"}: every place of it), or the round ones of a diameter ({\"circle_mm\": 40})."
+       },
+       "force_n": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "$ref": "#/$defs/num"
+        },
+        "description": "The whole force [x, y, z], spread evenly over the faces."
+       },
+       "pressure_mpa": {
+        "$ref": "#/$defs/num",
+        "description": "Pressure on the faces; less than 0 pulls."
+       }
+      }
+     }
+    },
+    "own_weight": {
+     "type": "boolean",
+     "description": "Also the part's own weight, down along z."
+    },
+    "safety": {
+     "$ref": "#/$defs/num",
+     "description": "The least safety against yield the part must have; 1.5 when left out."
+    },
+    "most_move_mm": {
+     "$ref": "#/$defs/num",
+     "description": "The most any point may move."
+    }
+   }
   }
  },
  "$defs": {

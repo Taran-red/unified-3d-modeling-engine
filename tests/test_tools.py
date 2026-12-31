@@ -97,5 +97,8 @@ def test_dwg_uses_the_one_that_was_installed(tmp_path, monkeypatch):
     folder.mkdir()
     for n in ("dxf2dwg.exe", "dwg2dxf.exe"):
         (folder / n).touch()
-    got = dwg.find({}, lambda n: None, [])
+
+    def missing():
+        raise ValueError("not built")
+    got = dwg.find({}, lambda n: None, [], missing)
     assert got == {"kind": "libredwg", "to_dwg": [str(folder / "dxf2dwg.exe")], "to_dxf": [str(folder / "dwg2dxf.exe")]}

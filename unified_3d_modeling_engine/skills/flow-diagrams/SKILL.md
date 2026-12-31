@@ -46,7 +46,7 @@ Example: `jobs/examples/demo-distillation-flow-r1.json`.
 - `not_balanced` in the warnings lists what couldn't be worked out because a flow isn't given. Tell the user.
 - After it, a second program reads the finished sheet: every stream leads from and to the right symbols in the right direction, every number in the table is the job's, the balance holds with the *printed* numbers,
   and the picture, the DXF and `streams.csv` say the same.
-- `"dwg": true` in `outputs` turns the DXF into DWG too, when the user has a converter installed.
+- `"dwg": true` in `outputs` adds each drawing as DWG too.
 
 ## Against the 3D model
 Name the diagram in the building's job, under `dependencies`, and ask for the check:

@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 from build123d import Align, Axis, Box, Cylinder, Pos, Rot, export_step, fillet
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[2]), str(Path(__file__).resolve().parents[2] / "sidecar")]
+import partstrength  # noqa: E402
 from unified_3d_modeling_engine import system, tools  # noqa: E402
 
 E, NU = 210000.0, 0.3
@@ -81,9 +82,20 @@ def ours(engine, shape, held, pushed, force, cell, folder, probes):
     return pr, skin, time.time() - t
 
 
-def theirs(shape, held, pushed, force, size, folder):
+def reported(shape, held, pushed, force, folder):
+    """(the highest stress, where) as a part job reports it, after looking closer."""
+    job = {"features": [], "part": {}, "strength": {"material": {"e_mpa": E, "poisson": NU, "yield_mpa": 235}, "held": [{"faces": {"xyz"[held[0]]: held[1]}}],
+                                                    "loads": [{"name": "F", "faces": {"xyz"[pushed[0]]: pushed[1]}, "force_n": force}]}}
+    said, _, _ = partstrength.solve(job, shape.solids()[0], folder)
+    return said["peaks_mpa"][-1], np.array(said["at_mm"])
+
+
+def theirs(shape, held, pushed, force, size, folder, around=None):
+    """around: a place where the elements are only `size` / 15 big, so that a peak there settles."""
     export_step(shape, str(folder / "p.step"))
-    (folder / "p.geo").write_text(f'Merge "p.step";\nMesh.MeshSizeMax={size};\nMesh.MeshSizeFromCurvature=20;\nMesh.ElementOrder=2;\nMesh.HighOrderOptimize=1;\nMesh.MshFileVersion=2.2;\nMesh.Algorithm3D=10;\n')
+    ball = "" if around is None else (f"Field[1]=Ball;Field[1].Radius={size * .45};Field[1].Thickness={size * 1.9};Field[1].VIn={size / 15};Field[1].VOut={size};"
+                                      f"Field[1].XCenter={around[0]};Field[1].YCenter={around[1]};Field[1].ZCenter={around[2]};Background Field=1;\n")
+    (folder / "p.geo").write_text(f'Merge "p.step";\nMesh.MeshSizeMax={size};\nMesh.MeshSizeFromCurvature=20;\nMesh.ElementOrder=2;\nMesh.HighOrderOptimize=1;\nMesh.MshFileVersion=2.2;\nMesh.Algorithm3D=10;\n{ball}')
     def run(args):
         r = subprocess.run(args, cwd=folder, capture_output=True, text=True, timeout=100, env={**os.environ, "OMP_NUM_THREADS": "4"}, creationflags=system.NO_WINDOW)
         if r.returncode:
@@ -145,8 +157,9 @@ def main(engine, folder, first, count):
         got, skin, mine = ours(engine, shape, held, pushed, force, size, home, xyz[some])
         ok = ~np.isnan(got[:, 3])
         top, theirs_top = np.linalg.norm(skin[:, 4:7], axis=1).max(), np.nanmax(np.linalg.norm(u, axis=1))
-        clear = (np.abs(skin[:, 1 + held[0]] - held[1]) > 1.2 * size) & (np.abs(skin[:, 1 + pushed[0]] - pushed[1]) > 1.2 * size)
-        peak, theirs_peak = skin[clear, 7].max(), vm[far].max()
+        peak, at = reported(shape, held, pushed, force, home)
+        near_xyz, _, near_vm = theirs(shape, held, pushed, force, size, home, at)
+        theirs_peak = near_vm[~np.isnan(near_vm) & (np.linalg.norm(near_xyz - at, axis=1) < 1.3 * size)].max()
         off = np.sqrt(np.mean((got[ok, 3] - vm[some][ok]) ** 2)) / vm[far].max()
         bad = abs(top / theirs_top - 1) > 0.03 or abs(peak / theirs_peak - 1) > 0.12 or off > 0.04
         worst += bad

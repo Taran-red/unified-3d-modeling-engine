@@ -46,7 +46,7 @@ def _load(job, job_path):
 @server.tool()
 def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'unified-3d-modeling-engine': the main skill (read it before the first job).
-    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.  'strength-and-pressure': steel frames under loads, and pressure drop in pipes.
+    'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.  'strength-and-pressure': steel frames and machine parts under loads, and pressure drop in pipes.
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,
     materials, relationships, MEP, selectors, schema errors); each comes with a note on how to write its examples as
@@ -86,7 +86,7 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     if not include_preview:
         return result
     files = result.get("files", {})
-    show = ["preview_sheet.png" if "preview_sheet.png" in files else "preview.png", "preview_focus.png", "drawings.png"]
+    show = ["preview_sheet.png" if "preview_sheet.png" in files else "preview.png", "preview_focus.png", "preview_strength.png", "drawings.png"]
     images = [Image(path=files[name]) for name in show if name in files]
     if not images:
         return result

@@ -69,13 +69,29 @@ pub struct Grid {
     pub cols: Columns,
 }
 
-pub fn threads() -> usize { std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16) }
+thread_local! { static ALONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+/// How many threads to use; one, within work that already runs side by side.
+pub fn threads() -> usize {
+    if ALONE.with(|a| a.get()) { return 1; }
+    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16)
+}
+
+/// Runs f over 0..n, at most `most` at a time, each on one thread.
+pub fn abreast<T: Send, F: Fn(usize) -> T + Sync>(n: usize, most: usize, f: F) -> Vec<T> {
+    spawn(n, threads().min(most), |i| { ALONE.with(|a| a.set(true)); f(i) })
+}
 
 /// Runs f over 0..n on all processors and keeps the order.
 pub fn parallel<T: Send, F: Fn(usize) -> T + Sync>(n: usize, f: F) -> Vec<T> {
+    if threads() == 1 { return (0..n).map(f).collect(); }
+    spawn(n, threads(), f)
+}
+
+fn spawn<T: Send, F: Fn(usize) -> T + Sync>(n: usize, many: usize, f: F) -> Vec<T> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut parts: Vec<(usize, T)> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..threads()).map(|_| s.spawn(|| {
+        let hs: Vec<_> = (0..many).map(|_| s.spawn(|| {
             let mut got = Vec::new();
             loop {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -90,10 +106,12 @@ pub fn parallel<T: Send, F: Fn(usize) -> T + Sync>(n: usize, f: F) -> Vec<T> {
 }
 
 impl Grid {
+    pub fn top(&self) -> V { std::array::from_fn(|k| self.lo[k] + self.n[k] as f64 * self.step[k] + 1e-6 * self.step[k]) }
     pub fn half(&self) -> V { mul(self.step, 0.5) }
     pub fn middle(&self, c: [usize; 3]) -> V { std::array::from_fn(|k| self.lo[k] + (c[k] as f64 + 0.5) * self.step[k]) }
     pub fn slot(&self, c: [usize; 3]) -> usize { (c[0] * self.n[1] + c[1]) * self.n[2] + c[2] }
     pub fn cell_at(&self, p: V) -> Option<usize> {
+        if (0..3).any(|k| { let x = (p[k] - self.lo[k]) / self.step[k]; x < -1e-6 || x > self.n[k] as f64 + 1e-6 }) { return None; }
         let c: [usize; 3] = std::array::from_fn(|k| (((p[k] - self.lo[k]) / self.step[k]).floor().max(0.0) as usize).min(self.n[k] - 1));
         Some(self.find[self.slot(c)] as usize).filter(|&i| i != u32::MAX as usize)
     }
@@ -102,8 +120,9 @@ impl Grid {
         std::array::from_fn(|k| (p[k] - m[k]) / (0.5 * self.step[k]))
     }
 
-    pub fn new(tris: &[Tri], size: f64, lam: f64, mu: f64) -> Result<Grid, String> {
-        let (lo, hi) = bounds(tris);
+    /// Over the whole part, or only over a window of it.
+    pub fn new(tris: &[Tri], size: f64, lam: f64, mu: f64, window: Option<(V, V)>) -> Result<Grid, String> {
+        let (lo, hi) = window.unwrap_or_else(|| bounds(tris));
         let n: [usize; 3] = std::array::from_fn(|k| (((hi[k] - lo[k]) / size).ceil() as usize).max(1));
         if n.iter().product::<usize>() > 4_000_000 {
             return Err("the cells are too small for a part of this size".into());

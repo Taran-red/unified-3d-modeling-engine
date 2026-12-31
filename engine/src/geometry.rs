@@ -37,6 +37,21 @@ pub fn bounds(tris: &[Tri]) -> (V, V) {
     (lo, hi)
 }
 
+/// How far a point is from a triangle.
+pub fn gap(q: V, t: &Tri) -> f64 {
+    let n = t.out();
+    let mut inside = true;
+    let mut least = f64::MAX;
+    for k in 0..3 {
+        let (a, b) = (t.p[k], t.p[(k + 1) % 3]);
+        let e = sub(b, a);
+        inside &= dot(cross(e, sub(q, a)), n) >= 0.0;
+        let s = (dot(sub(q, a), e) / dot(e, e).max(1e-300)).clamp(0.0, 1.0);
+        least = least.min(norm(sub(sub(q, a), mul(e, s))));
+    }
+    if inside { dot(sub(q, t.p[0]), n).abs() } else { least }
+}
+
 pub fn volume(tris: &[Tri]) -> f64 { tris.iter().map(|t| dot(t.p[0], cross(t.p[1], t.p[2])) / 6.0).sum() }
 
 /// Every edge has to be used once in each direction.

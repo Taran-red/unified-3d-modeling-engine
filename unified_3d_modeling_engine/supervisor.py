@@ -38,7 +38,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/piping.py", "blender/gauges.py", "blender/gaugecheck.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "unified_3d_modeling_engine/dxf.py", "blender/dxfcheck.py",
-          "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
+          "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "sidecar/partstrength.py", "sidecar/partstrengthcheck.py", "engine/src/solve.rs", "engine/src/dwg.rs", "unified_3d_modeling_engine/dwg.py", "unified_3d_modeling_engine/dwgread.py", "engine/src/cells.rs", "engine/bin/windows-x64/u3d-engine.exe", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
           "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py"]
@@ -207,7 +207,7 @@ def declared_outputs(job):
     meshes = [f"{Path(out['model']).stem}.{kind}" for kind in ("glb", "3mf") if out.get(kind)]
     if job["document_type"] == "part":
         return meshes + (["holes.csv"] if any(f["op"] == "hole" for f in job["features"]) else []) + ([Path(out["model"]).stem + ".stl"] if out.get("stl") else []) + (
-            ["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
+            ["drawings.png", "drawings.pdf"] if out.get("drawing") else []) + (["strength.csv", "strength.json"] if job.get("strength") else [])
     if job["document_type"] == "assembly":
         return meshes + ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "flow_diagram":
@@ -249,6 +249,9 @@ def summary(job_id: str, state: dict, folder: Path | None = None) -> dict:
             out["warnings"] = warnings
         if ev.get("measured"):
             out["measured"] = ev["measured"]
+        found = ev.get("checks", {}).get("strength", {})
+        if "peak_mpa" in found:  # a part's strength: the figures are the point of the job
+            out["strength"] = {k: v for k, v in found.items() if k not in ("ok", "problems")}
         if ev.get("error"):
             out["verifier_error"] = shorten(ev["error"], 800)
     nat_path = base / "native.json"

@@ -88,7 +88,7 @@ and speed: 25 items take one to two minutes with a drawing, so a few hundred wou
 | D3 | **Hydraulic and pneumatic diagrams** | Standard symbols, ports and connections, a parts list | A press circuit is drawn and every port is joined or marked closed | M |
 | D4 | **Drafting in 2D** | A DXF drawing from a job (lines, arcs, text, layers, blocks, hatches, dimensions), and changes to a DXF file somebody else made: layers, text, blocks, moved and added parts, two versions compared | A plan from another program is opened, changed and saved with everything else the same | L |
 
-DWG is a closed format: it is written through a converter the user installs (`unified_3d_modeling_engine/dwg.py`). Left: a run with a real one (only a stand-in was tried), and reading DWG files.
+DWG is written by the project's own engine (`engine/src/dwg.rs`, AutoCAD 2000 files) and read back by `unified_3d_modeling_engine/dwgread.py`; LibreDWG reads the same from it. Left: opening one in AutoCAD itself, the white backing behind labels (AutoCAD 2000 files have none), and reading DWG files of others.
 
 ### Factories, warehouses and plants
 
@@ -239,6 +239,7 @@ Paused since 2026-12-24: small limits, taken up only when one gets in the way of
   hidden; pipes, dimensions and heights have their place first, so in a crowded view a name is left out with a warning. The list has no weights,
   makers, duties or connections, gives sizes along the model's axes (a turned pump measures larger than it is) and places from the model's
   origin, not from a wall or a grid. No standard for either was read; checklists for plant rooms ask for names on the layout and in a list.
+- Strength of machine parts (the project's own solver, `engine/`): compared with finely divided CalculiX models of ten random parts, its highest stress was from 6 % too low to 9 % too high; the material is linear and the movement small; one set of loads at a time, all acting together; a force is spread evenly over whole faces (a pin's hole is pushed all round, not only where the pin bears); `slide` also holds against lifting off; no contact, bolt preload, buckling, fatigue, heat, vibration or stress in welds; the stress right next to held faces is left out of the peak and only reported; at a sharp inner edge there is no result, so round it; along the edges of a loaded face the stress can be some 5 % off; only places that already show 70 % of the highest stress on the first grid are looked at closer (six at most), so a very small notch elsewhere can be missed; assemblies aren't worked out. The program is built for Windows; on macOS and Linux it has to be built with Rust (`cargo build --release` in `engine/`), which nobody has tried.
 - Strength of steel: sway of the whole frame (second order) and its critical load, connections, base plates and bolts, haunches, local buckling of thin walls, slabs working with beams, load combinations made from cases, wind and
   snow from a code, purlins and rails (their cleats aren't modelled, so nothing holds them), a beam that rests on another in the middle of both (only ends are joined), sections other than those `column` and `beam` make, concrete. Tipping sideways is judged for the same bending all along, which is careful.
   Machine parts under load need a mesher and a finite element program: ask the owner before adding one.

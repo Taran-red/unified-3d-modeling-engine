@@ -18,6 +18,8 @@ pub struct Problem {
     pub forces: Vec<(usize, V)>, // the whole force on a face, spread evenly
     pub pressures: Vec<(usize, f64)>,
     pub probes: Vec<V>,
+    pub looks: Vec<V>,  // places to look closer at besides the ones found
+    pub clear: Option<f64>, // look closer at the highest stresses, but not this near a held face
 }
 
 pub fn read(text: &str) -> Result<Problem, String> {
@@ -42,6 +44,8 @@ pub fn read(text: &str) -> Result<Problem, String> {
             "force" => p.forces.push((face()?, vec(1)?)),
             "pressure" => p.pressures.push((face()?, num(1)?)),
             "probe" => p.probes.push(vec(0)?),
+            "look" => p.looks.push(vec(0)?),
+            "closer" => p.clear = Some(num(0)?),
             _ => return Err(bad()),
         }
     }

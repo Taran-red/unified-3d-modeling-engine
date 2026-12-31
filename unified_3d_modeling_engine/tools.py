@@ -1,4 +1,4 @@
-"""Extra programs that some outputs need: LibreDWG for DWG, CalculiX and Gmsh for the strength of a part.
+"""Extra programs: LibreDWG for DWG, CalculiX and Gmsh to compare our own strength solver with (tests/engine/referee.py).
 
 They aren't in the repository: they have licences of their own (GPL, AGPL) and over 100 MB. `python -m unified_3d_modeling_engine tools install`
 fetches them from their makers, on Windows, into tools/ (or UNIFIED_3D_TOOLS). Each file is compared with the size and SHA-256 below before anything
@@ -22,11 +22,11 @@ TOOLS = {
                  "programs": {"dxf2dwg": "dxf2dwg.exe", "dwg2dxf": "dwg2dxf.exe"}, "elsewhere": ["dxf2dwg", "dwg2dxf"]},
     "calculix": {"version": "2.24", "url": "https://www.dhondt.de/calculix_2.24_4win.zip",
                  "sha256": "8c22c627a2e134b988121a9028a4b0c20fa9aa834448c94040c5cefadee49905", "bytes": 46507937,
-                 "licence": "GPL-2.0-or-later", "page": "https://www.calculix.de", "for": "strength of machine parts",
+                 "licence": "GPL-2.0-or-later", "page": "https://www.calculix.de", "for": "development: comparing our own strength solver with it",
                  "programs": {"ccx": "calculix_2.24_4win/ccx_i4_static.exe"}, "elsewhere": ["ccx"]},
     "gmsh": {"version": "5.0.0", "url": "https://gmsh.info/bin/Windows/gmsh-5.0.0-Windows64.zip",
              "sha256": "4e6736340f574497f443704a580425a03613108f22ed5ad2649decb360d9044c", "bytes": 44935303,
-             "licence": "AGPL-3.0-or-later", "page": "https://gmsh.info", "for": "strength of machine parts (the mesh)",
+             "licence": "AGPL-3.0-or-later", "page": "https://gmsh.info", "for": "development: the mesh for CalculiX",
              "programs": {"gmsh": "gmsh-5.0.0-Windows64/gmsh.exe"}, "elsewhere": ["gmsh"]},
 }
 INSTALL = "python -m unified_3d_modeling_engine tools install"

@@ -15,16 +15,31 @@ pub struct Answer {
     mu: f64,
 }
 
-/// Points on a triangle with an area each, none further apart than `reach`.
-pub fn spread(t: &Tri, reach: f64, f: &mut dyn FnMut(V, f64)) {
+/// Points on a triangle with an area each, none further apart than `reach`; of a window, only what lies in it.
+pub fn spread(t: &Tri, reach: f64, window: Option<(V, V)>, f: &mut dyn FnMut(V, f64)) {
+    if let Some((lo, hi)) = window {
+        // what is left of it within the window, in triangles
+        let mut ring = t.p.to_vec();
+        for k in 0..3 { for (at, way) in [(lo[k], 1.0), (hi[k], -1.0)] {
+            let from = std::mem::take(&mut ring);
+            for (i, &a) in from.iter().enumerate() {
+                let b = from[(i + 1) % from.len()];
+                let (da, db) = ((a[k] - at) * way, (b[k] - at) * way);
+                if da >= 0.0 { ring.push(a); }
+                if da * db < 0.0 { ring.push(add(a, mul(sub(b, a), da / (da - db)))); }
+            }
+        } }
+        for i in 2..ring.len() { spread(&Tri { face: t.face, p: [ring[0], ring[i - 1], ring[i]] }, reach, None, f); }
+        return;
+    }
     let [a, b, c] = t.p;
     let long = norm(sub(b, a)).max(norm(sub(c, b))).max(norm(sub(a, c)));
     if long > reach {
         // halve the longest side: long thin triangles stay few
         let (p, q, r) = if norm(sub(b, a)) == long { (a, b, c) } else if norm(sub(c, b)) == long { (b, c, a) } else { (c, a, b) };
         let m = mul(add(p, q), 0.5);
-        spread(&Tri { face: t.face, p: [p, m, r] }, reach, f);
-        spread(&Tri { face: t.face, p: [m, q, r] }, reach, f);
+        spread(&Tri { face: t.face, p: [p, m, r] }, reach, None, f);
+        spread(&Tri { face: t.face, p: [m, q, r] }, reach, None, f);
         return;
     }
     let area = t.area() / 3.0;
@@ -114,7 +129,13 @@ impl System<'_> {
 
     /// Sums f over the cells on all processors, each with a vector of its own.
     fn sum<F: Fn(usize, &mut [f64]) + Sync>(&self, n: usize, len: usize, f: F) -> Vec<f64> {
-        let (t, next) = (threads(), std::sync::atomic::AtomicUsize::new(0));
+        // starting a thread costs about as much as 200 cells
+        let (t, next) = (threads().min(n / 400 + 1), std::sync::atomic::AtomicUsize::new(0));
+        if t == 1 {
+            let mut y = vec![0.0; len];
+            for c in 0..n { f(c, &mut y); }
+            return y;
+        }
         let parts: Vec<Vec<f64>> = std::thread::scope(|s| {
             let hs: Vec<_> = (0..t).map(|_| s.spawn(|| {
                 let mut y = vec![0.0; len];
@@ -276,15 +297,38 @@ fn stiffness(g: &Grid, c: usize) -> &[f64] { g.cells[c].own.map_or(&g.shared, |i
 
 fn inner(a: &[f64], b: &[f64]) -> f64 { wide(a, b) }
 
-pub fn solve(p: &Problem) -> Result<Answer, String> {
+/// A part of the part, cut out of an answer: its cut sides move as that answer says.
+pub struct Window<'a> {
+    pub of: &'a Answer,
+    pub lo: V,
+    pub hi: V,
+    pub cut: [[bool; 2]; 3], // which of its sides cut through the part; the others lie on its bounds
+}
+
+pub fn solve(p: &Problem) -> Result<Answer, String> { solve_in(p, p.cell, None) }
+
+pub fn solve_in(p: &Problem, cell: f64, window: Option<&Window>) -> Result<Answer, String> {
+    if let Some(w) = window { return solve_part(p, cell, Some(w)); }
     if !closed(&p.tris) { return Err("the surface isn't closed".into()); }
     if volume(&p.tris) <= 0.0 { return Err("the surface is inside out".into()); }
     if p.holds.is_empty() { return Err("nothing holds the part".into()); }
+    solve_part(p, cell, None)
+}
+
+fn solve_part(p: &Problem, cell: f64, window: Option<&Window>) -> Result<Answer, String> {
     let lam = p.e * p.nu / ((1.0 + p.nu) * (1.0 - 2.0 * p.nu));
     let mu = p.e / (2.0 * (1.0 + p.nu));
     let clock = std::time::Instant::now();
     let tell = |what: &str| if std::env::var_os("U3D_TIMES").is_some() { eprintln!("{what} {:.2} s", clock.elapsed().as_secs_f64()) };
-    let mut g = Grid::new(&p.tris, p.cell, lam, mu)?;
+    let mut g = Grid::new(&p.tris, cell, lam, mu, window.map(|w| (w.lo, w.hi)))?;
+    let only = window.map(|w| (w.lo, w.hi));
+    // seen from the middle of the window, which moves and turns with the part: that leaves only what is strained
+    let frame = window.map_or(([0.0; 3], [0.0; 3], [0.0; 3]), |w| {
+        let m = mul(add(w.lo, w.hi), 0.5);
+        let (u, turn) = w.of.motion(m);
+        (m, u, turn)
+    });
+    let rigid = |x: V| add(frame.1, cross(frame.2, sub(x, frame.0)));
     tell("grid");
     let reach = g.step.iter().cloned().fold(f64::MAX, f64::min) / 3.0;
     let mut b = vec![0.0; 3 * g.nodes];
@@ -301,13 +345,13 @@ pub fn solve(p: &Problem) -> Result<Answer, String> {
         for (f, v) in &forces { if *f == t.face { q = add(q, *v); } }
         for (f, v) in &p.pressures { if *f == t.face { q = add(q, mul(out, -v)); } }
         if q == [0.0; 3] { continue; }
-        spread(t, reach, &mut |x, da| {
+        spread(t, reach, only, &mut |x, da| {
             let Some(c) = g.behind(x, out) else { missed += da; return };
             let s = shape(g.local(c, x), g.half()).0;
             for a in 0..N { for k in 0..3 { b[3 * g.cells[c].nodes[a] as usize + k] += s[a] * q[k] * da; } }
         });
     }
-    if missed > 0.0 { return Err(format!("{missed:.3} mm2 of a loaded face lies on no material")); }
+    if missed > 0.0 && window.is_none() { return Err(format!("{missed:.3} mm2 of a loaded face lies on no material")); }
     // the load as the equations have it, for the balance: shape functions add up to 1 and keep places
     for n in 0..g.nodes {
         let (x, f): (V, V) = (std::array::from_fn(|k| g.lo[k] + g.place[n][k] as f64 * g.step[k] / 2.0), [b[3 * n], b[3 * n + 1], b[3 * n + 2]]);
@@ -320,13 +364,42 @@ pub fn solve(p: &Problem) -> Result<Answer, String> {
     for (h, &(f, how)) in p.holds.iter().enumerate() {
         for t in p.tris.iter().filter(|t| t.face == f) {
             let out = t.out();
-            spread(t, reach, &mut |x, da| {
+            spread(t, reach, only, &mut |x, da| {
                 if let Some(c) = g.behind(x, out) {
                     let s = shape(g.local(c, x), g.half()).0;
                     springs.push((h, c, s, if how == Hold::Slide { out } else { [0.0; 3] }, stiff * da, x));
                 }
             });
         }
+    }
+    let (held, mut follow) = (springs.len(), Vec::<V>::new());
+    // the cut sides of a window
+    if let Some(w) = window {
+        for k in 0..3 { for side in 0..2 {
+            if !w.cut[k][side] { continue; }
+            let (i, j) = ((k + 1) % 3, (k + 2) % 3);
+            for c in 0..g.cells.len() {
+                if g.cells[c].ijk[k] != if side == 0 { 0 } else { g.n[k] - 1 } { continue; }
+                let (m, h) = (g.middle(g.cells[c].ijk), g.half());
+                for a in 0..9 { for b in 0..9 {
+                    let place = |i: usize| (((2 * (i / 3) + 1) as f64 + GAUSS[i % 3].0) / 3.0 - 1.0, GAUSS[i % 3].1 / 3.0);
+                    let ((x, wx), (y, wy)) = (place(a), place(b));
+                    let mut q = m;
+                    q[k] += if side == 0 { -h[k] } else { h[k] };
+                    q[i] += x * h[i];
+                    q[j] += y * h[j];
+                    if g.cells[c].own.is_some() && !g.cols.has(&p.tris, q) { continue; }
+                    let Some(d) = w.of.grid.cell_at(q) else { continue };
+                    springs.push((usize::MAX, c, shape(g.local(c, q), h).0, [0.0; 3], stiff * wx * wy * h[i] * h[j], q));
+                    follow.push(sub(w.of.at(d, q).0, rigid(q)));
+                } }
+            }
+        } }
+    }
+    for ((_, c, s, way, w, _), to) in springs.iter().zip((0..).map(|i: usize| if i < held { mul(rigid(springs[i].5), -1.0) } else { follow[i - held] })) {
+        if window.is_none() { break; }
+        let f = if *way == [0.0; 3] { mul(to, *w) } else { mul(*way, w * dot(to, *way)) };
+        for a in 0..N { for k in 0..3 { b[3 * g.cells[*c].nodes[a] as usize + k] += s[a] * f[k]; } }
     }
     let mut by: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
     for (i, q) in springs.iter().enumerate() { by.entry(q.1).or_default().push(i); }
@@ -385,9 +458,16 @@ pub fn solve(p: &Problem) -> Result<Answer, String> {
     }
     tell("steps");
     drop(sys);
+    if window.is_some() {
+        for n in 0..g.nodes {
+            let m = rigid(std::array::from_fn(|k| g.lo[k] + g.place[n][k] as f64 * g.step[k] / 2.0));
+            for k in 0..3 { u[3 * n + k] += m[k]; }
+        }
+    }
     if left > 1e-6 { return Err("no steady answer: the part isn't held firmly, or falls into pieces".into()); }
     let mut holds: Vec<(usize, V, V)> = p.holds.iter().map(|h| (h.0, [0.0; 3], [0.0; 3])).collect();
     for (h, c, s, way, w, x) in &springs {
+        if window.is_some() { break; }
         let mut m = [0.0; 3];
         for a in 0..N { for k in 0..3 { m[k] += s[a] * u[3 * g.cells[*c].nodes[a] as usize + k]; } }
         let f = if *way == [0.0; 3] { mul(m, -w) } else { mul(*way, -w * dot(m, *way)) };
@@ -397,7 +477,90 @@ pub fn solve(p: &Problem) -> Result<Answer, String> {
     Ok(Answer { grid: g, u, steps, left, loads, turning, holds, lam, mu })
 }
 
+/// One look at a place: the size of the cells, and the highest stress there.
+#[derive(Clone, Debug)]
+pub struct Look {
+    pub cell: f64,
+    pub peak: f64,
+    pub at: V,
+    pub stress: [f64; 6],
+    pub face: usize,
+}
+
+const FINER: f64 = 2.5;   // cells of a window, against the ones it was cut from
+const AROUND: [f64; 2] = [3.5, 2.5]; // cells from the middle of a window to its sides: the first has to reach past what the coarse cells missed
+const SEEN: f64 = 1.3;    // cells around the middle where the peak is looked for
+const STEADY: f64 = 0.04; // finer still, and the flat pieces of a round surface would count as sharp edges
+const DEEPEST: usize = 4;
+const PLACES: usize = 6;  // that are looked at closer
+const LOW: f64 = 0.7;     // of the highest: places below that can't become the peak
+
+/// Looks closer and closer at the places with the highest stress, until it changes no more. The first look of each is the answer's own.
+pub fn closer(a: &Answer, p: &Problem) -> Vec<Vec<Look>> {
+    let clear = p.clear.unwrap_or(0.0);
+    let tight: Vec<&Tri> = p.tris.iter().filter(|t| p.holds.iter().any(|h| h.0 == t.face)).collect();
+    let free = |q: V| clear == 0.0 || tight.iter().all(|t| gap(q, t) > clear);
+    let big = |g: &Grid| g.step.iter().cloned().fold(0.0, f64::max);
+    let h = big(&a.grid);
+    let look = |s: &Spot, cell: f64| Look { cell, peak: mises(&s.stress), at: s.at, stress: s.stress, face: s.face };
+    let mut all = skin(a, p);
+    all.sort_by(|x, y| mises(&y.stress).total_cmp(&mises(&x.stress)));
+    let mut first: Vec<Look> = Vec::new();
+    for s in &all {
+        if first.len() == PLACES || first.first().is_some_and(|f| mises(&s.stress) < LOW * f.peak) { break; }
+        if first.iter().all(|f| norm(sub(f.at, s.at)) > 2.0 * h) && free(s.at) { first.push(look(s, h)); }
+    }
+    for q in &p.looks {
+        if let Some(s) = all.iter().min_by(|x, y| norm(sub(x.at, *q)).total_cmp(&norm(sub(y.at, *q)))) { first.push(look(s, h)); }
+    }
+    let (from, to) = bounds(&p.tris);
+    abreast(first.len(), 6, |i| {
+        let mut seen = vec![first[i].clone()];
+        let mut last: Option<Answer> = None;
+        while seen.len() <= DEEPEST {
+            let of = last.as_ref().unwrap_or(a);
+            let (h, x) = (big(&of.grid), seen.last().unwrap().at);
+            let (mut lo, mut hi, mut cut) = ([0.0; 3], [0.0; 3], [[true; 2]; 3]);
+            for k in 0..3 {
+                (lo[k], hi[k]) = (x[k] - AROUND[last.is_some() as usize] * h, x[k] + AROUND[last.is_some() as usize] * h);
+                // never beyond what the coarser answer covers
+                let (g0, g1) = (of.grid.lo[k], of.grid.lo[k] + of.grid.n[k] as f64 * of.grid.step[k]);
+                if lo[k] < from[k] + 0.3 * h { (lo[k], cut[k][0]) = (from[k], false); }
+                if hi[k] > to[k] - 0.3 * h { (hi[k], cut[k][1]) = (to[k], false); }
+                (lo[k], hi[k]) = (lo[k].max(g0), hi[k].min(g1));
+            }
+            let Ok(now) = solve_in(p, h / FINER, Some(&Window { of, lo, hi, cut })) else { break };
+            let near: Vec<Spot> = skin(&now, p).into_iter().filter(|s| (0..3).all(|k| (s.at[k] - x[k]).abs() <= SEEN * h) && free(s.at)).collect();
+            let Some(top) = near.iter().max_by(|a, b| mises(&a.stress).total_cmp(&mises(&b.stress))) else { break };
+            let (before, l) = (seen.last().unwrap().peak, look(top, h / FINER));
+            let steady = (l.peak / before - 1.0).abs() < STEADY;
+            seen.push(l);
+            if steady { break; }
+            last = Some(now);
+        }
+        seen
+    })
+}
+
 impl Answer {
+    /// How the part moves and turns at a place, as a rigid body would.
+    fn motion(&self, x: V) -> (V, V) {
+        let Some(c) = self.grid.cells.iter().enumerate().min_by(|a, b| {
+            let d = |c: &Cell| norm(sub(self.grid.middle(c.ijk), x)) + if c.full < 0.35 { 1e9 } else { 0.0 };
+            d(a.1).total_cmp(&d(b.1))
+        }).map(|c| c.0) else { return ([0.0; 3], [0.0; 3]) };
+        let g = &self.grid;
+        let q = g.middle(g.cells[c].ijk);
+        let (s, d) = shape([0.0; 3], g.half());
+        let (mut m, mut turn) = ([0.0; 3], [0.0; 3]);
+        for a in 0..N {
+            let u: V = std::array::from_fn(|i| self.u[3 * g.cells[c].nodes[a] as usize + i]);
+            m = add(m, mul(u, s[a]));
+            turn = add(turn, mul(cross(d[a], u), 0.5));
+        }
+        (add(m, cross(turn, sub(x, q))), turn)
+    }
+
     /// Movement and stress (xx yy zz xy yz zx) at a point, as the given cell has them.
     pub fn at(&self, c: usize, p: V) -> (V, [f64; 6]) {
         let g = &self.grid;
@@ -449,7 +612,7 @@ pub fn skin(a: &Answer, p: &Problem) -> Vec<Spot> {
     let mut out = Vec::new();
     for t in &p.tris {
         let n = t.out();
-        spread(t, reach, &mut |q, _| {
+        spread(t, reach, Some((a.grid.lo, a.grid.top())), &mut |q, _| {
             if let Some(c) = trusted(&a.grid, q, n) {
                 let (moved, stress) = a.at(c, q);
                 out.push(Spot { face: t.face, at: q, moved, stress });

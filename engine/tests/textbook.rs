@@ -155,3 +155,29 @@ fn what_nothing_holds_is_said() {
     assert!(solve(&p(vec![(0, Hold::Slide)])).is_err(), "it can slide away");
     assert!(solve(&p(vec![(0, Hold::Fixed)])).is_ok());
 }
+
+#[test]
+fn a_hole_smaller_than_a_cell_is_seen_by_looking_closer() {
+    // Kirsch for d/w 0.067: 3.01 times the stress on the whole width, a little more inside the thickness
+    for (cell, askew) in [(4.0, 0.0), (3.4, 0.5), (4.6, 0.25)] {
+        let (a, mut p) = holed(60.0, 2.0, cell, askew);
+        p.clear = Some(1.5); // the ends are held and pulled, and the outline has a bevel there
+        let seen = closer(&a, &p);
+        let best = seen.iter().max_by(|a, b| a.last().unwrap().peak.total_cmp(&b.last().unwrap().peak)).unwrap();
+        println!("cell {cell}: {:?}", best.iter().map(|l| (l.cell, l.peak, l.at, l.face)).collect::<Vec<_>>());
+        let (l, way) = (best.last().unwrap(), [askew.cos(), askew.sin()]);
+        let along = l.stress[0] * way[0] * way[0] + l.stress[1] * way[1] * way[1] + 2.0 * l.stress[3] * way[0] * way[1];
+        near(along, 306.0, 0.04, "stress along the plate, beside the small hole");
+        assert!(best.last().unwrap().at[0].hypot(best.last().unwrap().at[1]) < 2.1);
+    }
+}
+
+#[test]
+fn looking_closer_changes_nothing_where_the_stress_is_even() {
+    // along the edge of the pulled face the cut cells are a few per cent off, in the first answer as well: that must not grow
+    let (tris, _) = turned(block([100.0, 20.0, 10.0]), 0.4, 0.3);
+    let p = Problem { e: STEEL.0, nu: STEEL.1, cell: 5.0, tris, holds: vec![(0, Hold::Slide), (2, Hold::Slide), (4, Hold::Slide)],
+        pressures: vec![(1, -100.0)], ..Default::default() };
+    let a = solve(&p).unwrap();
+    for l in closer(&a, &p) { println!("{:.2?}", l.iter().map(|l| (l.cell, l.peak, l.at, l.face)).collect::<Vec<_>>()); near(l.last().unwrap().peak, 100.0, 0.05, "even stress"); }
+}
