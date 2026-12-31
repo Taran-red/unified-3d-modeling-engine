@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "job_id": "demo-motor-panel-r1",
+  "document_type": "electrical_diagram",
+  "description": "The electrical diagram of a small motor control panel: a pump, a reversing conveyor, a star-delta blower, a pump run by a PLC, and a lighting circuit. The ratings are typical ones for these motor sizes; cables and short-circuit protection were not calculated.",
+  "panel": {"tag": "MCC-1", "name": "Pump station"},
+  "supply": {"from": "Main switchboard", "voltage_v": 400, "frequency_hz": 50, "main_switch_a": 125, "neutral": true, "cable": {"cores": 5, "mm2": 35, "length_m": 60, "type": "NYY-J"}},
+  "control": {"source": "transformer", "voltage_v": 230, "breaker_a": 2, "fuse_a": 1, "size": "250 VA"},
+  "feeders": [
+    {"tag": "P-101", "name": "Feed pump", "kind": "direct", "power_kw": 7.5, "current_a": 15, "breaker_a": 20, "contactor_a": 18, "overload_a": [12, 18], "cable": {"cores": 4, "mm2": 2.5, "length_m": 35, "type": "NYY-J"},
+     "interlocks": [{"tag": "LS-101", "name": "Low level"}], "control_cable": {"cores": 5, "mm2": 1.5, "length_m": 40, "type": "NYY-J"}, "lamps": ["running", "tripped"]},
+    {"tag": "CV-201", "name": "Conveyor", "kind": "reversing", "power_kw": 4, "current_a": 8.5, "breaker_a": 13, "contactor_a": 12, "overload_a": [7, 10], "cable": {"cores": 4, "mm2": 2.5, "length_m": 28, "type": "NYY-J"},
+     "buttons": "field", "control_cable": {"cores": 12, "mm2": 1.5, "length_m": 30, "type": "NYY-J"}, "lamps": ["tripped"]},
+    {"tag": "K-301", "name": "Blower", "kind": "star_delta", "power_kw": 30, "current_a": 55, "breaker_a": 80, "contactor_a": 40, "overload_a": [28, 40], "changeover_s": 6, "cable": {"cores": 4, "mm2": 16, "runs": 2, "length_m": 22, "type": "NYY-J"},
+     "interlocks": [{"feeder": "P-101", "when": "running"}]},
+    {"tag": "P-102", "name": "Drain pump", "kind": "direct", "power_kw": 2.2, "current_a": 4.8, "breaker_a": 6, "contactor_a": 9, "overload_a": [4, 6], "cable": {"cores": 4, "mm2": 1.5, "length_m": 18, "type": "NYY-J"},
+     "start": {"tag": "PLC-DO1", "name": "Run command"}, "control_cable": {"cores": 3, "mm2": 1.5, "length_m": 12, "type": "NYY-J"}},
+    {"tag": "DB-1", "name": "Lighting", "kind": "outgoing", "breaker_a": 16, "phase": "L2", "cable": {"cores": 3, "mm2": 2.5, "length_m": 15, "type": "NYY-J"}}
+  ],
+  "outputs": {"drawing": {"title_block": {"project": "Pump station", "client": "Example client", "number": "E-101", "revision": "A"}}}
+}

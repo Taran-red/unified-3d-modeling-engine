@@ -348,13 +348,13 @@ def word_ink(gray, px, box):
     """Share of a label's box that is dark on the rendered sheet: about a fifth for words, nothing when they are missing, nearly all on
     something black."""
     middle, half, high, way = box
-    side, dark = np.array([-way[1], way[0]]), []
-    for i in np.linspace(-0.9, 0.9, 60):
-        for j in np.linspace(-0.8, 0.8, 9):
-            x, y = (int(round(float(v))) for v in px(middle + i * half * way + j * high * side))
-            if 0 <= y < gray.shape[0] and 0 <= x < gray.shape[1]:
-                dark.append(gray[y, x] < 0.7)
-    return float(np.mean(dark)) if dark else 0.0
+    side = np.array([-way[1], way[0]])
+    i, j = (v.reshape(-1, 1) for v in np.meshgrid(np.linspace(-0.9, 0.9, 60), np.linspace(-0.8, 0.8, 9), indexing="ij"))
+    at = middle + i * half * way + j * high * side
+    o, right, down = (np.array([float(v) for v in px(p)]) for p in ((0.0, 0.0), (1000.0, 0.0), (0.0, 1000.0)))  # from paper to picture is a scale and a shift
+    x, y = np.rint(o + at @ np.stack([right - o, down - o]) / 1000).astype(int).T
+    on = (0 <= y) & (y < gray.shape[0]) & (0 <= x) & (x < gray.shape[1])
+    return float(np.mean(gray[y[on], x[on]] < 0.7)) if on.any() else 0.0
 
 
 def levels(pieces):

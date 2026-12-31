@@ -80,6 +80,6 @@ def test_a_job_that_asks_for_dwg_where_nothing_can_make_it_is_refused(monkeypatc
     assert "drawings" in " ".join(schema.report(job(dwg=True, drawings=False))["problems"])
 
 
-@pytest.mark.parametrize("kind", ["part", "assembly", "flow"])
+@pytest.mark.parametrize("kind", ["part", "assembly", "flow", "electrical"])
 def test_the_other_kinds_of_job_know_it_too(kind):
     assert json.loads((ROOT / f"schemas/{kind}.schema.json").read_text(encoding="utf-8"))["properties"]["outputs"]["properties"]["dwg"]["type"] == "boolean"

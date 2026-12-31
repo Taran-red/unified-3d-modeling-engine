@@ -18,10 +18,10 @@ from .state import read
 
 server = FastMCP("unified-3d-modeling-engine", instructions=(
     "Builds and edits IFC models (and brings STEP parts into them) in headless Blender + Bonsai, and makes machine parts as "
-    "exact STEP files, puts them together in assemblies, and draws flow diagrams, through verified jobs. "
+    "exact STEP files, puts them together in assemblies, and draws flow diagrams and electrical diagrams, through verified jobs. "
     "Before writing the first job of a session, call get_skill('unified-3d-modeling-engine'): how to write, run and fix jobs; for a machine "
     "part (a bracket, housing, shaft), get_skill('machine-parts'), and get_skill('3d-printing') too when it will be printed; for parts put together (bolts, bearings, a machine on its "
-    "frame), get_skill('assemblies'); for a process flow or block diagram, get_skill('flow-diagrams'). "
+    "frame), get_skill('assemblies'); for a process flow or block diagram, get_skill('flow-diagrams'); for a motor control panel's electrical diagrams, get_skill('electrical-diagrams'). "
     "For IFC work the one-step ops don't cover (`api` features: profiles, columns, beams, materials, types, MEP, "
     "relationships), call get_skill() for the reference skills and read the one that covers it before writing the "
     "call. Flow: blender_environment -> check_job -> run_job -> read the failed checks (and the skills a "
@@ -48,6 +48,7 @@ def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'unified-3d-modeling-engine': the main skill (read it before the first job).
     'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.  'strength-and-pressure': steel frames and machine parts under loads, and pressure drop in pipes.
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
+    'electrical-diagrams': a motor control panel's single line, power and control diagrams with their lists.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,
     materials, relationships, MEP, selectors, schema errors); each comes with a note on how to write its examples as
     job features and which of its calls don't exist in this IfcOpenShell. `file`: one of a skill's reference files
@@ -80,7 +81,7 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     Also returns pictures to look at (include_preview=false for none): the preview sheet (the model from the front right,
     back left, front and above, with parts the layout check flagged in red), the job's own elements, and the drawings.
     A part job (document_type "part") runs without Blender in 15 to 30 s; its result has `measured` (size, volume, mass).
-    So does an assembly job ("assembly"), in one to two minutes with a drawing, and a flow diagram ("flow_diagram"), in ten seconds.
+    So does an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, and an electrical diagram ("electrical_diagram"), in twenty.
     `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user."""
     result = supervisor.run_job(_load(job, job_path))
     if not include_preview:

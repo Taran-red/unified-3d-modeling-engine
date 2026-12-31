@@ -33,6 +33,7 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "u3d-part-lines": "Outlines", "u3d-part-hidden": "Hidden edges", "u3d-part-thread": "Threads", "u3d-part-centre": "Centre lines",
     "u3d-part-hatch": "Hatching", "u3d-part-dims": "Dimensions", "u3d-part-notes": "Notes", "u3d-part-cut": "Section lines", "u3d-part-names": "Section lines",
     "u3d-part-balloon": "Part numbers", "u3d-parts-list": "Parts list",
+    "u3d-wire": "Wires", "u3d-electrical": "Symbols", "u3d-electrical-words": "Names", "u3d-list": "Lists",
     "u3d-iso-support": "Supports", "u3d-iso-north": "North arrow"}
 ON_THE_SHEET = ("u3d-title", "u3d-note", "u3d-north")  # drawn on the layout, not in the model
 WEIGHTS = (5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100)  # hundredths of a mm: those a DXF knows
