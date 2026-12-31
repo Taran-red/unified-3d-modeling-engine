@@ -584,7 +584,7 @@
     },
     "dwg": {
      "type": "boolean",
-     "description": "Also each drawing as DWG, AutoCAD's own format. Needs a converter on this computer (ODA File Converter or LibreDWG); without one the job is refused. The DXF files are always written, and AutoCAD opens those too."
+     "description": "Also each drawing as DWG, AutoCAD's own format, as files of AutoCAD 2000, which it and everything since opens. The project's own engine writes them. The DXF files are always written too."
     }
    }
   }

@@ -83,12 +83,12 @@ def _convert(files, out, to, tool):
             shutil.copy(got, out / got.name)
 
 
-def write(folder: Path, tool=None) -> list[str]:
-    """A DWG beside every drawing-*.dxf of the folder, and what it says when it is turned back, in BACK. Returns the names of the DWG files."""
+def write(folder: Path, tool=None, files=None) -> list[str]:
+    """A DWG beside every drawing-*.dxf of the folder (or beside `files`), and what it says when it is turned back, in BACK. Returns the names of the DWG files."""
     folder, tool = Path(folder), tool or find()
     if tool is None:
         raise OSError(HELP)
-    drawings = sorted(folder.glob("drawing-*.dxf"))
+    drawings = files or sorted(folder.glob("drawing-*.dxf"))
     if not drawings:
         raise OSError("there is no DXF to convert")
     back = folder / BACK

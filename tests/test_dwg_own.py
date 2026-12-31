@@ -96,6 +96,13 @@ def test_a_sheet_comes_back_the_same(tmp_path):
         assert not same(tmp_path / f"{n}.dxf", tmp_path / dwg.BACK / f"{n}.dxf")
 
 
+def test_only_the_files_asked_for(tmp_path):
+    drawing(1, tmp_path / "drawing-a.dxf")
+    b = drawing(2, tmp_path / "other.dxf")
+    assert dwg.write(tmp_path, OWN, files=[b]) == ["other.dwg"]
+    assert not (tmp_path / "drawing-a.dwg").exists() and not same(b, tmp_path / dwg.BACK / "other.dxf")
+
+
 def test_it_needs_no_converter(monkeypatch):
     monkeypatch.delenv("UNIFIED_3D_DWG_CONVERTER", raising=False)
     assert dwg.find({}, lambda n: None, [])["kind"] == "own"
