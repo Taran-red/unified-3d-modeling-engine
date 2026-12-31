@@ -21,6 +21,7 @@
 | `sidecar/partstrength.py`, `sidecar/partstrengthcheck.py` | A part's loads and supports for the engine, what it found, and the proof of the answer |
 | `tests/engine/referee.py` | Random parts solved by the engine and by Gmsh with CalculiX, for development |
 | `unified_3d_modeling_engine/tools.py` | Fetching LibreDWG, CalculiX and Gmsh when asked, checked by size and SHA-256 |
+| `unified_3d_modeling_engine/consent.py` | `UNIFIED_3D_MODE`: building only after the owner's yes, or not at all |
 | `blender/weights.py`, `blender/weightcheck.py` | Weights and centres of gravity, and their separate check (contents from the open ends of pipe pieces and from the body a vessel is hollowed with) |
 | `blender/pressure.py`, `blender/pcf.py`, `blender/glb.py` | Pressure drop, PCF and GLB, each with its own checker (`pressurecheck.py`, `pcfcheck.py`, `meshcheck.py`) |
 | `unified_3d_modeling_engine/skill_index.py` | Skill catalogue, served text, API checks |

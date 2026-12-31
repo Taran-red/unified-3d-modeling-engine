@@ -510,6 +510,7 @@ Set these in your MCP client's `env` block (or the shell) when you need them:
 | Variable | Default | What it does |
 |---|---|---|
 | `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` | The Blender executable used for every build and check |
+| `UNIFIED_3D_MODE` | `full` | `approve`: each job waits for your yes; `read_only`: nothing is built ([how](docs/installation.md#deciding-what-gets-built)) |
 | `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | The browser that renders drawings to PNG and PDF |
 | `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
 | `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |

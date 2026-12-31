@@ -307,17 +307,25 @@ def inspect(job_id: str) -> dict:
     return state
 
 
-def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
+def pin(job: dict) -> tuple[dict, dict, str]:
+    """(the job with its loops written out and its input files pinned, where those are, the fingerprint of both)."""
     expanded, problems = prepare(job)  # repeat/grid loops become ordinary features here, before hashing
     problems = problems or dwg.problems(expanded)
     if problems:
-        return {"job_id": job.get("job_id"), "status": "rejected", "problems": problems}
-    job = expanded
+        raise Rejected(problems)
+    pinned, sources = resolve_dependencies(expanded)
+    return pinned, sources, digest(pinned)
+
+
+def run_job(job: dict, **how) -> dict:
     try:
-        pinned, sources = resolve_dependencies(job)
+        return build(*pin(job), **how)
     except Rejected as exc:
-        return {"job_id": job["job_id"], "status": "rejected", "problems": exc.problems}
-    fingerprint = digest(pinned)
+        return {"job_id": job.get("job_id"), "status": "rejected", "problems": exc.problems}
+
+
+def build(pinned: dict, sources: dict, fingerprint: str, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
+    job = pinned
     cad = CAD.get(pinned["document_type"])
     _state.RUNS.mkdir(exist_ok=True)
     folder = job_dir(job["job_id"])

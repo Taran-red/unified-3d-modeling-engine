@@ -112,10 +112,22 @@ All settings are environment variables, set in the shell or in the MCP client's 
 | `UNIFIED_3D_DWG_CONVERTER` | None: the project's own engine writes DWG | ODA File Converter or LibreDWG's `dxf2dwg`, to use it instead |
 | `UNIFIED_3D_TOOLS` | `tools` in the project folder | Where `tools install` puts extra programs, and where they are looked for before the PATH |
 | `UNIFIED_3D_ENGINE` | The program in `engine/bin`, or one built in `engine/target/release` | The project's own engine: strength of parts, DWG files |
+| `UNIFIED_3D_MODE` | `full` | `approve`: every job waits for your yes. `read_only`: the server checks jobs and reads models, and builds nothing. See below |
 | `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
 | `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |
 
 Each warm Blender process uses about 415 MB of RAM while it waits.
+
+### Deciding what gets built
+
+Set `UNIFIED_3D_MODE` in the client's `env` block, then restart the client.
+
+- `approve`: before a job is built you see what it is: its steps, the files it reads and where it writes. Clients that can put a question to you do so in their own window. With any other client the
+  job waits, and you say yes in a terminal, in the project's folder: `python -m unified_3d_modeling_engine approve <job_id>`. A yes is for that very job and its input files; a changed one asks again.
+- `read_only`: `check_job`, `job_status`, `query_ifc` and `query_dxf` work, `run_job` and `render_model` are refused.
+
+This holds the server and its command line. It doesn't lock the folder: an agent that also has a terminal could start Blender or change files itself, and how a client asks you is up to the client
+(some can be set to answer by themselves).
 
 ## Troubleshooting
 
