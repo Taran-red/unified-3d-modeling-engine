@@ -1,16 +1,23 @@
-"""CLI: python -m unified_3d_modeling_engine env | check <job.json> | run <job.json> | status <job_id>"""
+"""CLI: python -m unified_3d_modeling_engine env | check <job.json> | run <job.json> | status <job_id> | tools [install [name ...]]"""
 import json
 import sys
 from pathlib import Path
 
-from . import host, schema, supervisor
+from . import host, schema, supervisor, tools
 
 
 def main(argv):
-    if not argv or argv[0] not in ("env", "check", "run", "status"):
+    if not argv or argv[0] not in ("env", "check", "run", "status", "tools"):
         print(__doc__)
         return 2
     cmd = argv[0]
+    if cmd == "tools":
+        try:
+            print("installed: " + ", ".join(tools.install(argv[2:])) if argv[1:2] == ["install"] else tools.listing())
+        except OSError as exc:
+            print(exc)
+            return 1
+        return 0
     if cmd == "env":
         out = host.environment()
     elif cmd == "status":

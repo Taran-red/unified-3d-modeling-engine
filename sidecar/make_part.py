@@ -331,6 +331,11 @@ def main(folder):
     try:
         job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
         out = {"status": "PASS", "stage": "complete", **make(job, folder)}
+        if job.get("strength"):
+            stage = "strength"
+            sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off sys.path
+            import partstrength
+            out["strength"] = partstrength.make(job, folder)
         if job["outputs"].get("drawing"):
             stage = "drawing"
             out["drawings"] = draw(job, folder, out["edges"])

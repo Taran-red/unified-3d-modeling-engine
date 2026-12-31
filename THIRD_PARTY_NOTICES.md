@@ -54,3 +54,6 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 Installed separately by the user: Blender (GPL), Bonsai and IfcOpenShell (GPL / LGPL), build123d (Apache-2.0),
 OCP / OpenCASCADE (LGPL / Apache-2.0), the MCP Python SDK (MIT), jsonschema (MIT).
+
+Optional, fetched only by `tools install` and run as separate programs: LibreDWG (GPL-3.0-or-later), CalculiX (GPL-2.0-or-later), Gmsh (AGPL-3.0-or-later).
+The solver in `engine/` is this project's own code, written from published methods; it contains none of theirs.

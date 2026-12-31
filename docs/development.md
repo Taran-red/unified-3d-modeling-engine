@@ -5,7 +5,7 @@
 | Path | What |
 |---|---|
 | `unified_3d_modeling_engine/mcp_server.py` | MCP tools and the server's start-up instructions |
-| `unified_3d_modeling_engine/__main__.py` | Command line: `env`, `check`, `run`, `status` |
+| `unified_3d_modeling_engine/__main__.py` | Command line: `env`, `check`, `run`, `status`, `tools` |
 | `unified_3d_modeling_engine/schema.py` | Job validation beyond the JSON Schema |
 | `unified_3d_modeling_engine/loops.py` | `repeat`/`grid` expansion and the safe expression parser (runs before validation and hashing) |
 | `unified_3d_modeling_engine/supervisor.py`, `state.py` | Job states, staging, attempts, publishing |
@@ -14,8 +14,13 @@
 | `unified_3d_modeling_engine/render.py` | Drawings to PNG/PDF through headless Edge/Chrome |
 | `unified_3d_modeling_engine/renders.py`, `blender/present.py` | Presentation renders: the background process and its folder (`runs/<job_id>/renders/`), and the scene Blender renders. The tests start no Blender: after a change, make one `draft` by hand |
 | `unified_3d_modeling_engine/dxf.py` | Drawings to DXF, with `ezdxf` (installed by build123d) and `shapely` (by IfcOpenShell) |
-| `unified_3d_modeling_engine/dwg.py` | DXF to DWG and back through a converter the user has installed |
+| `unified_3d_modeling_engine/dwg.py` | DXF to DWG by the engine (`engine/src/dwg.rs`), or by an installed converter |
+| `unified_3d_modeling_engine/dwgread.py` | Reads those DWG files back for the verifier; shares no code with the engine |
 | `blender/frames.py`, `blender/strength.py` | Steel frames under loads: the solver in plain numbers, and the members taken from the model. `blender/strengthcheck.py` proves the answer |
+| `engine/` | The project's own solver for the strength of parts, in Rust without other libraries: a grid of quadratic cells over the exact surface, integrated only where there is material (the finite cell method), then again in small windows with finer cells around the highest places, whose cut sides move as the coarser answer says. `engine/bin/windows-x64/` has it built. After a change: `cargo test --release` and `python engine/build.py`, which builds it and notes which source it came from |
+| `sidecar/partstrength.py`, `sidecar/partstrengthcheck.py` | A part's loads and supports for the engine, what it found, and the proof of the answer |
+| `tests/engine/referee.py` | Random parts solved by the engine and by Gmsh with CalculiX, for development |
+| `unified_3d_modeling_engine/tools.py` | Fetching LibreDWG, CalculiX and Gmsh when asked, checked by size and SHA-256 |
 | `blender/pressure.py`, `blender/pcf.py`, `blender/glb.py` | Pressure drop, PCF and GLB, each with its own checker (`pressurecheck.py`, `pcfcheck.py`, `meshcheck.py`) |
 | `unified_3d_modeling_engine/skill_index.py` | Skill catalogue, served text, API checks |
 | `unified_3d_modeling_engine/skills/` | The skills (`unified-3d-modeling-engine` is the main one) |

@@ -79,7 +79,7 @@ Then look at `preview.png` and the drawing. `measured` has the number of items, 
 
 Checks: `drawing` (every line of every view on an edge in sight and none missing, hatching only in cut items, each number points at an item of its part, the list equals the file, items really drawn apart),
 `drawing_picture` and `drawing_dxf`.
-`"glb": true` and `"3mf": true` add all parts in their places, each under its own name. `"dwg": true` beside a drawing needs a converter the user has installed.
+`"glb": true` and `"3mf": true` add all parts in their places, each under its own name. `"dwg": true` beside a drawing adds it as DWG.
 
 ## Limits
 Up to 2,000 items, but a drawing takes long with many: 25 items take about a minute and a half. Threads are plain cylinders and bearings are simplified inside. No springs, seals, keys, retaining rings, gears or

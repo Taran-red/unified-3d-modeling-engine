@@ -29,7 +29,8 @@ def mesh(solid):
     return tri, n, ends[a], np.stack([n[a // 3], n[b // 3]], 1)
 
 
-def view(shape, stand, up):
+def view(shape, stand, up, body=BODY):
+    """body: the colour of the part, or one for each triangle."""
     tri, n, ends, sides = shape
     to = np.asarray(stand, float) / np.linalg.norm(stand)
     right = np.cross(up, to)
@@ -47,7 +48,8 @@ def view(shape, stand, up):
     light = np.array([-0.35, 0.55, 0.76])
     front = n @ to > 1e-6
     shade = 0.45 + 0.62 * np.clip(n[front] @ turn @ light, 0, 1)
-    for (a, b, c), s in zip(put(flat[front]), shade):
+    body = np.broadcast_to(body, (len(tri), 3))[front]
+    for (a, b, c), s, own in zip(put(flat[front]), shade, body):
         x0, x1 = max(int(min(a[0], b[0], c[0])), 0), min(int(max(a[0], b[0], c[0])) + 1, w - 1)
         y0, y1 = max(int(min(a[1], b[1], c[1])), 0), min(int(max(a[1], b[1], c[1])) + 1, h - 1)
         whole = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
@@ -60,7 +62,7 @@ def view(shape, stand, up):
         spot = near[y0:y1 + 1, x0:x1 + 1]
         seen = (v >= -1e-9) & (t >= -1e-9) & (v + t <= 1 + 1e-9) & (z > spot)
         spot[seen] = z[seen]
-        colour[y0:y1 + 1, x0:x1 + 1][seen] = np.minimum(BODY * s, 255)
+        colour[y0:y1 + 1, x0:x1 + 1][seen] = np.minimum(own * s, 255)
     faced = sides @ to > 1e-6
     show = ((sides[:, 0] * sides[:, 1]).sum(1) < SHARP) & faced.any(1) | (faced[:, 0] != faced[:, 1])
     lines = put(ends[show] @ turn)
@@ -81,8 +83,8 @@ def png(pixels):
         + chunk(b"IDAT", zlib.compress(rows.tobytes(), 6)) + chunk(b"IEND", b"")
 
 
-def sheet(solid):
+def sheet(solid, shape=None, body=BODY):
     """The four views on one picture, as the bytes of a PNG file."""
-    shape = mesh(solid)
-    a, b, c, d = (view(shape, *v) for v in VIEWS)
+    shape = shape or mesh(solid)
+    a, b, c, d = (view(shape, *v, body) for v in VIEWS)
     return png(np.concatenate([np.concatenate([a, b], 1), np.concatenate([c, d], 1)]))

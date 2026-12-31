@@ -1,21 +1,22 @@
-"""The DXF drawings of a job also as DWG, by a converter that the user has installed: ODA File Converter (free, not open source), or LibreDWG's
-dxf2dwg and dwg2dxf (open source). Neither comes with this project, and nothing else needs them.
+"""The DXF drawings of a job also as DWG, by the project's own engine (engine/src/dwg.rs), as files of AutoCAD 2000, which it and everything since opens.
 
-DWG has no public description, so the only check that says something is to convert each file back: the verifier compares what comes back with the
-sheet as it does the DXF itself. UNIFIED_3D_DWG_CONVERTER says where the converter is when it isn't in its usual place."""
+Each file is read back by a reader that shares no code with the engine (dwgread.py), and the verifier compares what comes back with the sheet as it
+does the DXF itself. An installed converter can take the engine's place: ODA File Converter (free, not open source) or LibreDWG's dxf2dwg and dwg2dxf
+(open source), named in UNIFIED_3D_DWG_CONVERTER, or found by itself on a system that the engine hasn't been built for."""
 import os
 import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
 
-from . import system
+from . import dwgread, system, tools
 
 BACK = "dwg_readback"
-VERSION = "ACAD2010"  # as the DXF files; AutoCAD 2010 and everything since opens it
+VERSION = "ACAD2010"  # what ODA File Converter is asked for, as the DXF files
 LIMIT = 300  # seconds for all sheets
-HELP = ("outputs.dwg needs a converter on this computer: ODA File Converter (free, from opendesign.com) or LibreDWG's dxf2dwg and dwg2dxf on the PATH. "
-        "Install one, or say where it is in UNIFIED_3D_DWG_CONVERTER. The DXF files are written without it, and AutoCAD opens those too")
+HELP = ("outputs.dwg needs the project's engine, which comes built for Windows; on another system install Rust, then `cargo build --release` in engine/. "
+        f"A converter works too: {tools.INSTALL} libredwg, or ODA File Converter. The DXF files are written without any of them, and AutoCAD opens those")
 
 
 def _is(path) -> dict | None:
@@ -26,17 +27,22 @@ def _is(path) -> dict | None:
     return {"kind": "oda", "to_dwg": [str(path)], "to_dxf": [str(path)]}
 
 
-def find(env=os.environ, which=shutil.which, places=None) -> dict | None:
-    """The converter to use, or None."""
+def find(env=os.environ, which=shutil.which, places=None, engine=system.engine) -> dict | None:
+    """What makes the files: a converter that was asked for, the project's own engine, a converter that is there, or None."""
     if env.get("UNIFIED_3D_DWG_CONVERTER"):
         return _is(env["UNIFIED_3D_DWG_CONVERTER"])
+    try:
+        return {"kind": "own", "to_dwg": [engine()], "to_dxf": []}
+    except ValueError:
+        pass  # not built for this system
     found = system.dwg_converters(env=env) if places is None else places
     if found:
         return _is(found[0])
     if which("ODAFileConverter"):
         return _is(which("ODAFileConverter"))
-    if which("dxf2dwg") and which("dwg2dxf"):
-        return {"kind": "libredwg", "to_dwg": [which("dxf2dwg")], "to_dxf": [which("dwg2dxf")]}
+    both = [tools.program("libredwg", e, which) for e in ("dxf2dwg", "dwg2dxf")]
+    if all(both):
+        return {"kind": "libredwg", "to_dwg": both[:1], "to_dxf": both[1:]}
     return None
 
 
@@ -85,8 +91,20 @@ def write(folder: Path, tool=None, files=None) -> list[str]:
     drawings = files or sorted(folder.glob("drawing-*.dxf"))
     if not drawings:
         raise OSError("there is no DXF to convert")
-    _convert(drawings, folder, "DWG", tool)
     back = folder / BACK
     back.mkdir(exist_ok=True)
+    if tool["kind"] == "own":
+        for f in drawings:
+            made = f.with_suffix(".dwg")
+            made.unlink(missing_ok=True)
+            said = _run([*tool["to_dwg"], "dwg", str(f), str(made)])
+            if said or not made.is_file():
+                raise OSError(f"the engine made no {made.name}: {said}")
+            try:
+                dwgread.to_dxf(made, back / f.name)
+            except (ValueError, IndexError, struct.error) as e:
+                raise OSError(f"{made.name} can't be read back: {e}") from e
+        return [f.with_suffix(".dwg").name for f in drawings]
+    _convert(drawings, folder, "DWG", tool)
     _convert([f.with_suffix(".dwg") for f in drawings], back, "DXF", tool)
     return [f.with_suffix(".dwg").name for f in drawings]

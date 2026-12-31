@@ -180,7 +180,7 @@ program measures every mate in that file, looks for clashes, and checks that eve
 read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on about 100 random ones.
 
 **New: loads, pressure drop and more file types.** A job can work out its steel frame under loads (stress, buckling, deflection, foundation loads) and the pressure lost in its lines of pipe. The checker doesn't trust the solver: it
-proves that all forces balance and that the bars bend the way those forces bend them. Models also come as GLB for a web browser, pipe lines as PCF, parts and assemblies as 3MF, and drawings as DWG when a converter is installed.
+proves that all forces balance and that the bars bend the way those forces bend them. Models also come as GLB for a web browser, pipe lines as PCF, parts and assemblies as 3MF, and drawings as DWG, written by the project's own engine.
 First checks only: an engineer has to approve the result.
 
 **New: flow diagrams.** Process flow diagrams and block diagrams with numbered streams and a stream table, as PDF, PNG, SVG and DXF. A diagram whose flows don't add up is refused. A second program reads the finished sheet back,
@@ -238,11 +238,11 @@ far: a typed steel column.
   simple posts, hung clamps and wall brackets at a set spacing, on level pipe only: their strength isn't calculated, risers get none, and there are no
   guides, anchors or shared frames. Plans, elevations and sections name every line and valve they show and give the heights of level pipe, but no lengths (the isometrics
   have them). Pipes from another tool's file are drawn, but not named.
-- Drawings come as DXF for CAD. DWG needs a converter that you install yourself; the step was tested with a stand-in, not with a real converter. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions;
+- Drawings come as DXF for CAD. DWG files are of the AutoCAD 2000 kind; they were read back by this project's own reader and by LibreDWG, but not yet opened in AutoCAD itself, and labels have no white backing in them. DWG files of others can't be read in. In a DXF the dimensions are lines and numbers, not CAD's own linked dimensions;
   there are no blocks, and what is seen beyond the cut (nearly all of an elevation) is on one layer. The files were read back by two separate readers and drawn by one of them, but not opened in AutoCAD itself.
 - Machine parts: drawings give all sizes of extruded shapes, turned shapes, holes, rounded and cut-off edges; for lofts, sweeps, arcs in a path and corners that later cuts leave, the sheet says that sizes are left out. No detail views, no form and position tolerances. On a few odd parts, where shapes poke through each other, the CAD kernel draws a hidden line as visible: the check then stops the job. Threads are written down, not cut as a helix. No free-form surfaces, drafts, gear teeth or lettering;
   a rounding has one radius, a loft is straight between two shapes, a sweep is a round bar. How deep an edge is cut that an earlier rounding made can't be measured, and the result says so. Under the rim
-  of a shell that opens through a slanting face the wall may be thicker than asked for. Strength isn't calculated.
+  of a shell that opens through a slanting face the wall may be thicker than asked for. Strength of a part (`strength` in the job) is a first check that an engineer has to approve: compared with finely divided CalculiX models of ten random parts, its highest stress was from 6 % too low to 9 % too high; the material is linear and the movement small; one set of loads at a time, all acting together; a force is spread evenly over whole faces (a pin's hole is pushed all round, not only where the pin bears); `slide` also holds against lifting off; no contact, bolt preload, buckling, fatigue, heat, vibration or stress in welds; the stress right next to held faces is left out of the peak and only reported; at a sharp inner edge there is no result, so round it; along the edges of a loaded face the stress can be some 5 % off; only places that already show 70 % of the highest stress on the first grid are looked at closer (six at most), so a very small notch elsewhere can be missed; assemblies aren't worked out.
 - Assemblies: a limited list of standard parts (ISO 4014, 4017, 4762, 4032 and 7089 from M3 to M30, and common deep groove ball bearings), with threads as plain cylinders and bearings simplified inside; no springs, seals, keys, retaining rings or
   gears. Nothing is calculated (strength, bearing life, bolt load), and whether the parts can be put together in that order or turn all the way round without hitting isn't checked. In a STEP file from elsewhere a thread can't
   be told from a plain hole: that gives a warning. An assembly used inside another loses its inner names and has no mass. The sheet has overall sizes only, no detail views, and takes one to two minutes for 25 items.
@@ -435,7 +435,7 @@ prove it. Lengths in a job are millimetres. This one (it passes `check_job`) mak
 | Part | What you can use |
 |---|---|
 | Features (`op`) | `new_project`, `open_model`, `wall`, `slab`, `opening`, `slab_opening`, `column`, `beam`, `stair`, `ramp`, `railing`, `roof`, `dormer`, `roof_window`, `pipe`, `move_wall`, `remove_wall`, `split_room`, `change_opening`, `add_storey`, `insert_step`, `insert_assembly`, `place`, `pset`, `remove`, `api` (any checked `ifcopenshell.api` call), and the loops `repeat` and `grid` |
-| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `glb` (3D for a web browser), `pcf` (a file per line of pipe), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD, and DWG through a converter you install; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
+| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `glb` (3D for a web browser), `pcf` (a file per line of pipe), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD, and DWG; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
 | Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `pid`, `flow_diagram`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
 
 The complete format, with every field, unit rule and the run, read, fix loop, is in the main skill:
@@ -460,7 +460,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | Skill | Covers |
 |---|---|
 | `unified-3d-modeling-engine` | The main skill: job format, units, operations, checks, the run, read, fix loop, reporting |
-| `strength-and-pressure` | Steel frames under loads and pressure drop in pipes: the job, what is counted, what an engineer still has to approve |
+| `strength-and-pressure` | Steel frames and machine parts under loads, and pressure drop in pipes: the job, what is counted, what an engineer still has to approve |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
 | `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |

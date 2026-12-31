@@ -335,7 +335,7 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   - `drawings: true` (or `{"views": ["plans", "elevations", "sections"], "scale": 50}`, default all at 1:100): one
     true-scale SVG per view (`drawing-plan-level-1.svg`, `drawing-south-elevation.svg`, ...), `drawings.png` (every
     view on one sheet; many large sheets go on in `drawings-2.png`, ...: look at those too), `drawings.pdf` (one page per view, at scale) and a DXF per sheet for AutoCAD and other CAD programs
-    (`drawing-plan-level-1.dxf`: real size in mm, named layers, text as text, circles and arcs as such, title block on a layout; `"dwg": true` adds DWG when the user has a converter installed, and
+    (`drawing-plan-level-1.dxf`: real size in mm, named layers, text as text, circles and arcs as such, title block on a layout; `"dwg": true` adds DWG, and
     dimensions there are plain lines and text; what is seen beyond the cut is all on the layer *Outlines*). Plans come per storey with room names and
     areas; elevations are named for the compass side they show (`drawing-north-east-elevation.svg` when the model
     is turned). The model's TrueNorth is read: set it on a new model with `new_project.true_north_deg` (degrees

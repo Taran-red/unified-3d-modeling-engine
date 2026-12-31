@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-pump-bracket-r1",
+ "document_type": "part",
+ "units": "mm",
+ "description": "A steel bracket that carries a small pump: a foot with two bolts, an upright with the pump's pin, a rounded root. Its stress, movement and support forces are worked out with 1500 N hanging from the pin and 400 N of pull along it. A first check: an engineer has to approve it.",
+ "parameters": {"thick": 10, "wide": 60, "foot": 80, "high": 90, "pin": 20, "root": 8},
+ "part": {"name": "Pump bracket", "number": "PB-1", "material": {"name": "S235", "density_kg_m3": 7850}},
+ "features": [
+  {"op": "extrude", "name": "Foot", "on": "xy", "from_mm": 0, "to_mm": {"param": "thick"}, "shapes": [{"rect_mm": [{"param": "foot"}, {"param": "wide"}], "at_mm": [{"expr": "foot/2"}, 0]}]},
+  {"op": "extrude", "name": "Upright", "on": "yz", "from_mm": 0, "to_mm": {"param": "thick"}, "shapes": [{"rect_mm": [{"param": "wide"}, {"param": "high"}], "at_mm": [0, {"expr": "high/2"}]}]},
+  {"op": "fillet", "name": "Root", "radius_mm": {"param": "root"}, "edges": {"along": "y", "at": {"x": {"param": "thick"}, "z": {"param": "thick"}}}, "count": 1},
+  {"op": "hole", "name": "Bolts", "on": "xy", "from_mm": {"param": "thick"}, "into": "-", "at_mm": [[60, -18], [60, 18]], "for": "M10", "through": true},
+  {"op": "hole", "name": "Pin", "on": "yz", "from_mm": {"param": "thick"}, "into": "-", "at_mm": [[0, 65]], "diameter_mm": {"param": "pin"}, "through": true}
+ ],
+ "strength": {
+  "material": {"e_mpa": 210000, "poisson": 0.3, "yield_mpa": 235},
+  "held": [{"faces": {"hole": "Bolts"}}, {"faces": {"z": 0}, "how": "slide"}],
+  "loads": [{"name": "Pump", "faces": {"hole": "Pin"}, "force_n": [400, 0, -1500]}],
+  "own_weight": true,
+  "safety": 1.5,
+  "most_move_mm": 0.5
+ },
+ "outputs": {"model": "pump-bracket.step", "drawing": {"views": ["front", "left", "top"]}, "dwg": true},
+ "validation": {"size_mm": [80, 60, 90], "holes": {"M10": 2, "20": 1}}
+}

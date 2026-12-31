@@ -65,8 +65,9 @@ def environment() -> dict:
     ok = host.get("status") == "PASS" and side.get("serialise") is True
     from .render import browser_exe
     browser = browser_exe()
-    from . import warm
+    from . import tools, warm
     p = warm.pool()
     return {"status": "PASS" if ok else "BLOCKED", "host": host, "step_sidecar": side,
+            "extra_programs": tools.status(),
             "warm_standbys": p.status() if p else "off (UNIFIED_3D_WARM=0)",
             "drawings_renderer": str(browser) if browser else "none: outputs.drawings will fail (install Edge or Chrome, or set UNIFIED_3D_BROWSER)"}

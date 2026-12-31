@@ -412,6 +412,10 @@ def check(job, step, made):
     if job["outputs"].get("drawing"):
         for name, (problems, more) in drawing(job, s, step.parent).items():
             told(name, problems, **more)
+    if job.get("strength"):
+        import partstrengthcheck
+        for name, (problems, more) in partstrengthcheck.check(job, s, step.parent).items():
+            told(name, problems, **more)
     for name, (problems, more) in meshes(step.parent, job["outputs"], {job["part"]["name"]: s}).items():
         told(name, problems, **more)
     failed = [k for k, c in checks.items() if not c["ok"]]

@@ -400,7 +400,7 @@ features and checks, is in the [machine-parts skill](../unified_3d_modeling_engi
 
 For a part that will be 3D printed, add `"print": {"material": "PETG", "bed_mm": [220, 220, 250], "supports": false}` to `validation`. The STL is then read back and measured: walls and gaps
 against the nozzle, small and lying holes, what would hang in the air and which way up is best, and the bed. [`jobs/examples/demo-sensor-bracket-r1.json`](../jobs/examples/demo-sensor-bracket-r1.json)
-is an example, and the [3d-printing skill](../unified_3d_modeling_engine/skills/3d-printing/SKILL.md) has the clearances, insert holes and shapes to start from. Strength isn't calculated.
+is an example, and the [3d-printing skill](../unified_3d_modeling_engine/skills/3d-printing/SKILL.md) has the clearances, insert holes and shapes to start from. How the layers hold together isn't calculated.
 
 With `"drawing": true` in its outputs, a part also gets a dimensioned drawing: views in first or third angle, sections with hatching, centre lines, hole notes, fits, plus-minus tolerances,
 surface finish and a title block, as PDF, PNG, SVG and DXF. A second program reads the finished sheet and compares every line and number with the solid; a size that is missing, given twice or
@@ -550,13 +550,16 @@ near the building? By default it only warns (`warnings` in the result, and the p
   of their paper. What a plan or section cuts, the dimensions, names, tags and the title block have a layer for each kind; everything seen beyond the cut,
   and nearly all of an elevation, is on one layer, *Outlines*. Lines keep their weights, and words
   are text you can edit; circles and arcs are true ones. Dimensions are lines and text, not linked to what they measure.
-- **DWG**: `"dwg": true` in `outputs` adds each drawing as `drawing-*.dwg`. It needs a converter you install yourself: ODA File Converter (free, not open source) or LibreDWG's
-  `dxf2dwg` and `dwg2dxf`. Without one the job is refused before it starts. Every DWG is converted back and compared with its sheet like the DXF.
+- **DWG**: `"dwg": true` in `outputs` adds each drawing as `drawing-*.dwg`, a file of AutoCAD 2000. The project's own engine writes it, so nothing has to be
+  installed. A separate reader reads every DWG back, and it is compared with its sheet like the DXF. Labels have no white backing in a DWG.
 - **GLB**: `"glb": true` writes the model for web browsers and 3D viewers, with names and colours. Parts and assemblies have it too, and `"3mf": true` for 3D printing.
 - **PCF**: `"pcf": true` writes a file per line of pipe for isometric and fabrication programs: pipe, bends, tees, reducers, flanges and valves with their places, sizes and material. No gaskets, bolts, welds or
   gauges. The files were read back by a separate reader, but not opened in another piping program.
 - **Strength of steel**: `strength` beside `features` works out columns, beams and braces under loads: `strength.csv` and `support_loads.csv`. The check proves the answer without solving again: the forces balance
   at every joint, and every bar bends as its forces bend it. **A first check: an engineer has to approve it.** What is counted and what isn't: skill `strength-and-pressure`.
+- **Strength of a machine part**: `strength` in a part job names the held faces, the loads and the material. The solver is part of this project (`engine/`, Rust), so nothing has to be installed on Windows.
+  You get the highest stress and where it is, the safety against yield, the movement, the support forces and a picture in colours. The check cuts the part with planes and adds up the stress on them.
+  **A first check: an engineer has to approve it.** Example: `jobs/examples/demo-pump-bracket-r1.json`.
 - **Pressure drop**: a `flow` on a pipe gives `pressure_drop.csv`: friction, fittings, valves and height for liquids, worked out again by the check from the measured solids.
 - **Dimensions** (on unless `false`): openings, set-backs, walls and overall sizes around each plan, every room's
   clear sizes inside it (both arms of an L-shaped room), and the width and place of doors between rooms; storey levels, heights and
@@ -643,10 +646,11 @@ Everything is published to `runs/<job_id>/verified/`:
 | `quantities.csv` | `outputs.quantities` |
 | `<name>.step` | `outputs.step` |
 | `drawing-*.svg`, `drawings.png` (many large sheets go on in `drawings-2.png`, ...), `drawings.pdf`, `drawing-*.dxf` | `outputs.drawings` |
-| `drawing-*.dwg` | `outputs.dwg`, with a converter installed |
+| `drawing-*.dwg` | `outputs.dwg` |
 | `<model>.glb`, `<model>.3mf` | `outputs.glb`; `outputs.3mf` (parts and assemblies) |
 | `<line>.pcf` | `outputs.pcf` |
 | `strength.csv`, `support_loads.csv` | The job has `strength` cases |
+| `strength.csv`, `strength.json`, `preview_strength.png` | A part job has `strength` |
 | `pressure_drop.csv` | A pipe has a `flow` |
 | `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges, gaskets, bolts |
 | `schedule.csv` | With drawings, when the model has doors or windows |

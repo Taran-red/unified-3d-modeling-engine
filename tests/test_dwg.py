@@ -1,5 +1,5 @@
-"""Drawings as DWG: finding a converter, running it, and reading the result back. No converter is needed: small stand-ins take its place, which only
-copy the file. What a real one makes is checked in every job that asks for DWG."""
+"""Drawings as DWG by an installed converter instead of the project's own engine (test_dwg_own.py): finding it, running it, and reading the result
+back. No converter is needed: small stand-ins take its place, which only copy the file."""
 import json
 import sys
 from pathlib import Path
@@ -47,16 +47,21 @@ def test_a_converter_that_makes_nothing_is_an_error(sheets, tmp_path, kind):
         dwg.write(sheets, converter(tmp_path, kind, "print('cannot do this'); sys.exit(1)"))
 
 
-def test_where_it_looks(tmp_path):
+def test_where_it_looks(tmp_path, monkeypatch):
+    monkeypatch.setenv("UNIFIED_3D_TOOLS", str(tmp_path / "none"))
     oda = tmp_path / "ODA" / "ODAFileConverter 27.1.0" / "ODAFileConverter.exe"
     oda.parent.mkdir(parents=True)
     oda.write_text("")
     none = lambda name: None  # noqa: E731
-    assert dwg.find({}, none, [str(oda)]) == {"kind": "oda", "to_dwg": [str(oda)], "to_dxf": [str(oda)]}
-    assert dwg.find({}, none, []) is None
-    assert dwg.find({}, lambda n: f"/usr/bin/{n}" if n in ("dxf2dwg", "dwg2dxf") else None, [])["to_dxf"] == ["/usr/bin/dwg2dxf"]
-    assert dwg.find({}, lambda n: "/usr/bin/dxf2dwg" if n == "dxf2dwg" else None, []) is None, "it couldn't be read back"
+
+    def missing():
+        raise ValueError("not built")
+    assert dwg.find({}, none, [str(oda)], missing) == {"kind": "oda", "to_dwg": [str(oda)], "to_dxf": [str(oda)]}
+    assert dwg.find({}, none, [], missing) is None
+    assert dwg.find({}, lambda n: f"/usr/bin/{n}" if n in ("dxf2dwg", "dwg2dxf") else None, [], missing)["to_dxf"] == ["/usr/bin/dwg2dxf"]
+    assert dwg.find({}, lambda n: "/usr/bin/dxf2dwg" if n == "dxf2dwg" else None, [], missing) is None, "it couldn't be read back"
     assert dwg.find({"UNIFIED_3D_DWG_CONVERTER": str(oda)}, none, [])["kind"] == "oda"
+    assert dwg.find({}, none, [str(oda)], lambda: "engine")["kind"] == "own"
 
 
 def job(**outputs):
@@ -65,10 +70,10 @@ def job(**outputs):
     return j
 
 
-def test_a_job_that_asks_for_dwg_without_a_converter_is_refused(monkeypatch):
+def test_a_job_that_asks_for_dwg_where_nothing_can_make_it_is_refused(monkeypatch):
     monkeypatch.setattr(dwg, "find", lambda: None)
     wants = job(dwg=True, drawings=True)
-    assert "converter" in " ".join(schema.report(wants)["problems"]) and supervisor.run_job(wants)["status"] == "rejected"
+    assert "engine" in " ".join(schema.report(wants)["problems"]) and supervisor.run_job(wants)["status"] == "rejected"
     assert not schema.report(job(drawings=True))["problems"]
     monkeypatch.setattr(dwg, "find", lambda: {"kind": "oda"})
     assert not schema.report(wants)["problems"]
