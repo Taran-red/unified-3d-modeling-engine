@@ -436,6 +436,14 @@ carry its motor's current is refused. The finished sheets are read back by their
 Nothing is calculated (cable sizes, short-circuit currents, selectivity), and a qualified electrician has to check a panel before it is built. Example: [`demo-motor-panel-r1.json`](../jobs/examples/demo-motor-panel-r1.json). The
 [electrical diagrams skill](../unified_3d_modeling_engine/skills/electrical-diagrams/SKILL.md) has the format and the limits.
 
+### Bent sheet metal
+
+A job with `"document_type": "sheet_metal"` makes one part from one sheet: a first panel, and walls that stand on its edges or on each other. All sizes are outside sizes. The result is the part as STEP, its flat pattern as DXF in true size
+(layers `CUT`, `BEND UP`, `BEND DOWN`), `bends.csv`, and with `"drawing": true` a sheet with the flat pattern, numbered bends, a bend table and views of the bent part. No Blender is needed.
+
+Bend allowances follow DIN 6935, or `k_factor` when the workshop has one for its metal and tools. Make a trial bend before cutting many. Example: [`demo-control-box-r1.json`](../jobs/examples/demo-control-box-r1.json). The
+[sheet metal skill](../unified_3d_modeling_engine/skills/sheet-metal/SKILL.md) has the format and the limits.
+
 ### Hydraulic and pneumatic diagrams
 
 A job with `"document_type": "fluid_power_diagram"` draws the circuit of up to six cylinders or motors run by oil or compressed air: the supply, a directional valve for each axis, and the check valves, throttles and limit switches you ask

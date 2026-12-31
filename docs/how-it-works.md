@@ -78,6 +78,11 @@ printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes
 `sidecar/elecdrawing.py` reads the finished sheets without either: it knows a symbol by its lines, joins wires only where they end on each other or cross at a dot, takes tags and pin numbers from the words beside them, and follows a wire number
 from sheet to sheet. `sidecar/eleccheck.py` then puts that circuit under power, presses its buttons, trips its relays and runs its timers, and looks at which phases reach which motor. The lists are compared with the drawing, both ways.
 
+## Bent sheet metal
+`unified_3d_modeling_engine/sheetjob.py` works out where each wall ends beside its neighbours, the notches and the allowance of each bend, and refuses parts that can't be bent from one sheet. `sidecar/make_sheet.py` builds the bent solid and the
+flat pattern from that; `sidecar/bentsheet.py` draws the sheet. `sidecar/check_sheet.py` has its own folding: it carries points from the flat sheet to the bent part and back, looks for metal just inside every face, cut and bend and for none just
+outside, measures the round faces, and compares every line of the DXF with the unfolded part. `sidecar/bentcheck.py` reads the drawing back by its lines alone: outlines, bend lines, sizes, the table by its ruled cells, and every edge of the views.
+
 ## Hydraulic and pneumatic diagrams
 `unified_3d_modeling_engine/fluidjob.py` refuses circuits that can't work. `sidecar/fluidnet.py` works out the components, what each valve joins in each position, and every line; `sidecar/fluidsheet.py` draws them on the sheets of the electrical
 diagrams. `sidecar/fluiddrawing.py` reads them back without either, down to which ports the lines in each box of a valve join. `sidecar/fluidcheck.py` then operates what was read: it follows the pressure from the pump and the way back to

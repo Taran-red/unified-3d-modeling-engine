@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import ezdxf
+import ezdxf.path
 import numpy as np
 import shapely
 
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script
 import partpicture  # noqa: E402
 import partpoints as pp  # noqa: E402
 from build123d import CenterOf, import_step  # noqa: E402
-from check_part import Solid  # noqa: E402
+from check_part import Solid, meshes  # noqa: E402
 from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: E402
 from OCP.GeomAbs import GeomAbs_Cylinder  # noqa: E402
 
@@ -278,19 +279,24 @@ def warnings(panels, rng):
     return out
 
 
-def check(job, folder):
-    """{"status", "failed", "checks", "measured"} of the made files against the job in plain numbers."""
-    rng, checks, model = np.random.default_rng(SEED), {}, folder / job["outputs"]["model"]
-
-    def told(name, problems, **more):
-        checks[name] = {"ok": not problems, "problems": problems[:MOST], **({"found": len(problems)} if len(problems) > MOST else {}), **more}
+def unfold(job):
+    """The job's panels, each knowing where it is on the bent part and on the flat sheet."""
     panels = []
     for p in job["panels"]:
         panels.append(Panel(p, next((q for q in panels if q.name == p.get("on")), None), job["sheet"]))
         panels[-1].relief = job["sheet"]["relief_mm"]
     for f in panels:
         f.close([w for w in panels if w.parent is f])
-    solid = Solid(model)
+    return panels
+
+
+def check(job, folder):
+    """{"status", "failed", "checks", "measured"} of the made files against the job in plain numbers."""
+    rng, checks, model = np.random.default_rng(SEED), {}, folder / job["outputs"]["model"]
+
+    def told(name, problems, **more):
+        checks[name] = {"ok": not problems, "problems": problems[:MOST], **({"found": len(problems)} if len(problems) > MOST else {}), **more}
+    panels, solid = unfold(job), Solid(model)
     sound = len(solid.solids) == 1 and solid.solid.is_valid and solid.solid.volume > 0
     told("solid", [] if sound else [f"the file holds {len(solid.solids)} solids, one is needed" if len(solid.solids) != 1 else "the file's solid isn't sound"])
     if not sound:
@@ -310,6 +316,11 @@ def check(job, folder):
     told("flat", problems)
     told("bends", bend_list(panels, folder / "bends.csv"))
     told("making", [], warnings=warnings(panels, rng))
+    if job["outputs"].get("drawing"):
+        for name, (problems, more) in drawing(job, s, panels, folder).items():
+            told(name, problems, **more)
+    for name, (problems, more) in meshes(folder, job["outputs"], {job["part"]["name"]: s}).items():
+        told(name, problems, **more)
     asked, problems = job.get("validation", {}), []
     for key, names in (("size_mm", ("size along x", "size along y", "size along z")), ("flat_mm", ("flat pattern's width", "flat pattern's height"))):
         problems += [f"{n}: {m:.3f} mm, asked for {w:g}" for n, m, w in zip(names, measured.get(key, ()), asked.get(key, ())) if abs(m - w) > SAME]
@@ -322,6 +333,25 @@ def check(job, folder):
         told("asked", problems)
     failed = [k for k, c in checks.items() if not c["ok"]]
     return {"status": "FAIL" if failed else "PASS", "failed": failed, "checks": checks, "measured": measured}
+
+
+def drawing(job, solid, panels, folder):
+    """{check: (problems, more)} of the sheet: its SVG against the job and the solid, its DXF against the SVG, and what the rendered picture shows."""
+    from xml.dom import minidom
+
+    import bentcheck
+    import drawingcheck
+    import sheetcheck
+    import drawcheck  # sheetcheck puts its folder on the path
+    file = folder / "drawing-part.svg"
+    if not file.is_file():
+        return {"drawing": (["there is no drawing-part.svg"], {})}
+    text = file.read_text(encoding="utf-8")
+    asked = job["outputs"]["drawing"] if isinstance(job["outputs"]["drawing"], dict) else {}
+    root = minidom.parseString(text.encode("utf-8")).documentElement
+    found = bentcheck.check(text, solid, job, panels)
+    out = {"drawing": (found["problems"] + drawcheck.sheet_problems(root, asked.get("paper")), {"views": found["views"]})}
+    return {**out, **sheetcheck.files(file, root, *drawingcheck.on_paper(root), drawingcheck.scale(root), "part's")}
 
 
 def main(folder):

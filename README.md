@@ -2,7 +2,7 @@
 
 **Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
-and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, the **electrical diagrams** of motor control panels and **hydraulic and pneumatic circuits**, and **2D DXF drawings**, new ones or changes to a file you have, using headless **Blender + Bonsai** and an open CAD kernel.
+and make **machine parts** from sketches and **assemblies** of them as exact STEP files, **bent sheet metal parts** with their flat pattern for the laser, and draw **flow diagrams**, the **electrical diagrams** of motor control panels and **hydraulic and pneumatic circuits**, and **2D DXF drawings**, new ones or changes to a file you have, using headless **Blender + Bonsai** and an open CAD kernel.
 
 The agent doesn't drive Blender step by step. It writes a *job*: a JSON description of what to build and how to
 prove it. The server then:
@@ -12,7 +12,7 @@ prove it. The server then:
 3. **verifies the result in a separate, fresh Blender process** against the checks the job declared;
 4. returns evidence: pass or fail per check, measured numbers, preview images, and the files.
 
-It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, one for flow diagrams, one for electrical diagrams, one for hydraulics and pneumatics, one for 2D drafting, and 13 IFC reference skills (profiles,
+It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for sheet metal, one for assemblies, one for flow diagrams, one for electrical diagrams, one for hydraulics and pneumatics, one for 2D drafting, and 13 IFC reference skills (profiles,
 materials, geometry, MEP, relationships...). The server serves them over MCP, so every client gets them, including
 clients that can't read files from disk.
 
@@ -115,6 +115,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   and out of every machine from the printed numbers, and follows each stream along the pipes of the 3D model.
 - The **electrical diagrams of a motor control panel**: a pump, a reversing conveyor, a star-delta blower and a pump started by a controller, from their ratings. Nine A3 sheets (single line, power, control, lists), which the
   checker reads by their lines alone and then operates: every button, trip, timer and the emergency stop, looking at which phases reach which motor.
+- The **body of a control box** from its panels: a STEP file, the flat pattern as DXF with cut and bend layers, a bend list, and a drawing with numbered bends. A second program folds the sheet by its own reckoning and looks for metal on
+  both sides of every face, hole and bend, then compares each line of the flat pattern with the unfolded part.
 - The **hydraulic circuit of a press** and the **pneumatic circuit of a pick-and-place unit**, from bores, pressures and what each valve should do at rest. The checker reads the symbols and lines, switches each coil on and follows
   the pressure: every axis has to move both ways, be slowed where it was asked, and hold its load when the valve is in the middle.
 - The **floor plan of a machine shop** as a DXF drawing with layers, blocks and dimensions, then **a change to it**: machines moved, turned, copied and renumbered, a bench added. The result comes with a list and a picture of the changes
@@ -194,6 +196,10 @@ random panels, which all read right, and on 470 random faults, of which the few 
 Every change says how many things it must find, and with another number nothing is changed. A second program makes the same changes with other tools and compares. On random chains of changes that weren't used while building it, no wrong
 result got through in the last round; earlier rounds found faults in the check itself, which are now tests.
 
+**New: bent sheet metal.** Panels and the walls on their edges give a STEP file, the flat pattern as DXF, a bend list and a drawing. The bends are worked out by DIN 6935 or with the K factor of your workshop, and compared with a published
+example; a trial bend still has to confirm them for your metal and tools. Its check found every fault it was designed for, but missed almost half of 242 random changes to drawings of other parts. After the repair the misses in about 330 further
+changes were small shifts of short dashed lines or of words in their cell, dashed lines that lie under another line, and a few lines under a third of a millimetre long.
+
 **New: hydraulic and pneumatic diagrams.** One circuit with up to six cylinders or motors: supply, directional valves with their positions, pilot-operated check valves, throttles, limit switches, a parts list, and each axis's force and
 speed. A load that the pressure can't move is refused. It was tried on over 300 random circuits, which all read right, and on about 2,000 random faults on others: the faults it missed led to fixes, and what it still doesn't see in the last
 round changes nothing in the meaning (a spring drawn mirrored, a tag on the other side of its symbol). Losses aren't calculated, and a qualified person has to check a circuit before it is built.
@@ -250,6 +256,8 @@ far: a typed steel column.
   line isn't compared.
 - Electrical diagrams: one motor control panel per job, A3 only. Cables, voltage drop, short-circuit currents and selectivity aren't calculated, and the emergency stop is a plain contact, not a rated safety circuit. No frequency drives, soft
   starters, two-speed or single-phase motors, controller cards or panel layouts. Tags and wire numbers follow the engine's own scheme, the symbols weren't compared with the text of IEC 60617, and the motors aren't compared with a 3D model's.
+- Sheet metal: one sheet of one thickness with straight bends of 5 to 135°. No hems, rolled parts, louvres, countersinks, closed corners or cuts across a bend, and no nesting. Tools, bending order, force and the smallest radius for the metal
+  aren't checked, and holes have no sizes on the drawing, as they are cut from the DXF.
 - Hydraulic and pneumatic diagrams: one circuit per job with up to six axes on one A3 sheet, one pump with a fixed flow. No proportional, sequence or counterbalance valves, no variable pumps, no vacuum. Forces and speeds are without losses; pipes,
   hoses, cooler and accumulator aren't sized, and the coils aren't tied to an electrical diagram. The symbols weren't compared with the text of ISO 1219.
 - 2D drafting reads and writes text DXF from R12 on, no DWG as a base. It was tried on files made by a DXF library and roughened, not yet on files saved by AutoCAD or another CAD program. In a file that is changed, dimensions can be moved or
@@ -465,6 +473,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | `strength-and-pressure` | Steel frames and machine parts under loads, and pressure drop in pipes: the job, what is counted, what an engineer still has to approve |
 | `machine-parts` | Parts from sketches and features: the job, the check, how to get rounded edges and shells right |
 | `3d-printing` | Parts for a filament 3D printer: clearances, inserts, screws, snap arms, holes without supports, and the print check |
+| `sheet-metal` | Bent parts: panels and walls, the flat pattern, bend allowances, what the workshop has to say |
 | `assemblies` | Parts put together: mates, bolts, bearings, the parts list, the assembly drawing |
 | `flow-diagrams` | Process flow diagrams and block diagrams: streams, the stream table, what has to add up |
 | `electrical-diagrams` | A motor control panel: starters, interlocks, control voltage, the lists, and what has to come from the user |

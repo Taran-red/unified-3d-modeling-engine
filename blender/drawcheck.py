@@ -556,16 +556,17 @@ def sheet_problems(root, paper):
             if title and p.getAttribute("class") == "frame":
                 frame.append(np.array(path_vertices(p.getAttribute("d"))))
             elif not title:
-                ink += path_vertices(p.getAttribute("d"))
+                ink.append(np.array(path_vertices(p.getAttribute("d"))))
+    ink = [q for q in ink if len(q)]
     if len(frame) != 2 or not ink:
         return problems + ["no frame" if len(frame) != 2 else "nothing is drawn"]
-    ink = np.array(ink)
+    lo, hi = np.array([q.min(0) for q in ink]), np.array([q.max(0) for q in ink])
     (x0, y0), (x1, y1) = frame[0].min(0), frame[0].max(0)
     if x0 < x + 4.9 or y0 < y + 4.9 or x1 > x + w - 4.9 or y1 > y + h - 4.9:
         problems.append("the frame is too close to the paper's edge to print")
-    if ink[:, 0].min() < x0 or ink[:, 0].max() > x1 or ink[:, 1].min() < y0 or ink[:, 1].max() > y1:
+    if (lo < (x0, y0)).any() or (hi > (x1, y1)).any():
         problems.append("the drawing runs out of the frame")
-    elif ink[:, 1].max() > frame[1][:, 1].min():
+    elif (hi > frame[1].min(0)).all(1).any():  # a line whose box reaches into the block: it stands in the lower right corner
         problems.append("the drawing runs into the title block")
     return problems
 

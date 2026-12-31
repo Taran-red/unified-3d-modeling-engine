@@ -1,0 +1,23 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-control-box-r1",
+ "document_type": "sheet_metal",
+ "units": "mm",
+ "description": "The body of a wall-mounted control box: a tray with four walls and lips for its cover, cable entries below and a slot for a cable tie bar",
+ "parameters": {"w": 300, "h": 400, "deep": 120},
+ "part": {"name": "Control box body", "number": "CB-300-01", "material": {"name": "S235JR", "density_kg_m3": 7850}},
+ "sheet": {"thickness_mm": 1.5, "bend_mm": 1.5},
+ "panels": [
+  {"name": "Back", "rect_mm": [{"param": "w"}, {"param": "h"}], "cuts": [{"circle_mm": 9, "grid": {"count": [2, 2], "step_mm": [240, 340], "at_mm": [{"expr": "w/2"}, {"expr": "h/2"}]}}, {"circle_mm": 5.5, "grid": {"count": [2, 3], "step_mm": [180, 120], "at_mm": [{"expr": "w/2"}, {"expr": "h/2"}]}}]},
+  {"name": "Left", "on": "Back", "edge": "left", "length_mm": {"param": "deep"}, "cuts": [{"slot_mm": [40, 5], "grid": {"count": [6, 1], "step_mm": [12, 0], "at_mm": [{"expr": "h/2"}, 60]}, "turn_deg": 90}]},
+  {"name": "Right", "on": "Back", "edge": "right", "length_mm": {"param": "deep"}, "cuts": [{"slot_mm": [40, 5], "grid": {"count": [6, 1], "step_mm": [12, 0], "at_mm": [{"expr": "h/2"}, 60]}, "turn_deg": 90}]},
+  {"name": "Roof", "on": "Back", "edge": "top", "length_mm": {"param": "deep"}},
+  {"name": "Floor", "on": "Back", "edge": "bottom", "length_mm": {"param": "deep"}, "cuts": [{"circle_mm": 20.5, "grid": {"count": [5, 1], "step_mm": [45, 0], "at_mm": [{"expr": "w/2"}, 45]}}, {"circle_mm": 32.5, "grid": {"count": [3, 1], "step_mm": [70, 0], "at_mm": [{"expr": "w/2"}, 85]}}]},
+  {"name": "Left lip", "on": "Left", "edge": "top", "length_mm": 15},
+  {"name": "Right lip", "on": "Right", "edge": "top", "length_mm": 15},
+  {"name": "Roof lip", "on": "Roof", "edge": "top", "length_mm": 15, "from_mm": 20, "to_mm": 280, "cuts": [{"circle_mm": 4.2, "grid": {"count": [3, 1], "step_mm": [110, 0], "at_mm": [{"expr": "w/2"}, 9.5]}}]},
+  {"name": "Floor lip", "on": "Floor", "edge": "top", "length_mm": 15, "from_mm": 20, "to_mm": 280, "cuts": [{"circle_mm": 4.2, "grid": {"count": [3, 1], "step_mm": [110, 0], "at_mm": [{"expr": "w/2"}, 9.5]}}]}
+ ],
+ "outputs": {"model": "control-box-body.step", "drawing": {"title_block": {"drawn_by": "Unified 3D"}, "general_tolerance": "ISO 2768-m", "edges": "deburred"}, "dwg": true},
+ "validation": {"size_mm": [{"param": "w"}, {"param": "h"}, {"param": "deep"}]}
+}

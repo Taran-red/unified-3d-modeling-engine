@@ -32,6 +32,7 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "u3d-iso-balloon": "Part numbers", "u3d-iso-note": "Notes", "u3d-iso-at": "Notes", "u3d-iso-weld": "Welds",
     "u3d-part-lines": "Outlines", "u3d-part-hidden": "Hidden edges", "u3d-part-thread": "Threads", "u3d-part-centre": "Centre lines",
     "u3d-part-hatch": "Hatching", "u3d-part-dims": "Dimensions", "u3d-part-notes": "Notes", "u3d-part-cut": "Section lines", "u3d-part-names": "Section lines",
+    "u3d-flat-cut": "Flat pattern", "u3d-bend-up": "Bends up", "u3d-bend-down": "Bends down", "u3d-bend-number": "Bend numbers", "u3d-bend-list": "Bend table",
     "u3d-part-balloon": "Part numbers", "u3d-parts-list": "Parts list",
     "u3d-wire": "Wires", "u3d-electrical": "Symbols", "u3d-electrical-words": "Names", "u3d-list": "Lists",
     "u3d-iso-support": "Supports", "u3d-iso-north": "North arrow"}

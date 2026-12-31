@@ -111,9 +111,13 @@ def test_a_good_sheet_reads_back():
 
 @pytest.mark.parametrize("change,word", [
     ({"width": "594mm"}, "A3"), ({"view": "0 0 840 594"}, "scale"), ({"line": "M100,100 L415,150"}, "frame"),
-    ({"dim": "M100,270 L200,270"}, "title block")])
+    ({"dim": "M100,270 L200,270"}, "title block"), ({"dim": "M100,200 L300,287"}, "title block"), ({"dim": "M200,250 L200,264"}, "title block")])
 def test_a_bad_sheet_is_caught(change, word):
     assert word in str(dc.sheet_problems(sheet(**change), "A3"))
+
+
+def test_a_table_may_stand_beside_the_title_block():
+    assert dc.sheet_problems(sheet(dim="M10,240 L130,240 L130,287"), "A3") == []
 
 
 def test_pdf_pages_are_measured():

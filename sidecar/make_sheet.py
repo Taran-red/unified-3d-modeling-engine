@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import ezdxf
+import ezdxf.path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script folder off sys.path
@@ -141,7 +142,7 @@ def flat_pattern(job, path):
         if "on" in p:
             a, b, end, start = p["from_mm"], p["to_mm"], p["setback_mm"], p["setback_mm"] - p["allowance_mm"]
             areas.append([put(a, start), put(b, start), put(b, end), put(a, end)])
-            bends.append((put(a, (start + end) / 2), put(b, (start + end) / 2), p["turn"]))
+            bends.append((put(a, (start + end) / 2), put(b, (start + end) / 2), p))
         for s in p.get("cuts", []):
             for at in spots(s):
                 _ring(m, outline(s, at, put), "CUT")
@@ -151,9 +152,10 @@ def flat_pattern(job, path):
     ring = list(shapely.Polygon(whole.exterior).simplify(1e-5).exterior.coords)[:-1]
     ring = [c for a, c, b in zip([ring[-1], *ring], ring, [*ring[1:], ring[0]]) if abs((c[0] - a[0]) * (b[1] - c[1]) - (c[1] - a[1]) * (b[0] - c[0])) > 1e-5 * math.dist(a, b)]
     m.add_lwpolyline(ring, close=True, dxfattribs={"layer": "CUT"})
-    for a, b, turn in bends:
-        m.add_line(a, b, dxfattribs={"layer": f"BEND {turn.upper()}"})
+    for a, b, p in bends:
+        m.add_line(a, b, dxfattribs={"layer": f"BEND {p['turn'].upper()}"})
     doc.saveas(path)
+    return [np.array([tuple(q)[:2] for q in ezdxf.path.make_path(e).flattening(0.01)]) for e in m if e.dxf.layer == "CUT"], bends
 
 
 def bend_list(job, path):
@@ -170,9 +172,15 @@ def main(folder):
         body, model = solid(job), folder / job["outputs"]["model"]
         body.label = job["part"]["name"]
         export_step(body, str(model))
-        flat_pattern(job, folder / f"{model.stem}-flat.dxf")
+        file = folder / f"{model.stem}-flat.dxf"
+        loops, bends = flat_pattern(job, file)
         bend_list(job, folder / "bends.csv")
         out = {"status": "PASS", "stage": "complete"}
+        if job["outputs"].get("drawing"):
+            import bentsheet  # here: only jobs with a drawing need it
+            density = (job["part"].get("material") or {}).get("density_kg_m3")
+            svg, out["drawings"] = bentsheet.sheet(body, job, loops, bends, file.name, body.volume * density * 1e-9 if density else None)
+            (folder / "drawing-part.svg").write_text(svg, encoding="utf-8")
     except ValueError as exc:
         out = {"status": "ERROR", "stage": "sheet", "error": str(exc)}
     (folder / "native.json").write_text(json.dumps(out), encoding="utf-8")

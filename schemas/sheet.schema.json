@@ -217,6 +217,97 @@
     "model": {
      "type": "string",
      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}\\.step$"
+    },
+    "drawing": {
+     "description": "The drawing (drawings.pdf, drawings.png, drawing-part.svg and .dxf): the flat pattern with sizes and numbered bends, a bend table, and the bent part's front, top and right views.",
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "projection": {
+         "enum": [
+          "first",
+          "third"
+         ]
+        },
+        "paper": {
+         "enum": [
+          "A4",
+          "A3",
+          "A2",
+          "A1",
+          "A0"
+         ]
+        },
+        "scale": {
+         "type": "string",
+         "pattern": "^(1:(1|2|5|10|20|50|100)|(2|5|10|20|50):1)$"
+        },
+        "general_tolerance": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "finish": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "edges": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "title_block": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "drawn_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "checked_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "date": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "revision": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "sheet": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          }
+         }
+        }
+       }
+      }
+     ]
+    },
+    "glb": {
+     "type": "boolean",
+     "description": "Also the model as <model>.glb, which web browsers and phones can show."
+    },
+    "dwg": {
+     "type": "boolean",
+     "description": "Also each drawing as DWG, AutoCAD's own format, as files of AutoCAD 2000, which it and everything since opens. The project's own engine writes them. The DXF files are always written too."
+    },
+    "3mf": {
+     "type": "boolean",
+     "description": "Also <model>.3mf for 3D printing: in millimetres, every body closed and with its name. Threads are plain cylinders, as in the STEP file."
     }
    }
   },
