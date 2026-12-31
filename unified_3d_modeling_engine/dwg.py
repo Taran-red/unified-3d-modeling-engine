@@ -9,13 +9,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import system
+from . import system, tools
 
 BACK = "dwg_readback"
 VERSION = "ACAD2010"  # as the DXF files; AutoCAD 2010 and everything since opens it
 LIMIT = 300  # seconds for all sheets
-HELP = ("outputs.dwg needs a converter on this computer: ODA File Converter (free, from opendesign.com) or LibreDWG's dxf2dwg and dwg2dxf on the PATH. "
-        "Install one, or say where it is in UNIFIED_3D_DWG_CONVERTER. The DXF files are written without it, and AutoCAD opens those too")
+HELP = (f"outputs.dwg needs a converter on this computer. With the user's OK: {tools.INSTALL} libredwg (open source, 13 MB). ODA File Converter (free, "
+        "from opendesign.com) works too; UNIFIED_3D_DWG_CONVERTER says where a converter is. The DXF files are written without it, and AutoCAD opens those too")
 
 
 def _is(path) -> dict | None:
@@ -35,8 +35,9 @@ def find(env=os.environ, which=shutil.which, places=None) -> dict | None:
         return _is(found[0])
     if which("ODAFileConverter"):
         return _is(which("ODAFileConverter"))
-    if which("dxf2dwg") and which("dwg2dxf"):
-        return {"kind": "libredwg", "to_dwg": [which("dxf2dwg")], "to_dxf": [which("dwg2dxf")]}
+    both = [tools.program("libredwg", e, which) for e in ("dxf2dwg", "dwg2dxf")]
+    if all(both):
+        return {"kind": "libredwg", "to_dwg": both[:1], "to_dxf": both[1:]}
     return None
 
 
