@@ -1,115 +1,171 @@
-"""blender/frames.py: steel frames worked out, against textbook answers. Plain numbers, no Blender."""
+"""Welded frames (document_type "welded_frame"): where each bar is cut, what is refused, and the cut list. The sizes are worked out by hand."""
+import copy
 import math
-import sys
-from pathlib import Path
 
-import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "blender"))
-import frames  # noqa: E402
-import framing  # noqa: E402
+from unified_3d_modeling_engine import framejob
 
-E, FY = 210000.0, 355.0
+TUBE = {"shape": "box", "width_mm": 50, "depth_mm": 50, "wall_mm": 3}
 
 
-def member(name, a, b, profile="IPE300", **more):
-    a, b = np.array(a, float), np.array(b, float)
-    along = (b - a) / np.linalg.norm(b - a)
-    side = np.array([0, 1.0, 0]) if abs(along[2]) > 0.99 else np.cross([0, 0, 1.0], along)
-    side = side / np.linalg.norm(side)
-    return {"name": name, "start": a, "length": float(np.linalg.norm(b - a)), "axes": np.stack([side, np.cross(along, side), along], 1),
-            "section": framing.section(profile), "pinned": False, "supports": {}, "loads": [], **more}
+def bar(name, a, b, start="square", end="square", profile="tube", **more):
+    return {"name": name, "profile": profile, "from_mm": list(a), "to_mm": list(b), "start": start, "end": end, **more}
 
 
-def solve(members, joints=(), **more):
-    return frames.solve(members, list(joints), {"e_mpa": E, "yield_mpa": FY, "density": 0.0, "factor": 1.0, "buckling": 1.0, **more})
+def job(members, profiles=None, **more):
+    return {"schema_version": 1, "job_id": "frame-r1", "document_type": "welded_frame", "units": "mm", "description": "A frame for the tests",
+            "frame": {"name": "Frame", "material": {"name": "S235JRH", "density_kg_m3": 7850}}, "profiles": profiles or {"tube": TUBE},
+            "members": members, "outputs": {"model": "frame.step"}, **more}
 
 
-def test_section_values_match_the_tables():
-    p = frames.properties(framing.section("IPE300"))  # EN 10365 tables: 53.8 cm2, 8356 cm4, 604 cm4, 20.1 cm4
-    assert (p["area"], p["strong"], p["weak"]) == (pytest.approx(5381, rel=2e-3), pytest.approx(83.56e6, rel=2e-3), pytest.approx(6.04e6, rel=3e-3))
-    assert 0.7 * 20.1e4 < p["twist"] <= 20.1e4
-    b = frames.properties(framing.section({"shape": "pipe", "diameter": 100, "wall": 10}))
-    assert b["strong"] == pytest.approx(math.pi / 64 * (100**4 - 80**4)) and b["twist"] == pytest.approx(2 * b["strong"], rel=1e-6)
+def ring(w=950, h=550, **more):
+    """A rectangle of tubes, mitred at its four corners: 1000 x 600 outside."""
+    at = [(0, 0, 0), (w, 0, 0), (w, h, 0), (0, h, 0)]
+    names = ["Front", "Right", "Back", "Left"]
+    return [bar(names[i], at[i], at[(i + 1) % 4], {"mitre": names[i - 1]}, {"mitre": names[(i + 1) % 4]}, **more) for i in range(4)]
 
 
-def test_a_simple_beam():
-    L, w = 6000.0, 10.0  # N/mm = kN/m
-    m = member("B", (0, 0, 0), (L, 0, 0), supports={"start": "pinned", "end": "sliding"}, loads=[{"per_mm": (0, 0, -w)}])
-    (r,) = solve([m])["members"]
-    assert r["moment_strong"] == pytest.approx(w * L * L / 8, rel=1e-6) and r["shear"] == pytest.approx(w * L / 2, rel=1e-6)
-    assert r["deflection"] == pytest.approx(5 * w * L**4 / (384 * E * frames.properties(m["section"])["strong"]), rel=1e-4)
+def ready(members, *a, **k):
+    out, problems = framejob.prepare(job(members, *a, **k))
+    assert problems == []
+    return out
 
 
-def test_a_beam_built_in_at_both_ends_with_a_load_off_its_middle():
-    L, a, P = 5000.0, 1500.0, 20000.0
-    b = L - a
-    m = member("B", (0, 0, 0), (0, L, 0), supports={"start": "fixed", "end": "fixed"}, loads=[{"force": (0, 0, -P), "at": a}])
-    out = solve([m])
-    assert out["members"][0]["moment_strong"] == pytest.approx(P * a * b * b / L**2, rel=1e-6)
-    assert sum(r["force"][2] for r in out["reactions"]) == pytest.approx(P)
+def refused(members, *a, **k):
+    return " / ".join(framejob.prepare(job(members, *a, **k))[1])
 
 
-def test_a_cantilever_is_measured_from_where_it_is_held():
-    m = member("B", (0, 0, 0), (2000, 0, 0), supports={"start": "fixed"}, loads=[{"force": (0, 0, -1000), "at": 2000}])
-    (r,) = solve([m])["members"]
-    assert r["deflection"] == pytest.approx(1000 * 2000**3 / (3 * E * frames.properties(m["section"])["strong"]), rel=1e-6)
+def pieces(out):
+    return {p["mark"]: (p["qty"], round(p["length_mm"], 3), [round(d, 3) for d in p["cuts_deg"]]) for p in out["pieces"]}
 
 
-def test_its_own_weight_is_a_load():
-    m = member("B", (0, 0, 0), (6000, 0, 0), supports={"start": "pinned", "end": "sliding"})
-    out = solve([m], density=7850.0, factor=1.5)
-    assert sum(r["force"][2] for r in out["reactions"]) == pytest.approx(1.5 * 6000 * frames.properties(m["section"])["area"] * 7850e-9 * 9.81, rel=1e-6)
+def test_a_mitred_rectangle_is_cut_to_its_outside_lengths():
+    assert pieces(ready(ring())) == {"1": (2, 1000, [45, 45]), "2": (2, 600, [45, 45])}
 
 
-def test_a_portal_with_pinned_feet():
-    h, L, w = 4000.0, 8000.0, 15.0  # Kleinlogel: H = wL2 / (4h(2k+3)), k = (Ib/Ic)(h/L)
-    sec = {"shape": "i", "depth": 300, "width": 300, "web": 10, "flange": 20, "radius": 0}
-    cols = [member(f"C{i}", (x, 0, 0), (x, 0, h), sec, supports={"start": "pinned"}) for i, x in enumerate((0, L))]
-    for c in cols:
-        c["axes"] = np.array([[0, 1.0, 0], [-1.0, 0, 0], [0, 0, 1.0]]).T  # strong way in the frame's plane
-    beam = member("B", (0, 0, h), (L, 0, h), sec, loads=[{"per_mm": (0, 0, -w)}])
-    held = member("T", (0, 0, h), (0, 3000, h), "HEB300", supports={"end": "pinned"}, pinned=True)  # keeps it from falling over sideways
-    out = solve([*cols, beam, held], [("C0", "B"), ("C1", "B"), ("C0", "T")])
-    k = h / L
-    assert out["members"][0]["moment_strong"] == pytest.approx(w * L * L / (4 * (2 * k + 3)), rel=0.01)
+def test_a_metre_of_tube_weighs_what_the_table_says():
+    """EN 10219: 50 x 50 x 3 weighs 4.25 kg/m. Its corners are round: 2T outside and T inside up to 6 mm of wall."""
+    s = framejob.section(TUBE)
+    assert s["area_mm2"] * 7.85e-3 == pytest.approx(4.25, abs=0.01)
+    assert (s["corner"], framejob.section({**TUBE, "wall_mm": 8, "width_mm": 100, "depth_mm": 100})["corner"]) == (6, 20)
 
 
-def test_a_beam_beside_a_column_bends_it_by_the_offset():
-    col = member("C", (0, 0, 0), (0, 0, 3000), "HEB200", supports={"start": "fixed"})
-    beam = member("B", (100, 0, 1500), (4100, 0, 1500), supports={"end": "pinned"}, pinned=True, loads=[{"per_mm": (0, 0, -10)}])
-    out = solve([col, beam], [("C", "B")])
-    assert max(out["members"][0]["moment_strong"], out["members"][0]["moment_weak"]) == pytest.approx(20000 * 100, rel=0.02)
+def test_a_bar_against_another_ends_on_its_face():
+    out = ready([bar("Post", (0, 0, 0), (0, 0, 900)), bar("Rail", (0, 0, 400), (700, 0, 400), {"against": "Post"})])
+    assert pieces(out)["2"] == (1, 675, [0, 0])
+    rail = out["members"][1]
+    assert rail["cuts"][0]["at"] == pytest.approx([25, 0, 400])
 
 
-def test_a_slender_column_may_carry_less_than_eulers_load():
-    L = 6000.0
-    sec = {"shape": "box", "width": 100, "depth": 100, "wall": 5}
-    euler = math.pi**2 * E * frames.properties(framing.section(sec))["strong"] / L**2
-    top = {"force": (0, 0, -euler), "at": L}
-    (r,) = solve([member("C", (0, 0, 0), (0, 0, L), sec, supports={"start": "pinned", "end": "sliding"}, loads=[top])])["members"]
-    assert 1.2 < r["use"] < 1.7 and "buckling" in r["governs"]
-    (free,) = solve([member("C", (0, 0, 0), (0, 0, L), sec, supports={"start": "fixed"}, loads=[top])])["members"]
-    assert free["use"] > 4  # its own Euler load is a quarter
+def test_the_face_is_the_one_the_bar_comes_out_of():
+    """A flat post, 50 across x and 200 along y. A bar leaving at 0.6, 0.8 looks more along y, but comes out of the narrow post through its x face."""
+    out = ready([bar("Post", (0, 0, 0), (0, 0, 900), profile="flat"), bar("Arm", (0, 0, 400), (600, 800, 400), {"against": "Post"})],
+                {"tube": TUBE, "flat": {**TUBE, "depth_mm": 200}})
+    assert out["members"][1]["cuts"][0]["at"] == pytest.approx([25, 100 / 3, 400])
 
 
-def test_a_long_beam_without_side_support_may_tip_over():
-    use = [solve([member("B", (0, 0, 0), (L, 0, 0), "IPE400", supports={"start": "pinned", "end": "sliding"}, loads=[{"per_mm": (0, 0, -1e9 / L**2)}])])["members"][0] for L in (1000.0, 12000.0)]
-    assert use[0]["moment_strong"] == pytest.approx(use[1]["moment_strong"]) and use[1]["use"] > 2 * use[0]["use"]
+def test_a_brace_is_cut_at_both_its_angles():
+    """From post to rail at 45 degrees: 500 on the middle lines, less 25 mm of each at 45 degrees, plus half its own width on both ends."""
+    out = ready([bar("Post", (0, 0, 0), (0, 0, 900)), bar("Foot", (0, 0, 0), (900, 0, 0), {"against": "Post"}),
+                 bar("Brace", (0, 0, 500), (500, 0, 0), {"against": "Post"}, {"against": "Foot"})])
+    assert pieces(out)["3"] == (1, pytest.approx(math.hypot(450, 450) + 50, abs=1e-3), [45, 45])
 
 
-@pytest.mark.parametrize("supports", [{}, {"start": "pinned"}])
-def test_what_would_fall_down_is_said(supports):
-    with pytest.raises(ValueError, match="B.*held"):
-        solve([member("B", (0, 0, 0), (6000, 0, 0), supports=supports, loads=[{"per_mm": (0, 0, -1)}])])
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+def test_the_same_bar_the_other_way_round_is_the_same_piece(turn):
+    out = ready([bar("A", (0, 0, 0), (800, 0, 0)), bar("B", (800, 300, 0), (0, 300, 0), turn_deg=turn)])
+    assert pieces(out) == {"1": (2, 800, [0, 0])}
 
 
-@pytest.mark.parametrize("seed", range(20))
-def test_members_are_joined_where_they_come_closest(seed):
-    rng = np.random.default_rng(seed)
-    a, b = (member(n, rng.uniform(-3000, 3000, 3), rng.uniform(-3000, 3000, 3)) for n in "AB")
-    s, t = frames._nearest(a, b)
-    points = [m["start"] + np.linspace(0, m["length"], 400)[:, None] * m["axes"][:, 2] for m in (a, b)]
-    least = np.linalg.norm(points[0][:, None] - points[1][None], axis=2).min()
-    assert np.linalg.norm(a["start"] + s * a["axes"][:, 2] - b["start"] - t * b["axes"][:, 2]) <= least + 1e-6
+def test_left_and_right_hand_pieces_are_two_marks():
+    """A square cut and a mitre on a flat bar: turned over it is the same piece. An angle iron isn't."""
+    def pair(profile):
+        out = []
+        for i, y in enumerate((0, 1000)):
+            way = 1 if i == 0 else -1
+            out += [bar(f"Long {i}", (0, y, 0), (600, y, 0), "square", {"mitre": f"Short {i}"}, "p"),
+                    bar(f"Short {i}", (600, y, 0), (600, y + 300 * way, 0), {"mitre": f"Long {i}"}, "square", "p")]
+        return framejob.prepare(job(out, {"p": profile}))
+    flat, problems = pair({"shape": "rectangle", "width_mm": 40, "depth_mm": 10})
+    assert problems == [] and [p["qty"] for p in flat["pieces"]] == [2, 2]
+    iron, problems = pair({"shape": "angle", "width_mm": 40, "depth_mm": 40, "wall_mm": 4})
+    assert problems == [] and [p["qty"] for p in iron["pieces"]] == [1, 1, 1, 1]
+    assert len({p["part"] for p in iron["pieces"]}) == 4
+
+
+def test_plates_have_their_place_and_holes():
+    out = ready(ring(), plates=[{"name": "Foot plate", "thickness_mm": 8, "at_mm": [0, 0, -25], "faces": "z-", "along": "x+",
+                                 "outline_mm": [[-50, -50], [50, -50], [50, 50], [-50, 50]], "holes": [{"at_mm": [30, 30], "diameter_mm": 11}]}])
+    p = out["plates"][0]
+    assert p["area_mm2"] == pytest.approx(10000 - math.pi * 5.5**2)
+    assert out["pieces"][-1]["mark"] == "3" and out["pieces"][-1]["size"] == "Plate 8 x 100 x 100"
+
+
+def test_parameters_and_repeats_of_numbers():
+    asked = job([bar("A", (0, 0, 0), (0, 0, 0))])
+    asked["parameters"] = {"long": 750}
+    asked["members"][0]["to_mm"] = [{"expr": "long*2"}, 0, 0]
+    assert framejob.prepare(asked)[0]["pieces"][0]["length_mm"] == 1500
+
+
+@pytest.mark.parametrize("members, said", [
+    ([bar("A", (0, 0, 0), (0, 0, 0))], "A: it has no length"),
+    ([bar("A", (0, 0, 0), (9, 0, 0)), bar("A", (0, 9, 0), (9, 9, 0))], "two items are called 'A'"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), profile="rail")], "A: there is no profile 'rail'"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), {"against": "B"})], "A: there is no member 'B'"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), {"mitre": "A"})], "A: it can't be cut against itself"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), end={"mitre": "B"}), bar("B", (520, 0, 0), (520, 500, 0), {"mitre": "A"})], "A: its end and B don't meet in one point"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), end={"mitre": "B"}), bar("B", (500, 0, 0), (500, 500, 0))], "A is mitred with B, and B isn't with A"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), end={"mitre": "B"}), bar("B", (500, 0, 0), (900, 0, 0), {"mitre": "A"})], "A and B are in one line"),
+    ([bar("A", (0, 0, 0), (500, 0, 0), end={"mitre": "B"}), bar("B", (500, 0, 0), (0, 60, 0), {"mitre": "A"})], "A and B: the corner is too sharp to mitre"),
+    ([bar("A", (0, 0, 0), (0, 0, 900)), bar("B", (0, 0, 100), (0, 0, 700), {"against": "A"})], "B runs along A"),
+    ([bar("A", (0, 0, 0), (0, 0, 900)), bar("B", (60, 0, 100), (700, 0, 100), {"against": "A"})], "B: its start is 35.0 mm away from A"),
+    ([bar("A", (0, 0, 0), (0, 0, 900)), bar("B", (0, 0, 100), (20, 0, 100), {"against": "A"})], "B: nothing is left of it"),
+])
+def test_what_cant_be_cut_is_refused(members, said):
+    assert said in refused(members)
+
+
+def test_a_mitre_needs_sections_that_meet():
+    two = {"tube": TUBE, "big": {**TUBE, "depth_mm": 80}}
+    a = [bar("A", (0, 0, 0), (500, 0, 0), end={"mitre": "B"}), bar("B", (500, 0, 0), (500, 500, 0), {"mitre": "A"}, profile="big")]
+    assert "A and B: their sections don't meet in the mitre" in refused(a, two)
+
+
+@pytest.mark.parametrize("profile, said", [
+    ({**TUBE, "wall_mm": 25}, "leaves no hollow"), ({**TUBE, "corner_mm": 26}, "corner"), ({"shape": "box", "width_mm": 50, "wall_mm": 3}, "depth_mm"), ("IPE105", "nearest"),
+])
+def test_impossible_profiles_are_refused(profile, said):
+    assert said in refused([bar("A", (0, 0, 0), (500, 0, 0))], {"tube": profile})
+
+
+def test_the_side_of_an_i_beam_needs_a_notch_and_a_round_pipe_a_saddle():
+    for profile, way, said in (("IPE100", (0, 700, 0), "notch"), ({"shape": "pipe", "diameter_mm": 48.3, "wall_mm": 3}, (0, 0, 700), "saddle")):
+        a = [bar("A", (0, 0, 0), (900, 0, 0), profile="a"), bar("B", (400, 0, 0), (400, way[1], way[2]), {"against": "A"})]
+        assert said in refused(a, {"tube": TUBE, "a": profile})
+
+
+def test_a_bar_that_comes_out_at_a_round_corner_is_refused():
+    """Its middle line leaves the post 1 mm from the edge, where the tube is already round: half of it would stand in the air."""
+    said = refused([bar("Post", (0, 0, 0), (0, 0, 900)), bar("Arm", (0, 0, 400), (250, 240, 400), {"against": "Post"})])
+    assert "Arm comes out of Post at its round corner" in said
+
+
+def test_a_little_way_into_the_round_corner_is_no_harm():
+    """A thick tube is round over most of its face: 2 mm into a corner of 20 the face lies 0.1 mm lower, and the bar still rests on the flat part."""
+    thick = {"tube": TUBE, "thick": {"shape": "box", "width_mm": 60, "depth_mm": 60, "wall_mm": 8}}
+    assert ready([bar("Post", (0, 0, 0), (0, 0, 900), profile="thick"), bar("Arm", (0, 12, 400), (400, 12, 400), {"against": "Post"})], thick)
+    narrow = {**thick, "rod": {"shape": "circle", "diameter_mm": 3}}
+    assert "round corner" in refused([bar("Post", (0, 0, 0), (0, 0, 900), profile="thick"), bar("Arm", (0, 12, 400), (400, 12, 400), {"against": "Post"}, profile="rod")], narrow)
+
+
+def test_a_part_says_how_it_is_cut():
+    assert [p["part"] for p in ready(ring())["pieces"]] == ["Box 50 x 50 x 3 x 1000, 45\u00b0/45\u00b0", "Box 50 x 50 x 3 x 600, 45\u00b0/45\u00b0"]
+
+
+def test_nothing_the_caller_gave_is_changed():
+    asked = job(ring())
+    before = copy.deepcopy(asked)
+    framejob.prepare(asked)
+    assert asked == before

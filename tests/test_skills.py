@@ -12,7 +12,7 @@ from unified_3d_modeling_engine.state import ROOT
 def test_catalogue_has_main_skill_then_reference_skills():
     cat = skills.catalogue()
     assert list(cat)[0] == "unified-3d-modeling-engine" and not cat["unified-3d-modeling-engine"]["reference"]
-    assert len(cat) == 23 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
+    assert len(cat) == 24 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
     for name, g in cat.items():
         assert g["description"], name
         for f in g["files"]:  # every reference file is served
@@ -83,7 +83,7 @@ def test_failed_api_call_points_at_skills():
 
 
 def test_the_machine_parts_skill_is_served_as_it_is_and_its_example_is_a_good_job():
-    for name in ("machine-parts", "sheet-metal", "assemblies", "flow-diagrams", "electrical-diagrams", "hydraulics-and-pneumatics", "drafting"):
+    for name in ("machine-parts", "sheet-metal", "welded-frames", "assemblies", "flow-diagrams", "electrical-diagrams", "hydraulics-and-pneumatics", "drafting"):
         assert skills.read(name).startswith(f"---\nname: {name}")
     text = skills.read("machine-parts")
     assert text.startswith("---\nname: machine-parts")  # the note about IfcOpenShell calls is for the ifc-* skills

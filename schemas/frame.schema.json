@@ -1,0 +1,789 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Welded frame job",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "job_id",
+  "document_type",
+  "units",
+  "description",
+  "frame",
+  "profiles",
+  "members",
+  "outputs"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "job_id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+  },
+  "units": {
+   "const": "mm"
+  },
+  "description": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 2000
+  },
+  "parameters": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+   },
+   "additionalProperties": {
+    "$ref": "#/$defs/num"
+   },
+   "description": "Numbers with names. A later one may use the earlier ones: {\"expr\": \"seat + 2*wall\"}."
+  },
+  "document_type": {
+   "const": "welded_frame"
+  },
+  "frame": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    },
+    "number": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 60
+    },
+    "material": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60
+      },
+      "density_kg_m3": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "name"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  },
+  "profiles": {
+   "type": "object",
+   "minProperties": 1,
+   "maxProperties": 40,
+   "propertyNames": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 60
+   },
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "string",
+      "maxLength": 20,
+      "description": "IPE80 to IPE600, HEA100 to HEA1000, HEB100 to HEB1000"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "shape": {
+        "enum": [
+         "box",
+         "pipe",
+         "rectangle",
+         "circle",
+         "angle",
+         "i"
+        ]
+       },
+       "width_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "depth_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "wall_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "diameter_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "corner_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "web_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "flange_mm": {
+        "$ref": "#/$defs/num"
+       },
+       "radius_mm": {
+        "$ref": "#/$defs/num"
+       }
+      },
+      "required": [
+       "shape"
+      ],
+      "description": "box: width, depth, wall (corner_mm: the outside corner, left out: as cold formed by EN 10219-2). pipe: diameter, wall. rectangle: a flat or square bar. angle: width, depth, wall."
+     }
+    ]
+   }
+  },
+  "members": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 500,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "profile": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "from_mm": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "to_mm": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "turn_deg": {
+      "$ref": "#/$defs/num"
+     },
+     "start": {
+      "anyOf": [
+       {
+        "const": "square"
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "mitre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "mitre"
+        ],
+        "description": "Both bars end in the same point and name each other; the cut halves the corner."
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "against": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "against"
+        ],
+        "description": "Cut to the face of the other bar. End this bar on the other's middle line."
+       }
+      ]
+     },
+     "end": {
+      "anyOf": [
+       {
+        "const": "square"
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "mitre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "mitre"
+        ],
+        "description": "Both bars end in the same point and name each other; the cut halves the corner."
+       },
+       {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "against": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         }
+        },
+        "required": [
+         "against"
+        ],
+        "description": "Cut to the face of the other bar. End this bar on the other's middle line."
+       }
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "profile",
+     "from_mm",
+     "to_mm"
+    ],
+    "description": "A bar along its middle line. Its depth points up (along y for an upright bar) until turn_deg turns it about itself."
+   }
+  },
+  "plates": {
+   "type": "array",
+   "maxItems": 300,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "thickness_mm": {
+      "$ref": "#/$defs/num"
+     },
+     "at_mm": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "faces": {
+      "anyOf": [
+       {
+        "enum": [
+         "x+",
+         "x-",
+         "y+",
+         "y-",
+         "z+",
+         "z-"
+        ]
+       },
+       {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "$ref": "#/$defs/num"
+        }
+       }
+      ]
+     },
+     "along": {
+      "anyOf": [
+       {
+        "enum": [
+         "x+",
+         "x-",
+         "y+",
+         "y-",
+         "z+",
+         "z-"
+        ]
+       },
+       {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "$ref": "#/$defs/num"
+        }
+       }
+      ]
+     },
+     "outline_mm": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 200,
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "items": {
+        "$ref": "#/$defs/num"
+       }
+      }
+     },
+     "holes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "at_mm": {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "$ref": "#/$defs/num"
+         }
+        },
+        "diameter_mm": {
+         "$ref": "#/$defs/num"
+        }
+       },
+       "required": [
+        "at_mm",
+        "diameter_mm"
+       ]
+      }
+     }
+    },
+    "required": [
+     "name",
+     "thickness_mm",
+     "at_mm",
+     "faces",
+     "along",
+     "outline_mm"
+    ],
+    "description": "at_mm lies on the side that touches the frame; the plate is thick in the way it faces. Its outline has x along, y to the left of that seen from outside."
+   }
+  },
+  "outputs": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "model": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}\\.step$"
+    },
+    "drawing": {
+     "description": "A drawing of the frame (drawings.pdf, drawings.png, drawing-assembly.svg and .dxf): views with overall sizes, sections, a number on every kind of piece, and the parts list with lengths and cuts. True: front, top and right views.",
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "views": {
+         "type": "array",
+         "minItems": 1,
+         "maxItems": 4,
+         "uniqueItems": true,
+         "items": {
+          "enum": [
+           "front",
+           "back",
+           "left",
+           "right",
+           "top",
+           "bottom"
+          ]
+         }
+        },
+        "projection": {
+         "enum": [
+          "first",
+          "third"
+         ]
+        },
+        "scale": {
+         "type": "string",
+         "pattern": "^(1:(1|2|5|10|20|50|100)|(2|5|10|20|50):1)$"
+        },
+        "title_block": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "drawn_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "checked_by": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "date": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "revision": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          "sheet": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          }
+         }
+        },
+        "paper": {
+         "enum": [
+          "A3",
+          "A2",
+          "A1",
+          "A0"
+         ]
+        },
+        "sections": {
+         "type": "array",
+         "maxItems": 2,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "name": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+           },
+           "across": {
+            "enum": [
+             "x",
+             "y",
+             "z"
+            ]
+           },
+           "at_mm": {
+            "$ref": "#/$defs/num"
+           },
+           "whole": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+             "type": "string",
+             "minLength": 1,
+             "maxLength": 60
+            },
+            "description": "Items that aren't cut although the section goes through them: shafts, pins, keys. Bolts, screws, nuts and washers cut along their length never are."
+           }
+          },
+          "required": [
+           "name",
+           "across"
+          ]
+         }
+        }
+       }
+      }
+     ]
+    },
+    "dwg": {
+     "type": "boolean",
+     "description": "Also each drawing as DWG, AutoCAD's own format, as files of AutoCAD 2000, which it and everything since opens. The project's own engine writes them. The DXF files are always written too."
+    },
+    "glb": {
+     "type": "boolean",
+     "description": "Also the model as <model>.glb, which web browsers and phones can show."
+    },
+    "3mf": {
+     "type": "boolean",
+     "description": "Also <model>.3mf for 3D printing: in millimetres, every item a body of its own closed and with its name. Threads are plain cylinders, as in the STEP file."
+    }
+   },
+   "required": [
+    "model"
+   ]
+  },
+  "validation": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "mass_kg": {
+     "$ref": "#/$defs/num"
+    },
+    "size_mm": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "$ref": "#/$defs/num"
+     }
+    },
+    "pieces": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": []
+  }
+ },
+ "$defs": {
+  "num": {
+   "description": "A number, {\"param\": name}, or {\"expr\": \"seat + 2*wall\"} with the job's parameters.",
+   "oneOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "param": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "param"
+     ]
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "expr": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "expr"
+     ]
+    }
+   ]
+  },
+  "face": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "x": {
+     "$ref": "#/$defs/num"
+    },
+    "y": {
+     "$ref": "#/$defs/num"
+    },
+    "z": {
+     "$ref": "#/$defs/num"
+    },
+    "side": {
+     "enum": [
+      "+",
+      "-"
+     ],
+     "description": "Which way the face looks out; only needed when the part has faces looking both ways there."
+    }
+   },
+   "minProperties": 1,
+   "description": "A flat face of the part, by where it is in the part's own coordinates: {\"z\": 40}."
+  },
+  "axis": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "along": {
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ]
+    },
+    "at_mm": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 2,
+     "items": {
+      "$ref": "#/$defs/num"
+     },
+     "description": "The other two coordinates, in the order x, y, z. Left out: [0, 0]."
+    }
+   },
+   "required": [
+    "along"
+   ],
+   "description": "The middle line of a round hole or shaft, in the part's own coordinates."
+  },
+  "mate": {
+   "oneOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "face": {
+       "$ref": "#/$defs/face"
+      },
+      "against": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "face": {
+         "$ref": "#/$defs/face"
+        }
+       },
+       "required": [
+        "item",
+        "face"
+       ]
+      },
+      "gap_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "face",
+      "against"
+     ],
+     "description": "Two faces that look at each other, touching or gap_mm apart."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "face": {
+       "$ref": "#/$defs/face"
+      },
+      "level_with": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "face": {
+         "$ref": "#/$defs/face"
+        }
+       },
+       "required": [
+        "item",
+        "face"
+       ]
+      },
+      "offset_mm": {
+       "$ref": "#/$defs/num"
+      }
+     },
+     "required": [
+      "face",
+      "level_with"
+     ],
+     "description": "Two faces that look the same way, in one plane or offset_mm further out."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "axis": {
+       "$ref": "#/$defs/axis"
+      },
+      "in_line_with": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "axis": {
+         "$ref": "#/$defs/axis"
+        }
+       },
+       "required": [
+        "item",
+        "axis"
+       ]
+      },
+      "flip": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "axis",
+      "in_line_with"
+     ],
+     "description": "Two middle lines in one line. flip: the other way round, when no face says which way."
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "way": {
+       "enum": [
+        "x+",
+        "x-",
+        "y+",
+        "y-",
+        "z+",
+        "z-"
+       ]
+      },
+      "same_way_as": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "item": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "way": {
+         "enum": [
+          "x+",
+          "x-",
+          "y+",
+          "y-",
+          "z+",
+          "z-"
+         ]
+        }
+       },
+       "required": [
+        "item",
+        "way"
+       ]
+      }
+     },
+     "required": [
+      "way",
+      "same_way_as"
+     ],
+     "description": "A direction of the part along one of another item: stops it from turning."
+    }
+   ]
+  }
+ }
+}

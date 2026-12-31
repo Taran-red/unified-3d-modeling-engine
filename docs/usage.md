@@ -436,6 +436,12 @@ carry its motor's current is refused. The finished sheets are read back by their
 Nothing is calculated (cable sizes, short-circuit currents, selectivity), and a qualified electrician has to check a panel before it is built. Example: [`demo-motor-panel-r1.json`](../jobs/examples/demo-motor-panel-r1.json). The
 [electrical diagrams skill](../unified_3d_modeling_engine/skills/electrical-diagrams/SKILL.md) has the format and the limits.
 
+### Welded frames
+
+A job with `"document_type": "welded_frame"` makes a frame from bars and plates. Each bar has a profile and a middle line, and each end is `square`, mitred with another bar, or cut against its face. The result is a STEP file with every bar by its
+name, `cutlist.csv` and, with `"drawing": true`, a drawing whose numbers are the marks of the cut list. No Blender is needed. Example: [`demo-machine-frame-r1.json`](../jobs/examples/demo-machine-frame-r1.json). The
+[welded frames skill](../unified_3d_modeling_engine/skills/welded-frames/SKILL.md) has the format and the limits.
+
 ### Bent sheet metal
 
 A job with `"document_type": "sheet_metal"` makes one part from one sheet: a first panel, and walls that stand on its edges or on each other. All sizes are outside sizes. The result is the part as STEP, its flat pattern as DXF in true size

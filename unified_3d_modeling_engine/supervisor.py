@@ -41,6 +41,7 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "sidecar/partstrength.py", "sidecar/partstrengthcheck.py", "engine/src/solve.rs", "engine/src/dwg.rs", "unified_3d_modeling_engine/dwg.py", "unified_3d_modeling_engine/dwgread.py", "engine/src/cells.rs", "engine/bin/windows-x64/u3d-engine.exe", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
           "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
+          "unified_3d_modeling_engine/framejob.py", "sidecar/make_frame.py", "sidecar/check_frame.py", "schemas/frame.schema.json",
           "unified_3d_modeling_engine/sheetjob.py", "sidecar/make_sheet.py", "sidecar/bentsheet.py", "sidecar/check_sheet.py", "sidecar/bentcheck.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py",
           "unified_3d_modeling_engine/elecjob.py", "sidecar/make_electrical.py", "sidecar/elecnet.py", "sidecar/elecsheet.py", "sidecar/check_electrical.py", "sidecar/elecdrawing.py", "sidecar/eleccheck.py",
@@ -199,7 +200,8 @@ def place_exact(folder: Path, exported: dict, name: str) -> str | None:
 
 CAD = {"part": ("make_part.py", "check_part.py"), "assembly": ("make_assembly.py", "check_assembly.py"),
        "flow_diagram": ("make_flow.py", "check_flow.py"), "electrical_diagram": ("make_electrical.py", "check_electrical.py"), "fluid_power_diagram": ("make_fluid.py", "check_fluid.py"),
-       "drafting": ("make_draft.py", "check_draft.py"), "sheet_metal": ("make_sheet.py", "check_sheet.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
+       "drafting": ("make_draft.py", "check_draft.py"), "sheet_metal": ("make_sheet.py", "check_sheet.py"),
+       "welded_frame": ("make_frame.py", "check_frame.py")}  # jobs that need no Blender: the CAD kernel is in our own Python
 
 
 def cad_command(script, attempt):
@@ -215,6 +217,8 @@ def declared_outputs(job):
             ["drawings.png", "drawings.pdf"] if out.get("drawing") else []) + (["strength.csv", "strength.json"] if job.get("strength") else [])
     if job["document_type"] == "sheet_metal":
         return meshes + [f"{Path(out['model']).stem}-flat.dxf", "bends.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
+    if job["document_type"] == "welded_frame":
+        return meshes + ["cutlist.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "assembly":
         return meshes + ["parts.csv"] + (["drawings.png", "drawings.pdf"] if out.get("drawing") else [])
     if job["document_type"] == "flow_diagram":

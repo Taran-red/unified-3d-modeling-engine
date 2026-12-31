@@ -18,10 +18,10 @@ from .state import read
 
 server = FastMCP("unified-3d-modeling-engine", instructions=(
     "Builds and edits IFC models (and brings STEP parts into them) in headless Blender + Bonsai, and makes machine parts as "
-    "exact STEP files, bends sheet metal parts with their flat patterns, puts parts together in assemblies, and draws flow, electrical, hydraulic and pneumatic diagrams and 2D DXF drawings, through verified jobs. "
+    "exact STEP files, bends sheet metal parts with their flat patterns, welds frames from tube and plate with a cut list, puts parts together in assemblies, and draws flow, electrical, hydraulic and pneumatic diagrams and 2D DXF drawings, through verified jobs. "
     "Before writing the first job of a session, call get_skill('unified-3d-modeling-engine'): how to write, run and fix jobs; for a machine "
     "part (a bracket, housing, shaft), get_skill('machine-parts'), and get_skill('3d-printing') too when it will be printed; for parts put together (bolts, bearings, a machine on its "
-    "frame), get_skill('assemblies'); for a bent sheet metal part with its flat pattern, get_skill('sheet-metal'); for a process flow or block diagram, get_skill('flow-diagrams'); for a motor control panel's electrical diagrams, get_skill('electrical-diagrams'); for a hydraulic or pneumatic circuit, get_skill('hydraulics-and-pneumatics'); for a 2D DXF drawing, new or somebody's to change, get_skill('drafting'). "
+    "frame), get_skill('assemblies'); for a bent sheet metal part with its flat pattern, get_skill('sheet-metal'); for a welded frame of tubes and plates with its cut list, get_skill('welded-frames'); for a process flow or block diagram, get_skill('flow-diagrams'); for a motor control panel's electrical diagrams, get_skill('electrical-diagrams'); for a hydraulic or pneumatic circuit, get_skill('hydraulics-and-pneumatics'); for a 2D DXF drawing, new or somebody's to change, get_skill('drafting'). "
     "For IFC work the one-step ops don't cover (`api` features: profiles, columns, beams, materials, types, MEP, "
     "relationships), call get_skill() for the reference skills and read the one that covers it before writing the "
     "call. Flow: blender_environment -> check_job -> run_job -> read the failed checks (and the skills a "
@@ -48,6 +48,7 @@ def get_skill(name: str | None = None, file: str | None = None) -> str:
     """Skills for writing jobs. No name: the list. 'unified-3d-modeling-engine': the main skill (read it before the first job).
     'machine-parts': jobs that make one mechanical part from sketches as a STEP file. '3d-printing': the same for a 3D printer. 'assemblies': jobs that put parts together.  'strength-and-pressure': steel frames and machine parts under loads, and pressure drop in pipes.
     'sheet-metal': bent sheet metal parts with their flat pattern as DXF, bend list and drawing.
+    'welded-frames': machine bases, tables and stands welded from tubes, profiles and plates, with cut list and drawing.
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
     'electrical-diagrams': a motor control panel's single line, power and control diagrams with their lists.
     'hydraulics-and-pneumatics': the circuit diagram of cylinders and motors run by oil or air, with its parts list.
@@ -84,7 +85,7 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     Also returns pictures to look at (include_preview=false for none): the preview sheet (the model from the front right,
     back left, front and above, with parts the layout check flagged in red), the job's own elements, and the drawings.
     A part job (document_type "part") runs without Blender in 15 to 30 s; its result has `measured` (size, volume, mass).
-    So does a sheet metal job ("sheet_metal"), in 15 to 40 s, an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, an electrical diagram ("electrical_diagram"), in twenty, a hydraulic or pneumatic one ("fluid_power_diagram"), in ten, and a 2D drawing ("drafting"), in ten.
+    So does a sheet metal job ("sheet_metal"), in 15 to 40 s, a welded frame ("welded_frame"), in about a minute, an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, an electrical diagram ("electrical_diagram"), in twenty, a hydraulic or pneumatic one ("fluid_power_diagram"), in ten, and a 2D drawing ("drafting"), in ten.
     `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user."""
     result = supervisor.run_job(_load(job, job_path))
     if not include_preview:

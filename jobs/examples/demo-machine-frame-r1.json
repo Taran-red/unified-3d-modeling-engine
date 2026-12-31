@@ -1,0 +1,756 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-machine-frame-r1",
+ "document_type": "welded_frame",
+ "units": "mm",
+ "description": "Welded base frame of a machine: a mitred top ring on four legs, rails, two braces, foot plates and gussets, with its cut list and drawing.",
+ "parameters": {
+  "w": 1200,
+  "d": 800,
+  "h": 850,
+  "t": 60,
+  "foot": 10,
+  "low": 160
+ },
+ "frame": {
+  "name": "Machine base frame",
+  "number": "MF-1200-01",
+  "material": {
+   "name": "S235JRH",
+   "density_kg_m3": 7850
+  }
+ },
+ "profiles": {
+  "tube": {
+   "shape": "box",
+   "width_mm": {
+    "param": "t"
+   },
+   "depth_mm": {
+    "param": "t"
+   },
+   "wall_mm": 4
+  },
+  "brace": {
+   "shape": "box",
+   "width_mm": 40,
+   "depth_mm": 40,
+   "wall_mm": 3
+  }
+ },
+ "members": [
+  {
+   "name": "Top front",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": {
+    "mitre": "Top left"
+   },
+   "end": {
+    "mitre": "Top right"
+   }
+  },
+  {
+   "name": "Top right",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": {
+    "mitre": "Top front"
+   },
+   "end": {
+    "mitre": "Top back"
+   }
+  },
+  {
+   "name": "Top back",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": {
+    "mitre": "Top right"
+   },
+   "end": {
+    "mitre": "Top left"
+   }
+  },
+  {
+   "name": "Top left",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": {
+    "mitre": "Top back"
+   },
+   "end": {
+    "mitre": "Top front"
+   }
+  },
+  {
+   "name": "Leg front left",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": "square",
+   "end": {
+    "against": "Top front"
+   }
+  },
+  {
+   "name": "Leg front right",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": "square",
+   "end": {
+    "against": "Top front"
+   }
+  },
+  {
+   "name": "Leg back right",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": "square",
+   "end": {
+    "against": "Top back"
+   }
+  },
+  {
+   "name": "Leg back left",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": "square",
+   "end": {
+    "against": "Top back"
+   }
+  },
+  {
+   "name": "Rail left",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "start": {
+    "against": "Leg front left"
+   },
+   "end": {
+    "against": "Leg back left"
+   }
+  },
+  {
+   "name": "Rail right",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "start": {
+    "against": "Leg front right"
+   },
+   "end": {
+    "against": "Leg back right"
+   }
+  },
+  {
+   "name": "Rail back",
+   "profile": "tube",
+   "from_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "start": {
+    "against": "Leg back left"
+   },
+   "end": {
+    "against": "Leg back right"
+   }
+  },
+  {
+   "name": "Middle top",
+   "profile": "tube",
+   "from_mm": [
+    0,
+    {
+     "expr": "-(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "to_mm": [
+    0,
+    {
+     "expr": "(d-t)/2"
+    },
+    {
+     "expr": "h-t/2"
+    }
+   ],
+   "start": {
+    "against": "Top front"
+   },
+   "end": {
+    "against": "Top back"
+   }
+  },
+  {
+   "name": "Brace left",
+   "profile": "brace",
+   "from_mm": [
+    {
+     "expr": "-(w-t)/2"
+    },
+    {
+     "expr": "(d-t)/2"
+    },
+    {
+     "expr": "h-t-250"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "-(w-t)/2+400"
+    },
+    {
+     "expr": "(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "start": {
+    "against": "Leg back left"
+   },
+   "end": {
+    "against": "Rail back"
+   }
+  },
+  {
+   "name": "Brace right",
+   "profile": "brace",
+   "from_mm": [
+    {
+     "expr": "(w-t)/2"
+    },
+    {
+     "expr": "(d-t)/2"
+    },
+    {
+     "expr": "h-t-250"
+    }
+   ],
+   "to_mm": [
+    {
+     "expr": "(w-t)/2-400"
+    },
+    {
+     "expr": "(d-t)/2"
+    },
+    {
+     "param": "low"
+    }
+   ],
+   "start": {
+    "against": "Leg back right"
+   },
+   "end": {
+    "against": "Rail back"
+   }
+  }
+ ],
+ "plates": [
+  {
+   "name": "Foot front left",
+   "thickness_mm": {
+    "param": "foot"
+   },
+   "at_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "faces": "z-",
+   "along": "x+",
+   "outline_mm": [
+    [
+     -50,
+     -50
+    ],
+    [
+     50,
+     -50
+    ],
+    [
+     50,
+     50
+    ],
+    [
+     -50,
+     50
+    ]
+   ],
+   "holes": [
+    {
+     "at_mm": [
+      37,
+      -37
+     ],
+     "diameter_mm": 9
+    }
+   ]
+  },
+  {
+   "name": "Foot front right",
+   "thickness_mm": {
+    "param": "foot"
+   },
+   "at_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "-1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "faces": "z-",
+   "along": "x+",
+   "outline_mm": [
+    [
+     -50,
+     -50
+    ],
+    [
+     50,
+     -50
+    ],
+    [
+     50,
+     50
+    ],
+    [
+     -50,
+     50
+    ]
+   ],
+   "holes": [
+    {
+     "at_mm": [
+      -37,
+      -37
+     ],
+     "diameter_mm": 9
+    }
+   ]
+  },
+  {
+   "name": "Foot back right",
+   "thickness_mm": {
+    "param": "foot"
+   },
+   "at_mm": [
+    {
+     "expr": "1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "faces": "z-",
+   "along": "x+",
+   "outline_mm": [
+    [
+     -50,
+     -50
+    ],
+    [
+     50,
+     -50
+    ],
+    [
+     50,
+     50
+    ],
+    [
+     -50,
+     50
+    ]
+   ],
+   "holes": [
+    {
+     "at_mm": [
+      -37,
+      37
+     ],
+     "diameter_mm": 9
+    }
+   ]
+  },
+  {
+   "name": "Foot back left",
+   "thickness_mm": {
+    "param": "foot"
+   },
+   "at_mm": [
+    {
+     "expr": "-1*(w-t)/2"
+    },
+    {
+     "expr": "1*(d-t)/2"
+    },
+    {
+     "param": "foot"
+    }
+   ],
+   "faces": "z-",
+   "along": "x+",
+   "outline_mm": [
+    [
+     -50,
+     -50
+    ],
+    [
+     50,
+     -50
+    ],
+    [
+     50,
+     50
+    ],
+    [
+     -50,
+     50
+    ]
+   ],
+   "holes": [
+    {
+     "at_mm": [
+      37,
+      37
+     ],
+     "diameter_mm": 9
+    }
+   ]
+  },
+  {
+   "name": "Gusset left",
+   "thickness_mm": 6,
+   "at_mm": [
+    {
+     "expr": "-1*(w/2-t)"
+    },
+    {
+     "expr": "-(d-t)/2-3"
+    },
+    {
+     "expr": "h-t"
+    }
+   ],
+   "faces": "y+",
+   "along": "x+",
+   "outline_mm": [
+    [
+     0,
+     0
+    ],
+    [
+     120,
+     0
+    ],
+    [
+     0,
+     120
+    ]
+   ]
+  },
+  {
+   "name": "Gusset right",
+   "thickness_mm": 6,
+   "at_mm": [
+    {
+     "expr": "1*(w/2-t)"
+    },
+    {
+     "expr": "-(d-t)/2+3"
+    },
+    {
+     "expr": "h-t"
+    }
+   ],
+   "faces": "y-",
+   "along": "x-",
+   "outline_mm": [
+    [
+     0,
+     0
+    ],
+    [
+     120,
+     0
+    ],
+    [
+     0,
+     120
+    ]
+   ]
+  }
+ ],
+ "outputs": {
+  "model": "machine-base-frame.step",
+  "drawing": {
+   "views": [
+    "front",
+    "top",
+    "right"
+   ],
+   "title_block": {
+    "drawn_by": "Unified 3D",
+    "date": "2026-12-31"
+   }
+  },
+  "dwg": true
+ },
+ "validation": {
+  "pieces": 20,
+  "size_mm": [
+   {
+    "expr": "w+40"
+   },
+   {
+    "expr": "d+40"
+   },
+   {
+    "param": "h"
+   }
+  ]
+ }
+}

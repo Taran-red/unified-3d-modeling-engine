@@ -78,6 +78,11 @@ printed numbers. For a model, `pidcheck.against_flow` follows the measured pipes
 `sidecar/elecdrawing.py` reads the finished sheets without either: it knows a symbol by its lines, joins wires only where they end on each other or cross at a dot, takes tags and pin numbers from the words beside them, and follows a wire number
 from sheet to sheet. `sidecar/eleccheck.py` then puts that circuit under power, presses its buttons, trips its relays and runs its timers, and looks at which phases reach which motor. The lists are compared with the drawing, both ways.
 
+## Welded frames
+`unified_3d_modeling_engine/framejob.py` works out the plane of every cut, refuses joints a straight cut can't make, and finds which bars are the same piece, turned or end for end but never mirrored. `sidecar/make_frame.py` makes each piece once and
+places its copies. `sidecar/check_frame.py` finds the cuts in its own way from the job, asks the solids for metal just inside and outside every face, compares volumes (for named steel sections with a second table), looks for clashes and loose
+bars, and measures the cut list on the finished pieces.
+
 ## Bent sheet metal
 `unified_3d_modeling_engine/sheetjob.py` works out where each wall ends beside its neighbours, the notches and the allowance of each bend, and refuses parts that can't be bent from one sheet. `sidecar/make_sheet.py` builds the bent solid and the
 flat pattern from that; `sidecar/bentsheet.py` draws the sheet. `sidecar/check_sheet.py` has its own folding: it carries points from the flat sheet to the bent part and back, looks for metal just inside every face, cut and bend and for none just

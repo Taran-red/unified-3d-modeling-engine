@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, draftjob, dwg, elecjob, flowjob, fluidjob, loops, partjob, pidasked, pipespecs, racklines, sheetjob, skill_index, stations
+from . import asmjob, draftjob, dwg, elecjob, flowjob, fluidjob, framejob, loops, partjob, pidasked, pipespecs, racklines, sheetjob, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -708,6 +708,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         return partjob.prepare(job)
     if isinstance(job, dict) and job.get("document_type") == "sheet_metal":
         return sheetjob.prepare(job)
+    if isinstance(job, dict) and job.get("document_type") == "welded_frame":
+        return framejob.prepare(job)
     if isinstance(job, dict) and job.get("document_type") == "assembly":
         return asmjob.prepare(job)
     if isinstance(job, dict) and job.get("document_type") == "flow_diagram":
@@ -772,7 +774,7 @@ def report(job, show_expanded=False) -> dict:
         if not problems and (said := kind.warnings(expanded)):
             out["warnings"] = said
         return out
-    if expanded is not None and job.get("document_type") not in ("part", "assembly", "drafting", "sheet_metal") and loops.has_loops(job):
+    if expanded is not None and job.get("document_type") not in ("part", "assembly", "drafting", "sheet_metal", "welded_frame") and loops.has_loops(job):
         out["features_after_expansion"] = len(expanded["features"])
         if show_expanded:
             out["expanded_features"] = expanded["features"]
