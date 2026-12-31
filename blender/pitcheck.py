@@ -151,6 +151,10 @@ def plan_names(wholes, place):
         if w["kind"] == "Loading dock":  # c_docks() checks that its description says what the job does
             size, word = float((re.findall(r"Floor (\d+) mm above the yard", w["says"] or "") or [0])[0]), "above yard"
         name = " ".join((w["name"] or w["kind"]).split())[:40]
+        if w["kind"] == "Pallet racking":  # c_racking() counts them and compares its description
+            out[w["guid"]] = {"text": f"{name}, {(re.findall(r'(\d+) pallet places', w['says'] or '') or ['no'])[0]} pallet places",
+                              "seen": np.array([[ring[0], ring[1], ring[2]], [ring[0], ring[2], ring[3]]], float), "wanted": True}
+            continue
         if w["kind"] == "Platform":  # its parts are its deck
             high = "±0.000" if abs(top) < 0.5 else ("+" if top > 0 else "-") + f"{abs(top) / 1000:.3f}"
             out[w["guid"]] = {"text": f"{name}, {x1 - x0:.0f} x {y1 - y0:.0f}, top {high}", "seen": np.array([[ring[0], ring[1], ring[2]], [ring[0], ring[2], ring[3]]], float), "wanted": True}

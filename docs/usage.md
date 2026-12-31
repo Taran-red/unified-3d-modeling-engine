@@ -355,6 +355,24 @@ files in [samples/](../samples)).
 - **Sizes only**: nobody has calculated whether the steel, deck or railing holds, or is braced enough. The sections come from you.
 - Examples: `jobs/examples/demo-platform-r1.json`, and `demo-platform-r2.json` worked out under loads.
 
+### Pallet racking
+```json
+{"op": "pallet_racking", "name": "RK-1", "container": "$ground", "at_mm": [34100, 6500], "direction_deg": 90, "rows": ["single", "double", "double", "single"], "bays": 6, "bay_mm": 2700,
+ "aisle_mm": 2900, "levels_mm": [1700, 3400, 5100], "pallet": {"width_mm": 800, "depth_mm": 1200, "height_mm": 1450}, "truck": "reach", "lift_mm": 5500, "tunnels": [{"bay": 4, "height_mm": 3000}]}
+```
+- One step makes the frames with their bracing and foot plates, the pairs of beams, and the spacers of double rows. `at_mm` is the outer corner of the first frame; the rows run along `direction_deg` and
+  the next ones lie to the left of it, with an aisle between each two. `levels_mm` are the tops of the beams; pallets stand on the floor too unless `floor` is false.
+- **How many pallets** fit is worked out from the sizes, written on the plan beside the racking's name, and counted again by the check in the finished file.
+- **Room round a pallet** depends on the `truck` (`counterbalance`, `reach`, `turret_man_up`, `turret_man_down`) and on the height, by the
+  [published clearances of EN 15620](https://www.mecalux.com/warehouse-manual/warehouse-design/forklift-aisle-width). A level that leaves too little is refused with the height that would do. With `lift_mm`
+  the top level has to lie 200 mm lower than the truck lifts.
+- **The aisle** is measured between the pallets, which stand 50 mm out of the frames. It is refused when it is less than the load and 600 mm (turret trucks aside). What a truck really needs is in its
+  maker's data, and that is nearly always more.
+- **What has to stay free** is every pallet place, the aisles, the tunnels (`tunnels`: a bay to drive through across all rows) and `clear_above_mm` over the highest loads (500 unless given). A column, pipe or
+  beam in any of them fails the `pallet_racking` check by name. Sprinklers often need more room above, and sprinklers in the racking aren't laid out: ask the fire engineer.
+- **Sizes only**: beams, uprights and the floor under them aren't calculated. The racking's maker does that, and gives the load signs.
+- Example: `jobs/examples/demo-racking-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}

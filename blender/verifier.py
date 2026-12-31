@@ -1952,6 +1952,44 @@ def c_platforms():
                           "note": "sizes only: strength and stability were not calculated"}
 
 
+def c_racking():
+    """Pallet racking as the job describes it: every frame, pair of beams and spacer, the published room round every pallet, aisles as wide as asked, the number of places the
+    model itself has room for, and nothing else in a pallet's place, an aisle, a tunnel or the room above the loads."""
+    import gatecheck as gc
+    import rackingcheck as rk
+    rows, problems = [], []
+    for f, el in built("pallet_racking"):
+        local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
+        want = {"rows": f["rows"], "bays": round(value(f, "bays")), "bay": value(f, "bay_mm"), "aisle": value(f, "aisle_mm"), "levels": [float(res.value(z)) for z in f["levels_mm"]],
+                "pallet": tuple(value(f["pallet"], k) for k in ("width_mm", "depth_mm", "height_mm")), "truck": f.get("truck", "reach"), "floor": f.get("floor", True),
+                "per_bay": round(value(f, "per_bay")) or None, "frame_depth": value(f, "frame_depth_mm", 1100), "back_gap": value(f, "back_gap_mm", 200), "beam": value(f, "beam_mm", 120),
+                "above": value(f, "above_mm", 500), "clear_above": value(f, "clear_above_mm", 500), "tunnels": [{"bay": round(value(t, "bay")), "height": value(t, "height_mm")} for t in f.get("tunnels", [])]}
+        shapes = [scene()["mesh"][e.id()] for e in parts]
+        m = rk.measure([{"name": e.Name, "class": e.is_a(), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], want)
+        said, free, mine = m.pop("problems"), m.pop("free"), {e.id() for e in parts}
+        if f"{m['places']} pallet places" not in (el.Description or ""):
+            said.append(f"it says {el.Description!r}, there is room for {m['places']} pallets")
+        if "lift_mm" in f and want["levels"][-1] > value(f, "lift_mm") - 200 + 0.5:
+            said.append(f"its top level is {want['levels'][-1]:.0f} mm up, a truck that lifts {value(f, 'lift_mm'):.0f} serves {value(f, 'lift_mm') - 200:.0f}")
+        if "material" in f:
+            said += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        said += run_into(parts, parts)
+        low, high = np.array([a for _, a, _ in free], float), np.array([b for _, _, b in free], float)
+        where = {"load": "stands where a pallet goes", "aisle": "stands in an aisle", "tunnel": "stands in a tunnel", "above": f"is less than {want['clear_above']:.0f} mm above the highest loads"}
+        for i, (v_, t_) in scene()["mesh"].items():
+            if i in mine or not len(v_):
+                continue
+            v_ = local(v_)
+            near = np.flatnonzero(((v_.min(0) < high - 1) & (v_.max(0) > low + 1)).all(1))
+            for kind in where:
+                if any(free[n][0] == kind and gc.blocked([free[n][1:]], v_, t_) for n in near):
+                    said.append(f"{ifc.by_id(i).Name or ifc.by_id(i).is_a()} {where[kind]}")
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"racking": f["name"], **m})
+    return not problems, {"racking": rows, "problems": problems[:12], "found": len(problems),
+                          "note": "sizes and published clearances only: strength, floor load and sprinklers were not calculated; the aisle is the job's, check it with the truck's maker"}
+
+
 def c_pipe_racks():
     """Each pipe rack as the job describes it: every column, base plate, beam, stringer and brace where the job's sizes put it, nothing missing, nothing extra,
     and no two running into each other. What is free under its lowest beam is told; strength isn't looked at."""
@@ -2069,7 +2107,7 @@ def c_ramp_plans():
 
 
 def dug_or_bunded():
-    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock", "Platform") and storey_of(e) and any(p.is_a("IfcWall") or p.ObjectType == "Deck" for p in ue.get_parts(e))]
+    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock", "Platform", "Pallet racking") and storey_of(e) and any(p.is_a("IfcWall") or p.ObjectType in ("Deck", "Rack frame") for p in ue.get_parts(e))]
 
 
 def c_pit_names():
@@ -2083,7 +2121,7 @@ def c_pit_names():
     for plan in sheets["plans"]:
         mine = [e for e in dug_or_bunded() if storey_of(e).GlobalId == plan["storey"]]
         want = pc.plan_names([{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": placement_mm(e)[:2, 0],
-                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.ObjectType == "Deck" or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
+                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.ObjectType in ("Deck", "Rack frame") or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
         for g, w in want.items():
             if sheets["scale"] > 200:
                 w["wanted"] = False
@@ -3448,7 +3486,7 @@ try:
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("vessel", "vessels", c_vessels), ("equipment", "equipment_shapes", c_equipment_shapes), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("pallet_racking", "pallet_racking", c_racking), ("vessel", "vessels", c_vessels), ("equipment", "equipment_shapes", c_equipment_shapes), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)

@@ -237,6 +237,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_equipment(f, parameters)
         elif f["op"] == "platform":
             return _unbuildable_platform(f, parameters)
+        elif f["op"] == "pallet_racking":
+            return _unbuildable_racking(f, parameters)
         elif f["op"] == "hall_cladding":
             return _unbuildable_cladding(f, parameters, hall)
         elif f["op"] == "footing":
@@ -375,6 +377,28 @@ def _unbuildable_equipment(f, parameters):
     except ValueError:
         if not any(unknown):
             raise
+    return None
+
+
+def _unbuildable_racking(f, parameters):
+    """Why a pallet_racking step can't work, or None."""
+    n = lambda v: _number(v, parameters)  # noqa: E731
+    if len(f["rows"]) > 1 and "aisle_mm" not in f:
+        return "with more than one row it needs aisle_mm, the way between them"
+    more = {k: n(f[k + "_mm"]) for k in ("frame_depth", "back_gap", "beam", "above", "lift") if k + "_mm" in f}
+    whole = {"bays": n(f["bays"]), **({"per_bay": n(f["per_bay"])} if "per_bay" in f else {})}
+    tunnels = [{"bay": n(t["bay"]), "height": n(t["height_mm"])} for t in f.get("tunnels", [])]
+    levels, load = [n(z) for z in f["levels_mm"]], [n(f["pallet"][k]) for k in ("width_mm", "depth_mm", "height_mm")]
+    bay, aisle, free = n(f["bay_mm"]), n(f.get("aisle_mm", 0)), n(f.get("clear_above_mm", 500))
+    if None in [*more.values(), *whole.values(), *(v for t in tunnels for v in t.values()), *levels, *load, bay, aisle, free]:
+        return None
+    for what, v in (*whole.items(), *(("a tunnel's bay", t["bay"]) for t in tunnels)):
+        if v != int(v) or not 1 <= v <= 500:
+            return f"{what} is a whole number from 1 to 500, not {v:g}"
+    if free < 457:  # 18 inches, the least below sprinklers: https://www.osha.gov/laws-regs/standardinterpretations/2008-09-29
+        return f"clear_above_mm is {free:g}: 457 mm is the least that has to stay free above stored goods"
+    _shapes("racking").layout(f["rows"], int(whole.pop("bays")), bay, aisle, levels, tuple(load), truck=f.get("truck", "reach"), floor=f.get("floor", True), **{k: int(v) for k, v in whole.items()},
+                              tunnels=[{**t, "bay": int(t["bay"])} for t in tunnels], **more)
     return None
 
 
@@ -980,7 +1004,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

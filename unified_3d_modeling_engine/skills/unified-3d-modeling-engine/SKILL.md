@@ -283,6 +283,11 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   railing, toe plates and ladders; don't add `railing`s for the deck. Give it a storey at deck level (`base_mm` is then negative). A stair to it is a `stair` with two `railing`s, and an opening at its
   top; a walkway that joins needs an opening on both. Keep 0.9 m free outside a ladder. The sections are the engineer's, and which country's rules apply to ladders and cages is the owner's to say;
   if you guess, say so. Example: `jobs/examples/demo-platform-r1.json`.
+- **Pallet racking**: `{"op": "pallet_racking", "name": "RK-1", "container": "$ground", "at_mm": [34100, 6500], "direction_deg": 90, "rows": ["single", "double", "single"], "bays": 6, "bay_mm": 2700,
+  "aisle_mm": 2900, "levels_mm": [1700, 3400, 5100], "pallet": {"width_mm": 800, "depth_mm": 1200, "height_mm": 1450}, "truck": "reach"}` lays out a whole block and counts its pallet places. Work out how many
+  rows fit before you write it: a single row takes 1100 mm, a double one 2400, an aisle its width and 100 more. A level needs the load, the beam (120) and 75 to 150 mm on top of the one below. Leave room at the rows'
+  ends for the truck to turn, `tunnels` where people have to get out, and keep columns, pipes and low beams out of the aisles: the check names what stands there. Ask for the truck's aisle and lift, the
+  heaviest load and what the sprinklers need above it; if you guess, say so. Nothing is calculated for strength. Example: `jobs/examples/demo-racking-r1.json`.
 - **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
   "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` (and `instruments.csv` when pipes have `gauges`) and all as sheets. Use
   the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.

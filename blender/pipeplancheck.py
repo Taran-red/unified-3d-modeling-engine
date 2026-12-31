@@ -144,7 +144,11 @@ def outline_problems(rings, meshes, lo, hi, place, cap=closed):
         problems.append(f"its dashed outline misses {(_off(outside, p, q) > NEAR).sum() / len(seen):.0%} of it")
     points, square = along(rings)
     one, two = (_covered(points + s * square * NEAR, tri, z, lo, hi) for s in (-1, 1))
-    wrong = float((one == two).mean())  # an outline has the pipe on one side and nothing on the other
+    odd = np.flatnonzero(one == two)  # an outline has the pipe on one side and nothing on the other
+    if len(odd):  # unless that is a sheet thinner than NEAR: then its edge has to be found between the two
+        across = [one[odd], *(_covered(points[odd] + s * square[odd] * NEAR, tri, z, lo, hi) for k in (0.5, 0.25, 0.12, 0.06, 0.03, 0.01) for s in (-k, k))]
+        odd = odd[np.all(across, axis=0) | ~np.any(across, axis=0)]
+    wrong = len(odd) / len(points)
     if wrong > 0.05:
         problems.append(f"{wrong:.0%} of its dashed outline is in the wrong place")
     return problems

@@ -2243,6 +2243,174 @@
           "additionalProperties": false
         },
         {
+          "description": "Pallet racking (IfcElementAssembly): rows of frames, pairs of beams and spacers with aisles between them, tunnels to drive through, and the number of pallet places. Refused when the loads, the truck and the published clearances (EN 15620) don't fit. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "pallet_racking"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The outer corner of the first frame of the first row, on its right side."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "The way the rows run: 0 = +X (default), 90 = +Y. The next rows lie to the left of that."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The floor it stands on above the storey (default 0)."
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 60,
+              "items": {
+                "enum": [
+                  "single",
+                  "double"
+                ]
+              },
+              "description": "From right to left, an aisle between each two: double is two rows back to back. A usual hall is single, double, double, single."
+            },
+            "bays": {
+              "$ref": "#/$defs/num",
+              "description": "How many bays a row has."
+            },
+            "bay_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two uprights: 2700 for three EUR pallets, 1800 for two."
+            },
+            "aisle_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the pallets on either side: what the truck's maker asks for; often 2700 to 3000 for a reach truck, 3500 to 4000 for a counterbalance, 1600 to 1900 for a turret truck. Needed with two rows or more."
+            },
+            "levels_mm": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "The tops of the beams above the floor, from the lowest up."
+            },
+            "pallet": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width_mm",
+                "depth_mm",
+                "height_mm"
+              ],
+              "description": "The pallet with its load.",
+              "properties": {
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Along the row: 800 for a EUR pallet stored the usual way."
+                },
+                "depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Into the rack: 1200 for a EUR pallet."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Pallet and load together."
+                }
+              }
+            },
+            "per_bay": {
+              "$ref": "#/$defs/num",
+              "description": "Pallets side by side (default: as many as fit)."
+            },
+            "truck": {
+              "enum": [
+                "counterbalance",
+                "reach",
+                "turret_man_up",
+                "turret_man_down"
+              ],
+              "description": "Decides the room beside and above every pallet (default reach)."
+            },
+            "lift_mm": {
+              "$ref": "#/$defs/num",
+              "description": "How high the truck lifts: the top level has to be 200 mm lower."
+            },
+            "frame_depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Default 1100, for pallets 1200 deep."
+            },
+            "back_gap_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the frames of a double row (default 200)."
+            },
+            "beam_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Depth of the beams (default 120)."
+            },
+            "above_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The frames above the top level (default 500)."
+            },
+            "clear_above_mm": {
+              "$ref": "#/$defs/num",
+              "description": "What has to stay free above the highest loads (default 500, at least 457): sprinklers often need more, ask the fire engineer."
+            },
+            "floor": {
+              "type": "boolean",
+              "description": "Pallets on the floor too (default true)."
+            },
+            "tunnels": {
+              "type": "array",
+              "maxItems": 20,
+              "description": "Bays to drive or walk through, across all rows.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bay",
+                  "height_mm"
+                ],
+                "properties": {
+                  "bay": {
+                    "$ref": "#/$defs/num",
+                    "description": "Which bay, 1 is the first."
+                  },
+                  "height_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "What has to be free below the beams there."
+                  }
+                }
+              }
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of all its parts, e.g. S355."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm",
+            "rows",
+            "bays",
+            "bay_mm",
+            "levels_mm",
+            "pallet"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A tank, vessel or silo from its sizes (one IfcTank): shell, ends, flanged nozzles that pipes can start from or end at, and legs, a skirt or saddles. Sizes only: nothing is calculated for pressure or strength.",
           "properties": {
             "op": {
