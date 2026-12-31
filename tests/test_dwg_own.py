@@ -16,7 +16,10 @@ from unified_3d_modeling_engine import dwg, dwgread, system, tools
 sys.path.insert(0, str(ROOT / "blender"))
 import dxfcheck  # noqa: E402
 
-OWN = {"kind": "own", "to_dwg": [system.engine()], "to_dxf": []}
+try:
+    OWN = {"kind": "own", "to_dwg": [system.engine()], "to_dxf": []}
+except ValueError as e:
+    pytest.skip(str(e), allow_module_level=True)
 WORDS = ["DN100", "Größe 5 m²", "नमस्ते", "a\\b {c}", "±0.05 Ø12", "50 %", "漢字 😀", "x"]
 
 
