@@ -1,0 +1,105 @@
+"""DXF files to change in the tests: written by ezdxf, then roughened to look like other programs' (padded codes, CRLF, comments)."""
+import io
+import re
+
+import ezdxf
+
+VERSIONS = ("R12", "R2000", "R2007", "R2018")
+
+
+def base(version="R2010", rough=False):
+    """A small plan with one of everything the changes work on. Returns (bytes, {name: handle})."""
+    doc = ezdxf.new(version, setup=True)
+    r12 = version == "R12"
+    for name, colour in (("Walls", 7), ("Doors", 3), ("Text", 2), ("Fill", 8), ("Sizes", 4), ("Räume", 5)):
+        doc.layers.add(name, color=colour)
+    b = doc.blocks.new("Door 900", base_point=(0, 0))
+    b.add_line((0, 0), (0, 900), dxfattribs={"layer": "0"})
+    b.add_arc((0, 0), 900, 0, 90, dxfattribs={"layer": "Doors"})
+    b.add_attdef("NUMBER", (300, 300), "D?", height=150, dxfattribs={"layer": "Text"})
+    t = doc.blocks.new("Title")
+    t.add_line((0, 0), (180, 0))
+    t.add_attdef("REV", (10, 5), "A", height=3)
+    t.add_attdef("DATE", (60, 5), "", height=3)
+    m, h = doc.modelspace(), {}
+
+    def on(layer, **more):
+        return {"layer": layer, **more}
+    h["wall"] = m.add_line((0, 0), (6000, 0), on("Walls")).dxf.handle
+    h["column"] = m.add_circle((3000, 2000), 200, on("Walls")).dxf.handle
+    h["bend"] = m.add_arc((6000, 2000), 1000, 270, 90, dxfattribs=on("Walls")).dxf.handle
+    h["name"] = m.add_text("Workshop %%c40", height=250, dxfattribs=on("Text")).set_placement((3000, 3000), align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER).dxf.handle
+    h["old"] = m.add_polyline2d([(0, 5000, 0.5), (1000, 5000, 0), (1000, 6000, 0)], format="xyb", dxfattribs=on("Walls")).dxf.handle
+    ins = m.add_blockref("Door 900", (1000, 0), on("Doors", rotation=90))
+    ins.add_auto_attribs({"NUMBER": "D1"})
+    h["door"] = ins.dxf.handle
+    ins = m.add_blockref("Door 900", (4000, 0), on("Doors"))
+    ins.add_auto_attribs({"NUMBER": "D2"})
+    h["door2"] = ins.dxf.handle
+    h["patch"] = m.add_solid([(0, 0), (100, 0), (0, 100), (100, 100)], on("Fill")).dxf.handle
+    h["dot"] = m.add_point((50, 50), on("Fill")).dxf.handle
+    p = doc.layout("Layout1") if not r12 else doc.layout("Layout1")
+    ins = p.add_blockref("Title", (10, 10), on("0"))
+    ins.add_auto_attribs({"REV": "A", "DATE": "2026-01-01"})
+    h["title"] = ins.dxf.handle
+    dim = m.add_linear_dim(base=(0, -800), p1=(0, 0), p2=(6000, 0), dimstyle="EZDXF" if "EZDXF" in doc.dimstyles else "Standard", override={"dimtxt": 200}, dxfattribs=on("Sizes"))
+    dim.render()
+    h["size"] = dim.dimension.dxf.handle
+    if not r12:
+        room = m.add_lwpolyline([(0, 0, 0), (6000, 0, 0), (6000, 1000, 1), (6000, 3000, 0), (6000, 4000, 0), (0, 4000, 0)], format="xyb", close=True, dxfattribs=on("Walls"))
+        h["room"] = room.dxf.handle
+        h["mirrored"] = m.add_lwpolyline([(-7000, 0), (-8000, 0), (-8000, 500)], dxfattribs=on("Walls", extrusion=(0, 0, -1))).dxf.handle
+        hatch = m.add_hatch(color=8, dxfattribs=on("Fill"))
+        hatch.set_pattern_fill("ANSI31", scale=20)
+        path = hatch.paths.add_polyline_path([(2000, 500), (2600, 500, 0.3), (2600, 900), (2000, 900)], is_closed=True)
+        outline = m.add_lwpolyline([(2000, 500), (2600, 500, 0, 0, 0.3), (2600, 900), (2000, 900)], close=True, dxfattribs=on("Fill"))
+        hatch.associate(path, [outline])
+        h["hatch"], h["outline"] = hatch.dxf.handle, outline.dxf.handle
+        edges = m.add_hatch(color=1, dxfattribs=on("Fill"))
+        e = edges.paths.add_edge_path()
+        e.add_line((0, 8000), (1000, 8000))
+        e.add_arc((1000, 8500), 500, 270, 90, ccw=True)
+        e.add_line((1000, 9000), (0, 9000))
+        e.add_arc((0, 8500), 500, 270, 90, ccw=False)
+        h["edges"] = edges.dxf.handle
+        h["note"] = m.add_mtext(r"{\fArial|b0|i0;Paint \C1;shop}\PLevel 2 of the\~north \S1/2; hall", on("Text", char_height=200, insert=(500, 3500), width=3000)).dxf.handle
+        h["oval"] = m.add_ellipse((8000, 0), major_axis=(500, 100), ratio=0.4, start_param=0, end_param=4, dxfattribs=on("Walls")).dxf.handle
+        h["curve"] = m.add_open_spline([(9000, 0), (9500, 400), (10000, -400), (10500, 0)], dxfattribs=on("Räume")).dxf.handle
+        h["arrow"] = m.add_leader([(100, 100), (300, 300), (500, 300)], dxfattribs=on("Text")).dxf.handle
+        doc.groups.new("walls").extend([m.query("LINE").first, m.query("CIRCLE").first])
+        doc.appids.add("OTHER_CAD")
+        doc.entitydb[h["column"]].set_xdata("OTHER_CAD", [(1000, "steel"), (1011, (3000.0, 2000.0, 0.0)), (1010, (1.0, 2.0, 0.0))])
+    s = io.StringIO()
+    doc.write(s)
+    data = s.getvalue().encode("utf-8" if doc.dxfversion >= "AC1021" else "cp1252", errors="dxfreplace")
+    return (roughen(data) if rough else data), h
+
+
+def roughen(data):
+    """The same drawing as another program would write it."""
+    lines = data.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    out = [b"999", b"made by another program"]
+    for code, value in zip(lines[::2], lines[1::2]):
+        value = re.sub(rb"^(-?\d+\.\d+?)0*$", rb"\1", value) if 10 <= int(code) < 60 else value
+        out += [code.strip().rjust(3), value]
+    return b"\r\n".join(out) + b"\r\n"
+
+
+def load(data):
+    from ezdxf import recover
+    doc, auditor = recover.read(io.BytesIO(data))
+    assert not auditor.errors, [e.message for e in auditor.errors][:5]
+    return doc
+
+
+def records(data):
+    """Everything between one code 0 and the next, as bytes."""
+    lines, out = data.split(b"\n"), []
+    for code, value in zip(lines[::2], lines[1::2]):
+        if code.strip() == b"0":
+            out.append([])
+        if out:
+            out[-1].append(code + b"\n" + value)
+    return [b"\n".join(r) for r in out]

@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from jsonschema import Draft202012Validator
 
-from . import asmjob, dwg, elecjob, flowjob, fluidjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
+from . import asmjob, draftjob, dwg, elecjob, flowjob, fluidjob, loops, partjob, pidasked, pipespecs, racklines, skill_index, stations
 from .state import ROOT
 
 PREDEFINED = {"project", "site", "building", "body"}
@@ -714,6 +714,8 @@ def prepare(job) -> tuple[dict | None, list[str]]:
         return elecjob.prepare(job)
     if isinstance(job, dict) and job.get("document_type") == "fluid_power_diagram":
         return fluidjob.prepare(job)
+    if isinstance(job, dict) and job.get("document_type") == "drafting":
+        return draftjob.prepare(job)
     problems = _schema_problems(job)
     if problems:
         return None, problems
@@ -768,7 +770,7 @@ def report(job, show_expanded=False) -> dict:
         if not problems and (said := kind.warnings(expanded)):
             out["warnings"] = said
         return out
-    if expanded is not None and job.get("document_type") not in ("part", "assembly") and loops.has_loops(job):
+    if expanded is not None and job.get("document_type") not in ("part", "assembly", "drafting") and loops.has_loops(job):
         out["features_after_expansion"] = len(expanded["features"])
         if show_expanded:
             out["expanded_features"] = expanded["features"]

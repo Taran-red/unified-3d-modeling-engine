@@ -1,0 +1,2282 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "2D drafting job",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema_version",
+  "job_id",
+  "document_type",
+  "description",
+  "features",
+  "outputs"
+ ],
+ "properties": {
+  "schema_version": {
+   "const": 1
+  },
+  "job_id": {
+   "type": "string",
+   "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+  },
+  "document_type": {
+   "const": "drafting"
+  },
+  "description": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 600
+  },
+  "units": {
+   "enum": [
+    "mm",
+    "cm",
+    "m",
+    "in",
+    "ft"
+   ],
+   "description": "What 1 stands for in a new drawing. A base file keeps its own."
+  },
+  "dependencies": {
+   "type": "object",
+   "maxProperties": 1,
+   "propertyNames": {
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+   },
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "const": "dxf"
+     },
+     "path": {
+      "type": "string",
+      "minLength": 1
+     },
+     "job": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "oneOf": [
+     {
+      "required": [
+       "path"
+      ]
+     },
+     {
+      "required": [
+       "job"
+      ]
+     }
+    ]
+   }
+  },
+  "base": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+   "description": "The dependency to change. Everything the job doesn't name stays as it is, byte for byte."
+  },
+  "layers": {
+   "type": "array",
+   "maxItems": 500,
+   "description": "New layers.",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+     },
+     "color": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255,
+      "description": "AutoCAD colour number: 1 red, 2 yellow, 3 green, 4 cyan, 5 blue, 6 magenta, 7 black or white, 8 grey."
+     },
+     "linetype": {
+      "enum": [
+       "CONTINUOUS",
+       "CENTER",
+       "DASHED",
+       "HIDDEN",
+       "PHANTOM",
+       "DOT"
+      ],
+      "description": "In a base file only CONTINUOUS or one it has."
+     },
+     "lineweight_mm": {
+      "enum": [
+       0.05,
+       0.09,
+       0.13,
+       0.15,
+       0.18,
+       0.2,
+       0.25,
+       0.3,
+       0.35,
+       0.4,
+       0.5,
+       0.53,
+       0.6,
+       0.7,
+       0.8,
+       0.9,
+       1.0,
+       1.4,
+       2.0
+      ]
+     }
+    }
+   }
+  },
+  "blocks": {
+   "type": "array",
+   "maxItems": 500,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "features"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+     },
+     "features": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+       "oneOf": [
+        {
+         "$ref": "#/$defs/block_line"
+        },
+        {
+         "$ref": "#/$defs/block_polyline"
+        },
+        {
+         "$ref": "#/$defs/block_circle"
+        },
+        {
+         "$ref": "#/$defs/block_arc"
+        },
+        {
+         "$ref": "#/$defs/block_text"
+        },
+        {
+         "$ref": "#/$defs/block_hatch"
+        },
+        {
+         "$ref": "#/$defs/block_insert"
+        }
+       ]
+      }
+     },
+     "attributes": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "tag",
+        "at",
+        "height"
+       ],
+       "properties": {
+        "tag": {
+         "type": "string",
+         "pattern": "^[A-Z0-9_-]{1,64}$"
+        },
+        "at": {
+         "type": "array",
+         "items": {
+          "type": "number",
+          "minimum": -1000000000.0,
+          "maximum": 1000000000.0
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "height": {
+         "type": "number",
+         "exclusiveMinimum": 0,
+         "maximum": 1000000000.0
+        },
+        "layer": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255,
+         "description": "Its layer: one of `layers`, one that the base file has, or 0."
+        },
+        "text": {
+         "type": "string",
+         "maxLength": 250,
+         "description": "What it says when an insert doesn't give it."
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "features": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 20000,
+   "items": {
+    "oneOf": [
+     {
+      "$ref": "#/$defs/line"
+     },
+     {
+      "$ref": "#/$defs/polyline"
+     },
+     {
+      "$ref": "#/$defs/circle"
+     },
+     {
+      "$ref": "#/$defs/arc"
+     },
+     {
+      "$ref": "#/$defs/text"
+     },
+     {
+      "$ref": "#/$defs/hatch"
+     },
+     {
+      "$ref": "#/$defs/dimension"
+     },
+     {
+      "$ref": "#/$defs/insert"
+     },
+     {
+      "$ref": "#/$defs/move"
+     },
+     {
+      "$ref": "#/$defs/copy"
+     },
+     {
+      "$ref": "#/$defs/rotate"
+     },
+     {
+      "$ref": "#/$defs/delete"
+     },
+     {
+      "$ref": "#/$defs/change_layer"
+     },
+     {
+      "$ref": "#/$defs/replace_text"
+     },
+     {
+      "$ref": "#/$defs/set_attribute"
+     },
+     {
+      "$ref": "#/$defs/rename_layer"
+     }
+    ]
+   }
+  },
+  "outputs": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "model"
+   ],
+   "properties": {
+    "model": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.-]{0,100}\\.dxf$",
+     "description": "The DXF file's name."
+    },
+    "dwg": {
+     "type": "boolean",
+     "description": "The same as DWG, through a converter that the user has installed."
+    }
+   }
+  }
+ },
+ "$defs": {
+  "line": {
+   "type": "object",
+   "description": "A straight line.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "line"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "to": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "from",
+    "to"
+   ]
+  },
+  "polyline": {
+   "type": "object",
+   "description": "Lines and arcs joined end to end.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "polyline"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number",
+       "minimum": -1000000000.0,
+       "maximum": 1000000000.0
+      },
+      "minItems": 2,
+      "maxItems": 3
+     },
+     "minItems": 2,
+     "maxItems": 5000,
+     "description": "[x, y] or [x, y, bulge]; the bulge bends the piece that starts there: the tangent of a quarter of its angle, 1 for a half circle, above 0 anticlockwise."
+    },
+    "closed": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "points"
+   ]
+  },
+  "circle": {
+   "type": "object",
+   "description": "A circle.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "circle"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "center": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "radius": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "center",
+    "radius"
+   ]
+  },
+  "arc": {
+   "type": "object",
+   "description": "An arc, anticlockwise from from_deg to to_deg; 0 is to the right.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "arc"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "center": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "radius": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    },
+    "from_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    },
+    "to_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "center",
+    "radius",
+    "from_deg",
+    "to_deg"
+   ]
+  },
+  "text": {
+   "type": "object",
+   "description": "One line of text.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "text"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "at": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 250,
+     "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+    },
+    "height": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0,
+     "description": "Height of its capitals, in the drawing's units."
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right",
+      "middle_left",
+      "middle_center",
+      "middle_right"
+     ],
+     "description": "What stands at `at`; left without it."
+    },
+    "rotate_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "at",
+    "text",
+    "height"
+   ]
+  },
+  "hatch": {
+   "type": "object",
+   "description": "A filled or hatched area.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "hatch"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number",
+       "minimum": -1000000000.0,
+       "maximum": 1000000000.0
+      },
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "minItems": 3,
+     "maxItems": 2000
+    },
+    "pattern": {
+     "enum": [
+      "SOLID",
+      "ANSI31",
+      "ANSI32",
+      "ANSI37",
+      "AR-CONC",
+      "EARTH",
+      "NET",
+      "BRICK"
+     ],
+     "description": "SOLID without it."
+    },
+    "scale": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "points"
+   ]
+  },
+  "dimension": {
+   "type": "object",
+   "description": "A dimension with the measured length. Only in a new drawing.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "dimension"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "to": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "line_at": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "A point that the dimension line goes through."
+    },
+    "direction": {
+     "enum": [
+      "horizontal",
+      "vertical",
+      "aligned"
+     ]
+    },
+    "text_height": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    },
+    "decimals": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 4
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "from",
+    "to",
+    "line_at",
+    "direction",
+    "text_height"
+   ]
+  },
+  "insert": {
+   "type": "object",
+   "description": "A block put into the drawing.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "insert"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "block": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255
+    },
+    "at": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "rotate_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    },
+    "scale": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    },
+    "attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "maxLength": 250
+     }
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "layer",
+    "block",
+    "at"
+   ]
+  },
+  "move": {
+   "type": "object",
+   "description": "Moves things.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "move"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "by": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "by",
+    "expect"
+   ]
+  },
+  "copy": {
+   "type": "object",
+   "description": "Copies things, each copy `by` further than the last.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "copy"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "by": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "times": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "by",
+    "expect"
+   ]
+  },
+  "rotate": {
+   "type": "object",
+   "description": "Turns things anticlockwise.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "rotate"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "about": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "angle_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "about",
+    "angle_deg",
+    "expect"
+   ]
+  },
+  "delete": {
+   "type": "object",
+   "description": "Takes things out.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "delete"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "expect"
+   ]
+  },
+  "change_layer": {
+   "type": "object",
+   "description": "Puts things on another layer.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "change_layer"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "layer",
+    "expect"
+   ]
+  },
+  "replace_text": {
+   "type": "object",
+   "description": "Changes words in TEXT and MTEXT.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "replace_text"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "find": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255
+    },
+    "replace": {
+     "type": "string",
+     "maxLength": 250,
+     "pattern": "^[^\\r\\n]*$"
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "find",
+    "replace",
+    "expect"
+   ]
+  },
+  "set_attribute": {
+   "type": "object",
+   "description": "Changes what an attribute of a block says (a door's number, a title block's revision).",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "set_attribute"
+    },
+    "select": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "description": "What the change is for: everything that fits all that is said here.",
+     "properties": {
+      "layer": {
+       "description": "On this layer, or one of these.",
+       "oneOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 255
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "type": {
+       "description": "Of this DXF type.",
+       "oneOf": [
+        {
+         "enum": [
+          "LINE",
+          "LWPOLYLINE",
+          "POLYLINE",
+          "CIRCLE",
+          "ARC",
+          "ELLIPSE",
+          "SPLINE",
+          "TEXT",
+          "MTEXT",
+          "INSERT",
+          "HATCH",
+          "DIMENSION",
+          "POINT",
+          "SOLID",
+          "LEADER"
+         ]
+        },
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "LINE",
+           "LWPOLYLINE",
+           "POLYLINE",
+           "CIRCLE",
+           "ARC",
+           "ELLIPSE",
+           "SPLINE",
+           "TEXT",
+           "MTEXT",
+           "INSERT",
+           "HATCH",
+           "DIMENSION",
+           "POINT",
+           "SOLID",
+           "LEADER"
+          ]
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "A TEXT or MTEXT that says exactly this, capitals or not; * stands for anything."
+      },
+      "block": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 255,
+       "description": "Inserts of this block."
+      },
+      "window": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": -1000000000.0,
+        "maximum": 1000000000.0
+       },
+       "minItems": 4,
+       "maxItems": 4,
+       "description": "[x0, y0, x1, y1]: wholly inside this rectangle."
+      },
+      "handle": {
+       "description": "With this handle, as query_dxf gives it.",
+       "oneOf": [
+        {
+         "type": "string",
+         "pattern": "^[0-9A-Fa-f]{1,16}$"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{1,16}$"
+         },
+         "minItems": 1,
+         "maxItems": 2000,
+         "uniqueItems": true
+        }
+       ]
+      },
+      "space": {
+       "enum": [
+        "model",
+        "paper"
+       ],
+       "description": "model without it; paper: on any of the layouts (title blocks)."
+      }
+     }
+    },
+    "tag": {
+     "type": "string",
+     "pattern": "^\\S{1,255}$"
+    },
+    "value": {
+     "type": "string",
+     "maxLength": 250,
+     "pattern": "^[^\\r\\n]*$"
+    },
+    "expect": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000000,
+     "description": "How many things the choice must find; with another number nothing is changed."
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "select",
+    "tag",
+    "value",
+    "expect"
+   ]
+  },
+  "rename_layer": {
+   "type": "object",
+   "description": "Gives a layer another name, everywhere.",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "op": {
+     "const": "rename_layer"
+    },
+    "from": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255
+    },
+    "to": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255
+    }
+   },
+   "required": [
+    "id",
+    "op",
+    "from",
+    "to"
+   ]
+  },
+  "block_line": {
+   "type": "object",
+   "description": "A straight line.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "line"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "to": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "from",
+    "to"
+   ]
+  },
+  "block_polyline": {
+   "type": "object",
+   "description": "Lines and arcs joined end to end.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "polyline"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number",
+       "minimum": -1000000000.0,
+       "maximum": 1000000000.0
+      },
+      "minItems": 2,
+      "maxItems": 3
+     },
+     "minItems": 2,
+     "maxItems": 5000,
+     "description": "[x, y] or [x, y, bulge]; the bulge bends the piece that starts there: the tangent of a quarter of its angle, 1 for a half circle, above 0 anticlockwise."
+    },
+    "closed": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "points"
+   ]
+  },
+  "block_circle": {
+   "type": "object",
+   "description": "A circle.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "circle"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "center": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "radius": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "center",
+    "radius"
+   ]
+  },
+  "block_arc": {
+   "type": "object",
+   "description": "An arc, anticlockwise from from_deg to to_deg; 0 is to the right.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "arc"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "center": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "radius": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    },
+    "from_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    },
+    "to_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "center",
+    "radius",
+    "from_deg",
+    "to_deg"
+   ]
+  },
+  "block_text": {
+   "type": "object",
+   "description": "One line of text.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "text"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "at": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 250,
+     "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+    },
+    "height": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0,
+     "description": "Height of its capitals, in the drawing's units."
+    },
+    "align": {
+     "enum": [
+      "left",
+      "center",
+      "right",
+      "middle_left",
+      "middle_center",
+      "middle_right"
+     ],
+     "description": "What stands at `at`; left without it."
+    },
+    "rotate_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "at",
+    "text",
+    "height"
+   ]
+  },
+  "block_hatch": {
+   "type": "object",
+   "description": "A filled or hatched area.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "hatch"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "points": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "number",
+       "minimum": -1000000000.0,
+       "maximum": 1000000000.0
+      },
+      "minItems": 2,
+      "maxItems": 2
+     },
+     "minItems": 3,
+     "maxItems": 2000
+    },
+    "pattern": {
+     "enum": [
+      "SOLID",
+      "ANSI31",
+      "ANSI32",
+      "ANSI37",
+      "AR-CONC",
+      "EARTH",
+      "NET",
+      "BRICK"
+     ],
+     "description": "SOLID without it."
+    },
+    "scale": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "points"
+   ]
+  },
+  "block_insert": {
+   "type": "object",
+   "description": "A block put into the drawing.",
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "const": "insert"
+    },
+    "layer": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255,
+     "description": "Its layer: one of `layers`, one that the base file has, or 0."
+    },
+    "block": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 255
+    },
+    "at": {
+     "type": "array",
+     "items": {
+      "type": "number",
+      "minimum": -1000000000.0,
+      "maximum": 1000000000.0
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "rotate_deg": {
+     "type": "number",
+     "minimum": -1000000000.0,
+     "maximum": 1000000000.0
+    },
+    "scale": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1000000000.0
+    },
+    "attributes": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "maxLength": 250
+     }
+    }
+   },
+   "required": [
+    "op",
+    "layer",
+    "block",
+    "at"
+   ]
+  }
+ }
+}
