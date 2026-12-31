@@ -22,7 +22,7 @@ raised loads can kill: a qualified person has to check a circuit before it is bu
  "outputs": {"drawing": true}}
 ```
 
-`"dwg": true` in `outputs` turns every sheet's DXF into DWG too, when the user has a converter installed.
+`"dwg": true` in `outputs` adds every sheet as DWG too.
 
 ## Supply
 - `hydraulic`: `tank_l`, `pump_lpm` (a pump with a fixed flow), `motor_kw`, `relief_bar`, `filter_um` (in the return line); if there are any, `cooler` and `accumulator_l` (it gets a shut-off valve and a drain).

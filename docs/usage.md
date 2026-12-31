@@ -552,6 +552,9 @@ near the building? By default it only warns (`warnings` in the result, and the p
   are text you can edit; circles and arcs are true ones. Dimensions are lines and text, not linked to what they measure.
 - **DWG**: `"dwg": true` in `outputs` adds each drawing as `drawing-*.dwg`, a file of AutoCAD 2000. The project's own engine writes it, so nothing has to be
   installed. A separate reader reads every DWG back, and it is compared with its sheet like the DXF. Labels have no white backing in a DWG.
+  For 2D drafting the comparison is thing by thing, in every block too, and covers layers and dimension styles. Groups, data of other programs, a dimension's
+  own overrides and the tie between a leader and its words stay only in the DXF. Rays, regions, 3D things and a second layout with things on it can't be
+  written: an installed converter takes over where there is one, and otherwise the job says what it was.
 - **GLB**: `"glb": true` writes the model for web browsers and 3D viewers, with names and colours. Parts and assemblies have it too, and `"3mf": true` for 3D printing.
 - **PCF**: `"pcf": true` writes a file per line of pipe for isometric and fabrication programs: pipe, bends, tees, reducers, flanges and valves with their places, sizes and material. No gaskets, bolts, welds or
   gauges. The files were read back by a separate reader, but not opened in another piping program.

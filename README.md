@@ -254,6 +254,8 @@ far: a typed steel column.
   hoses, cooler and accumulator aren't sized, and the coils aren't tied to an electrical diagram. The symbols weren't compared with the text of ISO 1219.
 - 2D drafting reads and writes text DXF from R12 on, no DWG as a base. It was tried on files made by a DXF library and roughened, not yet on files saved by AutoCAD or another CAD program. In a file that is changed, dimensions can be moved or
   deleted but not copied, turned or added, what is inside a block can't be edited, and hatches and dimensions don't follow an outline that moves. Nothing checks that texts keep clear of each other.
+  As DWG it leaves out groups, data of other programs, a dimension's own overrides and the tie between a leader and its words, and refuses rays, regions, 3D things and a second layout with things on it.
+  The DWG's leaders, blocks, dimensions and patterns were written after the published description of the format and read back by this project's own reader only, not by another program yet.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, a relief valve's set
   pressure isn't shown, and interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so). They have no spools, revisions or continuation over several sheets yet, and no welds of branches: those are on the branch's own sheet.

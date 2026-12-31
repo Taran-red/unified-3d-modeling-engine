@@ -139,3 +139,18 @@ def test_a_line_that_is_missing_in_the_picture_is_found_dashed_or_not(tmp_path, 
         (tmp_path / "native.json").write_text(json.dumps({"drawings": {"views": views}}), encoding="utf-8")
         render.render(tmp_path)
         assert ("picture" in failed(tmp_path, job)) != whole
+
+
+@pytest.mark.parametrize("name", ["demo-shop-plan-r1", 21])
+def test_the_projects_own_engine_makes_the_dwg(runs, name):
+    """Lines, arcs, blocks with attributes, patterns and linked dimensions, without a converter on the computer."""
+    job = random_job(name) if isinstance(name, int) else json.loads((ROOT / "jobs" / "examples" / f"{name}.json").read_text(encoding="utf-8"))
+    job = {**job, "job_id": f"t-own-dwg-{name}", "outputs": {**job["outputs"], "dwg": True}}
+    out = supervisor.run_job(job)
+    assert out["status"] == "verified" and "dwg" in out["checks_passed"], out
+    made = runs / job["job_id"] / "verified" / job["outputs"]["model"]
+    assert made.with_suffix(".dwg").read_bytes()[:6] == b"AC1015"
+    back = made.parent / "dwg_readback" / made.name
+    assert failed(made.parent, job) == set()
+    back.write_bytes(re.sub(rb"(AcDbLine\r?\n 10\r?\n|AcDbLine\r?\n10\r?\n)", rb"\g<1>9", back.read_bytes(), count=1))
+    assert failed(made.parent, job) == {"dwg"}

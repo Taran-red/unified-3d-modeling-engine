@@ -45,7 +45,9 @@ For the plans, sections or part drawings of a 3D model, don't draft them by hand
   heights between two dimension lines.
 - `pattern`: `ANSI31` (slanting lines) and others; `scale` 1 has them as close as on paper at 1:1, so take about the drawing's scale (50 for 1:50).
 
-`"dwg": true` in `outputs` writes a DWG too, when the user has a converter installed.
+`"dwg": true` in `outputs` writes a DWG too (AutoCAD 2000 format, which later versions open), with nothing to install. Lines, curves, blocks with attributes, patterns, leaders and linked
+dimensions stay what they are. A DWG can't hold everything: groups, other programs' data, a dimension's own overrides and the tie between a leader and its words
+stay only in the DXF. Rays, regions, 3D things and a second layout with things on it stop the DWG with a message that names them; leave `dwg` out then.
 
 ## Checks
 - New drawing: a reader of its own, without a DXF library, goes through the file's codes and compares every layer, thing, block, attribute, and each arrow, line and number of a dimension with the job.

@@ -310,7 +310,7 @@
     },
     "dwg": {
      "type": "boolean",
-     "description": "The same as DWG, through a converter that the user has installed."
+     "description": "The same as DWG, by the project's own engine."
     }
    }
   }

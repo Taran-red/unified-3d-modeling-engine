@@ -1,5 +1,6 @@
 //! Writes a drawing as DWG (AutoCAD 2000, AC1015), from the published description of the format by the Open Design Alliance.
-//! Reads what this project's DXF files hold: layers, dashed line types, text styles, lines, circles, filled areas, words, one layout with viewports.
+//! Reads what this project's DXF files hold, and most of what other 2D drawings do: layers, dashed line types, text and dimension styles, blocks with
+//! attributes, lines, curves, areas full or hatched, words, dimensions, leaders, one layout with viewports.
 //! Anything else in a DXF is an error, not left out silently.
 use std::collections::HashMap;
 
@@ -43,6 +44,9 @@ impl Bits {
     fn bds(&mut self, v: &[f64]) { for &x in v { self.bd(x); } }
     fn rds(&mut self, v: &[f64]) { for &x in v { self.rd(x); } }
     fn dd(&mut self, v: f64, usual: f64) { if v.to_bits() == usual.to_bits() { self.two(0) } else { self.two(3); self.rd(v); } }
+    /// A direction out of the paper, and a thickness: one bit when they are what they usually are.
+    fn out_of(&mut self, v: [f64; 3]) { let flat = v == [0.0, 0.0, 1.0]; self.bit(flat); if !flat { self.bds(&v); } }
+    fn thick(&mut self, v: f64) { self.bit(v == 0.0); if v != 0.0 { self.bd(v); } }
     fn tv(&mut self, s: &[u8]) { self.bs(s.len() as i32); self.raw(s); }
     /// A handle: what kind of reference, how many bytes, the bytes from the largest.
     fn h(&mut self, code: u8, to: u32) {
@@ -112,7 +116,33 @@ fn items(t: &[(i32, String)]) -> Vec<Item> {
     for (c, v) in t {
         if *c == 0 { out.push(Item { kind: v.clone(), t: vec![] }); } else if let Some(i) = out.last_mut() { i.t.push((*c, v.clone())); }
     }
+    for i in &mut out { // columns of newer files, which repeat what stands before them
+        if i.kind == "MTEXT" { if let Some(at) = i.t.iter().position(|p| p.0 == 101) { i.t.truncate(at); } }
+    }
     out
+}
+
+/// A thing with what belongs to it: a block's attributes or a polyline's points, and the mark at their end.
+struct Thing { e: Item, own: Vec<Item>, end: Option<Item> }
+
+fn things(all: Vec<Item>) -> Out<Vec<Thing>> {
+    let mut out: Vec<Thing> = vec![];
+    let mut open = false;
+    for i in all {
+        match i.kind.as_str() {
+            "ATTRIB" | "VERTEX" | "SEQEND" => {
+                let last = out.last_mut().filter(|_| open).ok_or(format!("a {} that belongs to nothing", i.kind))?;
+                if i.kind == "SEQEND" { last.end = Some(i); open = false; } else { last.own.push(i); }
+            }
+            _ => {
+                if open { return Err(format!("a {} without its end", out.last().unwrap().e.kind)); }
+                open = i.kind == "POLYLINE" || i.kind == "INSERT" && i.int(66, 0)? != 0;
+                out.push(Thing { e: i, own: vec![], end: None });
+            }
+        }
+    }
+    if open { return Err("a block or polyline without its end".into()); }
+    Ok(out)
 }
 
 fn section<'a>(t: &'a Tags, name: &str) -> &'a [(i32, String)] {
@@ -216,61 +246,266 @@ fn refs(owner: u32) -> Bits {
     r
 }
 
-struct Named { layers: HashMap<String, u32>, lines: HashMap<String, u32>, styles: HashMap<String, u32> }
+/// Handles by name; those of blocks and text styles also by the handle they have in the DXF.
+struct Named { layers: HashMap<String, u32>, lines: HashMap<String, u32>, styles: HashMap<String, u32>, blocks: HashMap<String, u32>, sizes: HashMap<String, u32>, old: HashMap<String, u32> }
 
 fn look(m: &HashMap<String, u32>, name: &str, what: &str) -> Out<u32> { m.get(&name.to_uppercase()).copied().ok_or(format!("no {what} named {name:?}")) }
 
+const FLAT: [f64; 3] = [0.0, 0.0, 1.0];
+
+/// One outline of a hatch: a polyline, or edges of several kinds.
+fn outline(path: &Item, b: &mut Bits, derived: &mut bool) -> Out<()> {
+    let x = |v: &str| v.trim().parse::<f64>().map_err(|_| format!("HATCH: {v:?}"));
+    let kind = path.int(92, 0)?;
+    *derived |= kind & 4 != 0;
+    b.bl(kind as u32);
+    if kind & 2 != 0 {
+        let bent = path.int(72, 0)? != 0;
+        let (at, ys, bends): (Vec<&str>, Vec<&str>, Vec<&str>) = (path.all(10).collect(), path.all(20).collect(), path.all(42).collect());
+        if at.len() != ys.len() || at.len() != path.int(93, 0)? as usize || bent && bends.len() != at.len() { return Err("a hatch with an outline that breaks off".into()); }
+        b.bit(bent);
+        b.bit(path.int(73, 1)? != 0);
+        b.bl(at.len() as u32);
+        for k in 0..at.len() {
+            b.rds(&[x(at[k])?, x(ys[k])?]);
+            if bent { b.bd(x(bends[k])?); }
+        }
+    } else {
+        let at: Vec<usize> = (0..path.t.len()).filter(|&k| path.t[k].0 == 72).chain([path.t.len()]).collect();
+        if at.len() as i32 - 1 != path.int(93, 0)? { return Err("a hatch with fewer edges than it says".into()); }
+        b.bl(at.len() as u32 - 1);
+        for w in at.windows(2) {
+            let edge = Item { kind: "HATCH".into(), t: path.t[w[0]..w[1]].to_vec() };
+            let (what, p, q) = (edge.int(72, 0)?, edge.point(10, [0.0; 3])?, edge.point(11, [0.0; 3])?);
+            b.rc(what as u8);
+            if what == 4 {
+                let list = |c: i32| edge.all(c).map(x).collect::<Out<Vec<f64>>>();
+                let (knots, xs, ys, weights, rational) = (list(40)?, list(10)?, list(20)?, list(42)?, edge.int(73, 0)? != 0);
+                if xs.is_empty() || xs.len() != ys.len() || rational && weights.len() != xs.len() { return Err("a HATCH with an edge that breaks off".into()); }
+                b.bl(edge.int(94, 3)? as u32);
+                b.bit(rational);
+                b.bit(edge.int(74, 0)? != 0);
+                b.bl(knots.len() as u32);
+                b.bl(xs.len() as u32);
+                b.bds(&knots);
+                for k in 0..xs.len() { b.rds(&[xs[k], ys[k]]); if rational { b.bd(weights[k]); } }
+                continue;
+            }
+            b.rds(&p[..2]);
+            match what {
+                1 => { b.rds(&q[..2]); continue; }
+                2 => {}
+                3 => b.rds(&q[..2]),
+                _ => return Err("a HATCH with an edge of an unknown kind".into()),
+            }
+            b.bds(&[edge.num(40, 1.0)?, edge.num(50, 0.0)?.to_radians(), edge.num(51, 360.0)?.to_radians()]);
+            b.bit(edge.int(73, 1)? != 0);
+        }
+    }
+    b.bl(0);
+    Ok(())
+}
+
 /// An entity's data after what all entities share.
 fn drawn(e: &Item, by: &Named, b: &mut Bits, r: &mut Bits) -> Out<i32> {
+    let (up, thick) = (e.point(210, FLAT)?, e.num(39, 0.0)?);
     Ok(match e.kind.as_str() {
         "LWPOLYLINE" => {
-            let (flags, wide, high, thick) = (e.int(70, 0)?, e.num(43, 0.0)?, e.num(38, 0.0)?, e.num(39, 0.0)?);
-            let (mut at, mut bends): (Vec<[f64; 2]>, Vec<f64>) = (vec![], vec![]);
+            let (flags, wide, high) = (e.int(70, 0)?, e.num(43, 0.0)?, e.num(38, 0.0)?);
+            let (mut at, mut bends, mut wides): (Vec<[f64; 2]>, Vec<f64>, Vec<[f64; 2]>) = (vec![], vec![], vec![]);
             for (c, v) in &e.t {
                 let x = || v.trim().parse::<f64>().map_err(|_| format!("LWPOLYLINE: {c} is {v:?}"));
                 match c {
-                    10 => { at.push([x()?, 0.0]); bends.push(0.0); }
+                    10 => { at.push([x()?, 0.0]); bends.push(0.0); wides.push([0.0; 2]); }
                     20 => at.last_mut().ok_or("LWPOLYLINE: y before x")?[1] = x()?,
                     42 => *bends.last_mut().ok_or("LWPOLYLINE: a bulge before its point")? = x()?,
-                    40 | 41 if x()? != 0.0 => return Err("a polyline with widths of its own".into()),
+                    40 | 41 => wides.last_mut().ok_or("LWPOLYLINE: a width before its point")?[(c - 40) as usize] = x()?,
                     _ => {}
                 }
             }
             if at.is_empty() { return Err("a polyline without points".into()); }
-            let bent = bends.iter().any(|&x| x != 0.0);
-            b.bs(if flags & 1 != 0 { 512 } else { 0 } | if flags & 128 != 0 { 256 } else { 0 } | if wide != 0.0 { 4 } else { 0 }
+            let (bent, wider) = (bends.iter().any(|&x| x != 0.0), wides.iter().any(|x| x != &[0.0; 2]));
+            b.bs(if up != FLAT { 1 } else { 0 } | if wider { 32 } else { 0 } | if flags & 1 != 0 { 512 } else { 0 } | if flags & 128 != 0 { 256 } else { 0 } | if wide != 0.0 { 4 } else { 0 }
                 | if high != 0.0 { 8 } else { 0 } | if thick != 0.0 { 2 } else { 0 } | if bent { 16 } else { 0 });
             for v in [wide, high, thick] { if v != 0.0 { b.bd(v); } }
+            if up != FLAT { b.bds(&up); }
             b.bl(at.len() as u32);
             if bent { b.bl(at.len() as u32); }
+            if wider { b.bl(at.len() as u32); }
             b.rds(&at[0]);
             for p in at.windows(2) { b.dd(p[1][0], p[0][0]); b.dd(p[1][1], p[0][1]); }
             if bent { b.bds(&bends); }
+            if wider { for w in &wides { b.bds(w); } }
             77
         }
-        "CIRCLE" => {
+        "CIRCLE" | "ARC" => {
             b.bds(&e.point(10, [0.0; 3])?);
             b.bd(e.num(40, 0.0)?);
-            b.bit(true);
-            b.bit(true);
-            18
+            b.thick(thick);
+            b.out_of(up);
+            if e.kind == "CIRCLE" { return Ok(18); }
+            for c in [50, 51] { b.bd(e.num(c, 0.0)?.to_radians()); }
+            17
         }
-        "TEXT" => {
+        "LINE" => {
+            let (p, q) = (e.point(10, [0.0; 3])?, e.point(11, [0.0; 3])?);
+            let level = p[2] == 0.0 && q[2] == 0.0;
+            b.bit(level);
+            for k in 0..if level { 2 } else { 3 } { b.rd(p[k]); b.dd(q[k], p[k]); }
+            b.thick(thick);
+            b.out_of(up);
+            19
+        }
+        "POINT" => {
+            b.bds(&e.point(10, [0.0; 3])?);
+            b.thick(thick);
+            b.out_of(up);
+            b.bd(e.num(50, 0.0)?.to_radians());
+            27
+        }
+        "SOLID" | "TRACE" => {
+            b.thick(thick);
+            b.bd(e.num(30, 0.0)?);
+            let third = e.point(12, [0.0; 3])?;
+            for p in [e.point(10, [0.0; 3])?, e.point(11, [0.0; 3])?, third, e.point(13, third)?] { b.rds(&p[..2]); }
+            b.out_of(up);
+            if e.kind == "SOLID" { 31 } else { 32 }
+        }
+        "ELLIPSE" => {
+            b.bds(&e.point(10, [0.0; 3])?);
+            b.bds(&e.point(11, [1.0, 0.0, 0.0])?);
+            b.bds(&up);
+            b.bds(&[e.num(40, 1.0)?, e.num(41, 0.0)?, e.num(42, std::f64::consts::TAU)?]);
+            35
+        }
+        "SPLINE" => {
+            let list = |c: i32| e.all(c).map(|v| v.trim().parse::<f64>().map_err(|_| format!("SPLINE: {v:?}"))).collect::<Out<Vec<f64>>>();
+            let (knots, weights, x, y, z, flags) = (list(40)?, list(41)?, list(10)?, list(20)?, list(30)?, e.int(70, 0)?);
+            if x.is_empty() || x.len() != y.len() || x.len() != z.len() || !(weights.is_empty() || weights.len() == x.len()) { return Err("a SPLINE without its control points".into()); }
+            b.bl(1);
+            b.bl(e.int(71, 3)? as u32);
+            for on in [!weights.is_empty(), flags & 1 != 0, flags & 2 != 0] { b.bit(on); }
+            b.bds(&[e.num(42, 1e-7)?, e.num(43, 1e-7)?]);
+            b.bl(knots.len() as u32);
+            b.bl(x.len() as u32);
+            b.bit(!weights.is_empty());
+            b.bds(&knots);
+            for k in 0..x.len() { b.bds(&[x[k], y[k], z[k]]); if !weights.is_empty() { b.bd(weights[k]); } }
+            36
+        }
+        "POLYLINE" => {
+            if e.int(70, 0)? & (8 | 16 | 64) != 0 { return Err("a POLYLINE in space".into()); }
+            b.bs(e.int(70, 0)?);
+            b.bs(e.int(75, 0)?);
+            b.bds(&[e.num(40, 0.0)?, e.num(41, 0.0)?]);
+            b.thick(thick);
+            b.bd(e.num(30, 0.0)?);
+            b.out_of(up);
+            15
+        }
+        "VERTEX" => {
+            b.rc(e.int(70, 0)? as u8);
+            b.bds(&e.point(10, [0.0; 3])?);
+            b.bds(&[e.num(40, 0.0)?, e.num(41, 0.0)?, e.num(42, 0.0)?, e.num(50, 0.0)?.to_radians()]);
+            10
+        }
+        "INSERT" => {
+            let (across, along) = (e.int(70, 1)?.max(1), e.int(71, 1)?.max(1));
+            let size = [e.num(41, 1.0)?, e.num(42, 1.0)?, e.num(43, 1.0)?];
+            b.bds(&e.point(10, [0.0; 3])?);
+            if size == [1.0; 3] { b.two(3); } else { b.two(0); b.rd(size[0]); b.dd(size[1], size[0]); b.dd(size[2], size[0]); }
+            b.bd(e.num(50, 0.0)?.to_radians());
+            b.bds(&up);
+            b.bit(e.int(66, 0)? != 0);
+            let rows = across * along > 1;
+            if rows { b.bs(across); b.bs(along); b.bds(&[e.num(44, 0.0)?, e.num(45, 0.0)?]); }
+            r.h(5, look(&by.blocks, &e.word(2, ""), "block")?);
+            if rows { 8 } else { 7 }
+        }
+        "DIMENSION" => {
+            let flags = e.int(70, 0)?;
+            b.bds(&up);
+            b.rds(&e.point(11, [0.0; 3])?[..2]);
+            b.bd(e.num(31, 0.0)?);
+            b.rc(if flags & 128 == 0 { 1 } else { 0 } | if flags & 32 != 0 { 2 } else { 0 });
+            b.tv(&words(&e.word(1, "")));
+            b.bds(&[e.num(53, 0.0)?.to_radians(), e.num(51, 0.0)?.to_radians(), 1.0, 1.0, 1.0, 0.0]);
+            b.bs(e.int(71, 5)?);
+            b.bs(e.int(72, 1)?);
+            b.bds(&[e.num(41, 1.0)?, e.num(42, 0.0)?]);
+            b.rds(&e.point(12, [0.0; 3])?[..2]);
+            let (kind, points): (i32, &[i32]) = match flags & 7 {
+                0 => (21, &[13, 14, 10]),
+                1 => (22, &[13, 14, 10]),
+                2 => (24, &[13, 14, 15, 10]),
+                3 => (26, &[15, 10]),
+                4 => (25, &[10, 15]),
+                5 => (23, &[10, 13, 14, 15]),
+                6 => (20, &[10, 13, 14]),
+                _ => return Err("a DIMENSION of an unknown kind".into()),
+            };
+            if kind == 24 { b.rds(&e.point(16, [0.0; 3])?[..2]); }
+            for &c in points { b.bds(&e.point(c, [0.0; 3])?); }
+            match kind {
+                21 | 22 => b.bd(e.num(52, 0.0)?.to_radians()),
+                25 | 26 => b.bd(e.num(40, 0.0)?),
+                20 => b.rc((flags & 64 != 0) as u8),
+                _ => {}
+            }
+            if kind == 21 { b.bd(e.num(50, 0.0)?.to_radians()); }
+            r.h(5, look(&by.sizes, &e.word(3, "Standard"), "dimension style")?);
+            r.h(5, look(&by.blocks, &e.word(2, ""), "block")?);
+            kind
+        }
+        "LEADER" => {
+            // on its own: the words at its end stay, but don't move with it any more
+            let (x, y, z): (Vec<&str>, Vec<&str>, Vec<&str>) = (e.all(10).collect(), e.all(20).collect(), e.all(30).collect());
+            if x.len() < 2 || x.len() != y.len() || x.len() != z.len() { return Err("a LEADER without its points".into()); }
+            let number = |v: &str| v.trim().parse::<f64>().map_err(|_| format!("LEADER: {v:?}"));
+            b.bit(false);
+            b.bs(3);
+            b.bs(e.int(72, 0)?);
+            b.bl(x.len() as u32);
+            for k in 0..x.len() { b.bds(&[number(x[k])?, number(y[k])?, number(z[k])?]); }
+            b.bds(&[number(x[0])?, number(y[0])?, number(z[0])?]);
+            b.bds(&up);
+            b.bds(&e.point(211, [1.0, 0.0, 0.0])?);
+            b.bds(&e.point(212, [0.0; 3])?);
+            b.bds(&e.point(213, [0.0; 3])?);
+            b.bds(&[e.num(40, 0.0)?, e.num(41, 0.0)?]);
+            b.bit(e.int(74, 0)? != 0);
+            b.bit(e.int(71, 1)? != 0);
+            b.bs(0);
+            b.bit(false);
+            b.bit(false);
+            r.h(5, 0);
+            r.h(5, look(&by.sizes, &e.word(3, "Standard"), "dimension style")?);
+            45
+        }
+        "TEXT" | "ATTRIB" | "ATTDEF" => {
+            if e.t.iter().any(|p| p.0 == 101) { return Err(format!("an {} with several lines", e.kind)); }
             let (at, other) = (e.point(10, [0.0; 3])?, e.point(11, [0.0; 3])?);
-            b.rc(0b0000_0001); // all but the height above the plane
+            b.rc((at[2] == 0.0) as u8); // all but, mostly, the height above the plane
+            if at[2] != 0.0 { b.rd(at[2]); }
             b.rds(&at[..2]);
             b.dd(other[0], at[0]);
             b.dd(other[1], at[1]);
-            b.bit(true);
-            b.bit(true);
+            b.out_of(up);
+            b.thick(thick);
             b.rd(e.num(51, 0.0)?.to_radians());
             b.rd(e.num(50, 0.0)?.to_radians());
             b.rd(e.num(40, 1.0)?);
             b.rd(e.num(41, 1.0)?);
             b.tv(&words(&e.word(1, "")));
-            for c in [71, 72, 73] { b.bs(e.int(c, 0)?); }
             r.h(5, look(&by.styles, &e.word(7, "Standard"), "text style")?);
-            1
+            for c in [71, 72, if e.kind == "TEXT" { 73 } else { 74 }] { b.bs(e.int(c, 0)?); }
+            if e.kind == "TEXT" { return Ok(1); }
+            b.tv(&words(&e.word(2, "")));
+            b.bs(e.int(73, 0)?);
+            b.rc(e.int(70, 0)? as u8);
+            if e.kind == "ATTRIB" { return Ok(2); }
+            b.tv(&words(&e.word(3, "")));
+            3
         }
         "MTEXT" => {
             let turn = e.num(50, 0.0)?.to_radians();
@@ -278,7 +513,7 @@ fn drawn(e: &Item, by: &Named, b: &mut Bits, r: &mut Bits) -> Out<i32> {
             let text: String = e.all(3).chain(e.all(1)).collect();
             let high = e.num(40, 1.0)?;
             b.bds(&e.point(10, [0.0; 3])?);
-            b.bds(&[0.0, 0.0, 1.0]);
+            b.bds(&up);
             b.bds(&way);
             b.bds(&[e.num(41, 0.0)?, high]);
             b.bs(e.int(71, 1)?);
@@ -292,40 +527,42 @@ fn drawn(e: &Item, by: &Named, b: &mut Bits, r: &mut Bits) -> Out<i32> {
             44
         }
         "HATCH" => {
-            if e.int(70, 0)? != 1 { return Err("a hatch that isn't filled".into()); }
-            b.bd(0.0);
-            b.bds(&[0.0, 0.0, 1.0]);
+            let full = e.int(70, 0)? == 1;
+            if e.int(450, 0)? != 0 { return Err("a HATCH that changes from one colour to another".into()); }
+            b.bd(e.num(30, 0.0)?);
+            b.bds(&up);
             b.tv(&words(&e.word(2, "SOLID")));
-            b.bit(true);
+            b.bit(full);
             b.bit(false);
             b.bl(e.int(91, 0)? as u32);
-            // its outlines: 92 kind, 72 has bulges, 73 closed, 93 how many points, 10/20 and 42 for each, 97 what it belongs to
+            // its outlines: 92 kind, 93 how many points or edges, 97 how many things it belongs to (330 for each), which isn't kept
             let from = e.t.iter().position(|p| p.0 == 91).ok_or("a hatch without outlines")? + 1;
             let to = e.t.iter().position(|p| p.0 == 75).ok_or("a hatch without a style")?;
-            let mut paths = 0;
-            for p in e.t[from..to].split_inclusive(|p| p.0 == 97) {
-                let path = Item { kind: "HATCH".into(), t: p.to_vec() };
-                let kind = path.int(92, 0)?;
-                if kind & 2 == 0 || path.int(97, 0)? != 0 { return Err("a hatch whose outline is no polyline".into()); }
-                let bent = path.int(72, 0)? != 0;
-                let at: Vec<&str> = path.all(10).collect();
-                let (ys, bends): (Vec<&str>, Vec<&str>) = (path.all(20).collect(), path.all(42).collect());
-                if at.len() != ys.len() || at.len() != path.int(93, 0)? as usize || bent && bends.len() != at.len() { return Err("a hatch with an outline that breaks off".into()); }
-                let x = |v: &str| v.trim().parse::<f64>().map_err(|_| format!("HATCH: {v:?}"));
-                b.bl(kind as u32);
-                b.bit(bent);
-                b.bit(path.int(73, 1)? != 0);
-                b.bl(at.len() as u32);
-                for k in 0..at.len() {
-                    b.rds(&[x(at[k])?, x(ys[k])?]);
-                    if bent { b.bd(x(bends[k])?); }
-                }
-                b.bl(0);
+            let (mut paths, mut derived) = (0, false);
+            let starts: Vec<usize> = (from..to).filter(|&k| e.t[k].0 == 92).chain([to]).collect();
+            for w in starts.windows(2) {
+                outline(&Item { kind: "HATCH".into(), t: e.t[w[0]..w[1]].to_vec() }, b, &mut derived)?;
                 paths += 1;
             }
             if paths != e.int(91, 0)? { return Err("a hatch with fewer outlines than it says".into()); }
-            b.bs(e.int(75, 0)?);
-            b.bs(e.int(76, 1)?);
+            let rest = Item { kind: "HATCH".into(), t: e.t[to..].to_vec() };
+            b.bs(rest.int(75, 0)?);
+            b.bs(rest.int(76, 1)?);
+            if !full {
+                b.bds(&[rest.num(52, 0.0)?.to_radians(), rest.num(41, 1.0)?]);
+                b.bit(rest.int(77, 0)? != 0);
+                b.bs(rest.int(78, 0)?);
+                let at: Vec<usize> = (0..rest.t.len()).filter(|&k| rest.t[k].0 == 53).chain([rest.t.len()]).collect();
+                if at.len() as i32 - 1 != rest.int(78, 0)? { return Err("a hatch with fewer lines in its pattern than it says".into()); }
+                for w in at.windows(2) {
+                    let line = Item { kind: "HATCH".into(), t: rest.t[w[0]..w[1]].to_vec() };
+                    let dashes: Vec<f64> = line.all(49).map(|v| v.trim().parse().map_err(|_| format!("HATCH: {v:?}"))).collect::<Out<_>>()?;
+                    b.bds(&[line.num(53, 0.0)?.to_radians(), line.num(43, 0.0)?, line.num(44, 0.0)?, line.num(45, 0.0)?, line.num(46, 0.0)?]);
+                    b.bs(dashes.len() as i32);
+                    b.bds(&dashes);
+                }
+            }
+            if derived { b.bd(rest.num(47, 1.0)?); }
             b.bl(0);
             78
         }
@@ -353,13 +590,17 @@ fn drawn(e: &Item, by: &Named, b: &mut Bits, r: &mut Bits) -> Out<i32> {
     })
 }
 
+/// What an entity stands in: the model, the paper, or something with this handle.
+#[derive(Clone, Copy, PartialEq)]
+enum Home { Model, Paper, In(u32) }
+
 /// The start of an entity: where it is, what comes before and after it, its layer, line and colour.
-fn common(e: Option<&Item>, by: &Named, paper: bool, before: Option<u32>, after: Option<u32>, h: u32) -> Out<(Bits, Bits)> {
+fn common(e: Option<&Item>, by: &Named, home: Home, before: Option<u32>, after: Option<u32>, h: u32) -> Out<(Bits, Bits)> {
     let (mut b, mut r) = (Bits::default(), Bits::default());
     let line = e.map_or("BYLAYER".into(), |e| e.word(6, "BYLAYER").to_uppercase());
     let beside = before == Some(h - 1) && after == Some(h + 1);
     b.bit(false);
-    b.two(if paper { 1 } else { 2 });
+    b.two(match home { Home::In(_) => 0, Home::Paper => 1, Home::Model => 2 });
     b.bl(0);
     b.bit(beside);
     b.bs(e.map_or(Ok(256), |e| e.int(62, 256))?);
@@ -368,11 +609,85 @@ fn common(e: Option<&Item>, by: &Named, paper: bool, before: Option<u32>, after:
     b.two(0);
     b.bs(e.map_or(Ok(0), |e| e.int(60, 0))?);
     b.rc(weight(e.map_or(Ok(-1), |e| e.int(370, -1))?)?);
+    if let Home::In(to) = home { r.h(4, to); }
     r.h(3, 0);
     if !beside { r.h(4, before.unwrap_or(0)); r.h(4, after.unwrap_or(0)); }
     r.h(5, look(&by.layers, &e.map_or("0".into(), |e| e.word(8, "0")), "layer")?);
     if !matches!(line.as_str(), "BYLAYER" | "BYBLOCK" | "CONTINUOUS") { r.h(5, look(&by.lines, &line, "line type")?); }
     Ok((b, r))
+}
+
+/// A row of things and what is in each: their data goes into the file. Returns the first and the last; `uses` collects which block stands where.
+fn row(f: &mut File, all: &[Thing], by: &Named, home: Home, uses: &mut HashMap<u32, Vec<u32>>) -> Out<Vec<u32>> {
+    let first = f.next;
+    f.next += all.len() as u32;
+    let n = all.len() as u32;
+    let mut out = vec![];
+    for (k, thing) in all.iter().enumerate() {
+        let h = first + k as u32;
+        let (mut b, mut r) = common(Some(&thing.e), by, home, (k > 0).then(|| h - 1), (k as u32 + 1 < n).then(|| h + 1), h)?;
+        let mut own = Bits::default();
+        let kind = drawn(&thing.e, by, &mut b, &mut own)?;
+        if let Some(end) = &thing.end {
+            let parts = f.next;
+            let m = thing.own.len() as u32;
+            f.next += m + 1;
+            for (j, e) in thing.own.iter().enumerate() {
+                let (at, j) = (parts + j as u32, j as u32);
+                let (mut b, mut r) = common(Some(e), by, Home::In(h), (j > 0).then(|| at - 1), (j + 1 < m).then(|| at + 1), at)?;
+                let mut more = Bits::default();
+                let kind = drawn(e, by, &mut b, &mut more)?;
+                r.add(&more);
+                f.put(at, kind, &b, &r);
+            }
+            let (b, r) = common(Some(end), by, Home::In(h), None, None, parts + m)?;
+            f.put(parts + m, 6, &b, &r);
+            own.h(4, if m > 0 { parts } else { 0 });
+            own.h(4, if m > 0 { parts + m - 1 } else { 0 });
+            own.h(3, parts + m);
+        }
+        if kind == 7 || kind == 8 { uses.entry(look(&by.blocks, &thing.e.word(2, ""), "block")?).or_default().push(h); }
+        r.add(&own);
+        f.put(h, kind, &b, &r);
+        out.push(h);
+    }
+    Ok(out)
+}
+
+/// A block whose things are written already: its name, the entities at its start and end, its first and last, whether it asks for attributes.
+struct Block { name: Vec<u8>, head: u32, begin: u32, stop: u32, first: u32, last: u32, base: [f64; 3], asks: bool, about: Vec<u8>, home: u32 }
+
+fn block(f: &mut File, name: Vec<u8>, head: u32, all: &[Thing], by: &Named, home: Home, base: [f64; 3], uses: &mut HashMap<u32, Vec<u32>>) -> Out<(Block, Vec<u32>)> {
+    let begin = f.new_handle();
+    let mine = row(f, all, by, home, uses)?;
+    let stop = f.new_handle();
+    for (h, kind) in [(begin, 4), (stop, 5)] {
+        let (mut b, r) = common(None, by, home, None, None, h)?;
+        if kind == 4 { b.tv(&name); }
+        f.put(h, kind, &b, &r);
+    }
+    let ends = (mine.first().copied().unwrap_or(0), mine.last().copied().unwrap_or(0));
+    Ok((Block { name, head, begin, stop, first: ends.0, last: ends.1, base, asks: all.iter().any(|x| x.e.kind == "ATTDEF"), about: vec![], home: 0 }, mine))
+}
+
+/// The entry of a block in its table, once everything that uses it is known.
+fn block_entry(f: &mut File, x: &Block, uses: &[u32]) {
+    let mut b = entry(&x.name);
+    for on in [x.name.starts_with(b"*") && x.home == 0, x.asks, false, false, false] { b.bit(on); }
+    b.bds(&x.base);
+    b.tv(b"");
+    for _ in uses { b.rc(1); }
+    b.rc(0);
+    b.tv(&x.about);
+    b.bl(0);
+    let mut r = refs(1);
+    r.h(3, x.begin);
+    r.h(4, x.first);
+    r.h(4, x.last);
+    r.h(3, x.stop);
+    for &u in uses { r.h(4, u); }
+    r.h(5, x.home);
+    f.put(x.head, 49, &b, &r);
 }
 
 pub fn convert(dxf: &str) -> Out<Vec<u8>> {
@@ -381,18 +696,18 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
     let var = |name: &str, other: f64| head.t.iter().position(|p| p.0 == 9 && p.1 == name).and_then(|i| head.t.get(i + 1)).and_then(|p| p.1.trim().parse().ok()).unwrap_or(other);
     let tables = items(section(&all, "TABLES"));
     let mut f = File { objects: vec![], next: FIRST };
-    let mut by = Named { layers: HashMap::new(), lines: HashMap::new(), styles: HashMap::new() };
+    let mut by = Named { layers: HashMap::new(), lines: HashMap::new(), styles: HashMap::new(), blocks: HashMap::new(), sizes: HashMap::new(), old: HashMap::new() };
 
     // line types: the three that every file has, then its own
     let mut lines = vec![];
     for e in [("ByBlock", 0x14), ("ByLayer", 0x15), ("Continuous", 0x16)] { by.lines.insert(e.0.to_uppercase(), e.1); }
     for e in tables.iter().filter(|e| e.kind == "LTYPE") {
         let name = e.word(2, "");
+        if e.all(74).any(|v| v.trim() != "0") { continue; } // it has shapes in it: an error once something is drawn with it
         let known = by.lines.get(&name.to_uppercase()).copied();
         let h = known.unwrap_or_else(|| f.new_handle());
         by.lines.insert(name.to_uppercase(), h);
         let dashes: Vec<f64> = e.all(49).map(|v| v.trim().parse().map_err(|_| format!("LTYPE: {v:?}"))).collect::<Out<_>>()?;
-        if e.all(74).any(|v| v.trim() != "0") { return Err(format!("the line type {name:?} has shapes in it")); }
         let mut b = entry(&words(&name));
         b.tv(&words(&e.word(3, "")));
         b.bd(e.num(40, 0.0)?);
@@ -413,6 +728,7 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
         let name = e.word(2, "");
         let h = if name.eq_ignore_ascii_case("Standard") { 0x11 } else { f.new_handle() };
         by.styles.insert(name.to_uppercase(), h);
+        by.old.insert(e.word(5, ""), h);
         let mut b = entry(&words(&name));
         b.bit(false);
         b.bit(false);
@@ -445,7 +761,11 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
     if !by.layers.contains_key("0") { return Err("a DXF without the layer 0".into()); }
     // a DXF may name a layer that it has no entry for: that layer is white, with thin full lines
     let entities = items(section(&all, "ENTITIES"));
-    for name in entities.iter().map(|e| e.word(8, "0")) {
+    let mut defs: Vec<(Item, Vec<Item>)> = vec![];
+    for i in items(section(&all, "BLOCKS")) {
+        if i.kind == "BLOCK" { defs.push((i, vec![])); } else if i.kind != "ENDBLK" { defs.last_mut().ok_or("a DXF with things before its first block")?.1.push(i); }
+    }
+    for name in entities.iter().chain(defs.iter().flat_map(|d| d.1.iter())).map(|e| e.word(8, "0")) {
         if by.layers.contains_key(&name.to_uppercase()) { continue; }
         let h = f.new_handle();
         let mut b = entry(&words(&name));
@@ -468,50 +788,72 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
     let (mut spaces, mut boxes) = ([0u32; 2], [[[1e20f64; 2], [-1e20f64; 2]]; 2]);
     let mut windows = 0; // the layout's first viewport
     let homes = [f.new_handle(), f.new_handle()];
-    for paper in [false, true] {
-        let block = f.new_handle();
-        let mine: Vec<&Item> = entities.iter().filter(|e| (e.word(67, "0").trim() == "1") == paper).collect();
-        let (first, n) = (f.next, mine.len() as u32);
-        f.next += n + 1;
-        for (k, e) in mine.iter().enumerate() {
-            let h = first + k as u32;
-            let (mut b, r0) = common(Some(e), &by, paper, (k > 0).then(|| h - 1), (k as u32 + 1 < n).then(|| h + 1), h)?;
-            let mut own = Bits::default();
-            let kind = drawn(e, &by, &mut b, &mut own)?;
-            let mut r = r0;
-            r.add(&own);
-            f.put(h, kind, &b, &r);
-            if kind == 34 && windows == 0 { windows = h; }
-            let far = if kind == 18 { e.num(40, 0.0)? } else { 0.0 };
-            let b = &mut boxes[paper as usize];
-            for (c, axis) in [(10, 0), (20, 1)] {
+
+    // the blocks: first a handle for each, as they stand in one another
+    let mut kept: Vec<(u32, Item, Vec<Thing>)> = vec![];
+    for (d, own) in defs {
+        let name = d.word(2, "");
+        let up = name.to_uppercase();
+        if ["*MODEL_SPACE", "*PAPER_SPACE"].contains(&up.as_str()) { continue; }
+        if up.starts_with("*PAPER_SPACE") {
+            if own.is_empty() { continue; }
+            return Err("a second layout with something on it".into());
+        }
+        if d.int(70, 0)? & 4 != 0 { return Err(format!("the block {name:?}, which is another file")); }
+        let h = f.new_handle();
+        if by.blocks.insert(up, h).is_some() { return Err(format!("two blocks named {name:?}")); }
+        kept.push((h, d, things(own)?));
+    }
+    for e in tables.iter().filter(|e| e.kind == "BLOCK_RECORD") {
+        if let Some(&h) = by.blocks.get(&e.word(2, "").to_uppercase()) { by.old.insert(e.word(5, ""), h); }
+    }
+    let mut dims = vec![];
+    for e in tables.iter().filter(|e| e.kind == "DIMSTYLE" && !e.word(2, "").is_empty()) {
+        let name = e.word(2, "");
+        let h = if name.eq_ignore_ascii_case("Standard") { 0x27 } else { f.new_handle() };
+        by.sizes.insert(name.to_uppercase(), h);
+        dims.push((h, e));
+    }
+    if !by.sizes.contains_key("STANDARD") { return Err("a DXF without the dimension style Standard".into()); }
+    for (h, e) in &dims {
+        let mut b = entry(&words(&e.word(2, "")));
+        sizes(&mut b, e)?;
+        b.bit(false);
+        let mut r = refs(0xA);
+        r.h(5, by.old.get(&e.word(340, "")).copied().unwrap_or(0x11));
+        for c in [341, 342, 343, 344] { r.h(5, by.old.get(&e.word(c, "")).copied().unwrap_or(0)); }
+        f.put(*h, 69, &b, &r);
+    }
+    f.table(8, &dims.iter().map(|d| d.0).collect::<Vec<_>>(), &[]);
+
+    let mut uses: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut blocks = vec![];
+    for (h, d, own) in &kept {
+        let (mut x, _) = block(&mut f, words(&d.word(2, "")), *h, own, &by, Home::In(*h), d.point(10, [0.0; 3])?, &mut uses)?;
+        x.about = words(&d.word(4, ""));
+        blocks.push(x);
+    }
+    let (on_paper, in_model): (Vec<Thing>, Vec<Thing>) = things(entities)?.into_iter().partition(|x| x.e.word(67, "0").trim() == "1");
+    for (paper, mine) in [(false, &in_model), (true, &on_paper)] {
+        let k = paper as usize;
+        spaces[k] = f.new_handle();
+        let name: &[u8] = if paper { b"*Paper_Space" } else { b"*Model_Space" };
+        let (mut x, placed) = block(&mut f, name.to_vec(), spaces[k], mine, &by, if paper { Home::Paper } else { Home::Model }, [0.0; 3], &mut uses)?;
+        x.home = homes[k];
+        blocks.push(x);
+        for (thing, h) in mine.iter().zip(placed) {
+            let e = &thing.e;
+            if e.kind == "VIEWPORT" && windows == 0 { windows = h; }
+            let far = if e.kind == "CIRCLE" { e.num(40, 0.0)? } else { 0.0 };
+            let b = &mut boxes[k];
+            let ends: &[(i32, usize)] = if e.kind == "LINE" { &[(10, 0), (20, 1), (11, 0), (21, 1)] } else { &[(10, 0), (20, 1)] };
+            for &(c, axis) in ends {
                 for v in e.all(c).filter_map(|v| v.trim().parse::<f64>().ok()) { b[0][axis] = b[0][axis].min(v - far); b[1][axis] = b[1][axis].max(v + far); }
             }
         }
-        let name: &[u8] = if paper { b"*Paper_Space" } else { b"*Model_Space" };
-        for (h, kind) in [(block, 4), (first + n, 5)] {
-            let (mut b, r) = common(None, &by, paper, None, None, h)?;
-            if kind == 4 { b.tv(name); }
-            f.put(h, kind, &b, &r);
-        }
-        spaces[paper as usize] = f.new_handle();
-        let mut b = entry(name);
-        for _ in 0..4 { b.bit(false); }
-        b.bit(false);
-        b.bds(&[0.0; 3]);
-        b.tv(b"");
-        b.rc(0);
-        b.tv(b"");
-        b.bl(0);
-        let mut r = refs(1);
-        r.h(3, block);
-        r.h(4, if n > 0 { first } else { 0 });
-        r.h(4, if n > 0 { first + n - 1 } else { 0 });
-        r.h(3, first + n);
-        r.h(5, homes[paper as usize]);
-        f.put(spaces[paper as usize], 49, &b, &r);
     }
-    f.table(0, &[], &spaces);
+    for x in &blocks { block_entry(&mut f, x, uses.get(&x.head).map_or(&[], |u| u)); }
+    f.table(0, &blocks.iter().map(|x| x.head).filter(|h| !spaces.contains(h)).collect::<Vec<_>>(), &spaces);
     for b in &mut boxes { if b[0][0] > b[1][0] { *b = [[0.0; 2], [0.0; 2]]; } }
 
     // the layouts: the page of each space
@@ -603,14 +945,6 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
     b.rc(0);
     f.put(ACAD, 67, &b, &refs(9));
     f.table(7, &[ACAD], &[]);
-    let mut b = entry(b"Standard");
-    sizes(&mut b);
-    b.bit(false);
-    let mut r = refs(0xA);
-    r.h(5, 0x11);
-    for _ in 0..4 { r.h(5, 0); }
-    f.put(0x27, 69, &b, &r);
-    f.table(8, &[0x27], &[]);
     for t in [4, 5, 9] { f.table(t, &[], &[]); }
 
     let top: [(&[u8], u32); 5] = [(b"ACAD_GROUP", GROUPS), (b"ACAD_LAYOUT", LAYOUTS), (b"ACAD_MLINESTYLE", MLINES), (b"ACAD_PLOTSETTINGS", SETUPS), (b"ACAD_PLOTSTYLENAME", PLOTSTYLES)];
@@ -640,27 +974,25 @@ pub fn convert(dxf: &str) -> Out<Vec<u8>> {
     Ok(assemble(&mut f, &by, spaces, &boxes, &var))
 }
 
-/// The sizes of a dimension style, as metric drawings have them: the file has one because every file does, nothing uses it.
-fn sizes(b: &mut Bits) {
-    b.tv(b"");
-    b.tv(b"");
-    b.bds(&[1.0, 2.5, 0.625, 3.75, 1.25, 0.0, 0.0, 0.0, 0.0]);
-    for on in [false, false, false, false, false, false] { b.bit(on); }
-    for v in [1, 8, 0] { b.bs(v); }
-    b.bds(&[2.5, 2.5, 0.0, 0.03937007874016, 1.0, 0.0, 1.0, 0.625]);
-    b.bd(0.0);
-    b.bit(false);
-    b.bs(3);
-    for on in [true, false, false, false] { b.bit(on); }
-    for _ in 0..3 { b.bs(0); }
-    for v in [0, 2, 2, 2, 3, 0, 0, 2, 44, 0, 0] { b.bs(v); }
-    b.bit(false);
-    b.bit(false);
-    for v in [0, 8, 0, 0] { b.bs(v); }
-    b.bit(false);
-    b.bs(3);
-    b.bs(-2);
-    b.bs(-2);
+/// The sizes of a dimension style; what it doesn't say is as metric drawings have it.
+fn sizes(b: &mut Bits, e: &Item) -> Out<()> {
+    let real = |b: &mut Bits, list: &[(i32, f64)]| -> Out<()> { for &(c, other) in list { b.bd(e.num(c, other)?); } Ok(()) };
+    let short = |b: &mut Bits, list: &[(i32, i32)]| -> Out<()> { for &(c, other) in list { b.bs(e.int(c, other)?); } Ok(()) };
+    let flags = |b: &mut Bits, list: &[(i32, i32)]| -> Out<()> { for &(c, other) in list { b.bit(e.int(c, other)? != 0); } Ok(()) };
+    b.tv(&words(&e.word(3, "")));
+    b.tv(&words(&e.word(4, "")));
+    real(b, &[(40, 1.0), (41, 2.5), (42, 0.625), (43, 3.75), (44, 1.25), (45, 0.0), (46, 0.0), (47, 0.0), (48, 0.0)])?;
+    flags(b, &[(71, 0), (72, 0), (73, 0), (74, 0), (75, 0), (76, 0)])?;
+    short(b, &[(77, 1), (78, 8), (79, 0)])?;
+    real(b, &[(140, 2.5), (141, 2.5), (142, 0.0), (143, 0.03937007874016), (144, 1.0), (145, 0.0), (146, 1.0), (147, 0.625), (148, 0.0)])?;
+    flags(b, &[(170, 0)])?;
+    short(b, &[(171, 3)])?;
+    flags(b, &[(172, 1), (173, 0), (174, 0), (175, 0)])?;
+    short(b, &[(176, 0), (177, 0), (178, 0), (179, 0), (271, 2), (272, 2), (273, 2), (274, 3), (275, 0), (276, 0), (277, 2), (278, 44), (279, 0), (280, 0)])?;
+    flags(b, &[(281, 0), (282, 0)])?;
+    short(b, &[(283, 0), (284, 8), (285, 0), (286, 0)])?;
+    flags(b, &[(288, 0)])?;
+    short(b, &[(289, 3), (371, -2), (372, -2)])
 }
 
 fn header(f: &File, by: &Named, spaces: [u32; 2], boxes: &[[[f64; 2]; 2]; 2], var: &dyn Fn(&str, f64) -> f64) -> Vec<u8> {
@@ -697,7 +1029,7 @@ fn header(f: &File, by: &Named, spaces: [u32; 2], boxes: &[[[f64; 2]; 2]; 2], va
         b.bds(&[0.0; 18]);
     }
     let mut dims = Bits::default();
-    sizes(&mut dims);
+    sizes(&mut dims, &Item { kind: "DIMSTYLE".into(), t: vec![] }).expect("sizes that are all left out");
     // the same list, but the header has the handles before the last two numbers
     let mut last = Bits::default();
     last.bs(-2);

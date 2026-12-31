@@ -118,9 +118,9 @@ def test_the_same_drawing_gives_the_same_file(tmp_path):
 
 def test_what_it_does_not_know_is_an_error(tmp_path):
     doc = ezdxf.new("R2010")
-    doc.modelspace().add_ellipse((0, 0), (5, 0), 0.5)
+    doc.modelspace().add_ray((0, 0), (5, 0))
     doc.saveas(tmp_path / "drawing-a.dxf")
-    with pytest.raises(OSError, match="ELLIPSE"):
+    with pytest.raises(OSError, match="RAY"):
         dwg.write(tmp_path, OWN)
 
 

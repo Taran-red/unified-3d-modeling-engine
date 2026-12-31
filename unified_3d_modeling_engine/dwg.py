@@ -34,7 +34,11 @@ def find(env=os.environ, which=shutil.which, places=None, engine=system.engine) 
     try:
         return {"kind": "own", "to_dwg": [engine()], "to_dxf": []}
     except ValueError:
-        pass  # not built for this system
+        return installed(env, which, places)  # not built for this system
+
+
+def installed(env=os.environ, which=shutil.which, places=None) -> dict | None:
+    """A converter that is on this computer, or None."""
     found = system.dwg_converters(env=env) if places is None else places
     if found:
         return _is(found[0])
@@ -83,6 +87,14 @@ def _convert(files, out, to, tool):
             shutil.copy(got, out / got.name)
 
 
+def _whole(source, out):
+    """Any 2D drawing as the engine takes it: a DXF of 2010, with the tables and layouts that old files leave out."""
+    from ezdxf import recover
+    doc, _ = recover.readfile(source)
+    doc.dxfversion = "R2010"
+    doc.saveas(out)
+
+
 def write(folder: Path, tool=None, files=None) -> list[str]:
     """A DWG beside every drawing-*.dxf of the folder (or beside `files`), and what it says when it is turned back, in BACK. Returns the names of the DWG files."""
     folder, tool = Path(folder), tool or find()
@@ -97,8 +109,15 @@ def write(folder: Path, tool=None, files=None) -> list[str]:
         for f in drawings:
             made = f.with_suffix(".dwg")
             made.unlink(missing_ok=True)
-            said = _run([*tool["to_dwg"], "dwg", str(f), str(made)])
+            with tempfile.TemporaryDirectory(prefix="unified-3d-dwg-") as tmp:
+                source = f
+                if files:  # a drawing that may be someone else's
+                    source = Path(tmp) / f.name
+                    _whole(f, source)
+                said = _run([*tool["to_dwg"], "dwg", str(source), str(made)]).replace(tmp + os.sep, "")
             if said or not made.is_file():
+                if other := installed():
+                    return write(folder, other, files)
                 raise OSError(f"the engine made no {made.name}: {said}")
             try:
                 dwgread.to_dxf(made, back / f.name)

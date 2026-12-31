@@ -162,6 +162,72 @@ def difference(was, now, renamed):
     return out | {"old": out["deleted"] | out["changed"], "new": out["added"] | out["changed"]}
 
 
+NOT_IN_DWG = {"dimfxl", "dimfxlon", "dimtfill", "dimtfillclr", "dimltype", "dimltex1", "dimltex2", "dimarcsym", "dimjogang", "dimtxtdirection", "dimldrblk", "dimblk", "dimblk1",
+              "dimblk2", "dimfit", "dimunit"}  # newer than AutoCAD 2000, or arrows, which show in the dimension's picture
+
+
+def _differs(now, again):
+    """What a drawing says that the other doesn't, thing by thing and in their order."""
+    wrong = []
+
+    def layer(d, name):
+        x = d.layers.get(name)
+        return abs(x.color), x.is_off(), x.is_frozen(), x.is_locked(), x.dxf.linetype.upper(), x.dxf.get("lineweight", -3), x.dxf.get("plot", 1)
+    for x in now.layers:
+        name = x.dxf.name
+        if not again.layers.has_entry(name) or layer(now, name) != layer(again, name):
+            wrong.append(f"the DWG has the layer {name} in another way")
+
+    def rows(d):
+        out = {"the model": list(d.modelspace()), "the paper": [e for s in d.layouts if s.name != "Model" for e in s]}
+        return out | {f"the block {b.name}": list(b) for b in d.blocks if not b.name.lower().startswith(("*model_space", "*paper_space", "$model_space", "$paper_space"))}
+    a, b = rows(now), rows(again)
+    for where in {k.lower() for k in a} ^ {k.lower() for k in b}:
+        wrong.append(f"only one of the DXF and the DWG has {where}")
+    b = {k.lower(): v for k, v in b.items()}
+    for where, things in a.items():
+        ours, theirs = ([e for e in x if e.dxftype() != "VIEWPORT"] for x in (things, b.get(where.lower(), [])))
+        if len(ours) != len(theirs):
+            wrong.append(f"the DWG has {len(theirs)} things in {where}, not {len(ours)}")
+        wrong += [f"the DWG has a {x.dxftype()} in {where} on layer {x.dxf.layer} in another way" for x, y in zip(ours, theirs) if not draftcheck.same(_look(x), _look(y)) or _more(x) != _more(y)]
+    for style in {e.dxf.dimstyle.lower() for things in a.values() for e in things if e.dxftype() == "DIMENSION"}:
+        if not now.dimstyles.has_entry(style):
+            continue
+        if not again.dimstyles.has_entry(style):
+            wrong.append(f"the DWG has no dimension style {style}")
+            continue
+        x, y = now.dimstyles.get(style).dxf, again.dimstyles.get(style).dxf
+        for k, v in now.dimstyles.get(style).dxfattribs().items():
+            if k.startswith("dim") and k not in NOT_IN_DWG and not k.endswith("_handle"):
+                w = y.get(k)
+                if (abs(v - w) > 1e-6 if isinstance(v, (int, float)) and isinstance(w, (int, float)) else str(v).lower() != str(w).lower()):
+                    wrong.append(f"the DWG has {k} {w} in the dimension style {style}, not {x.get(k)}")
+    return wrong
+
+
+def _look(e):
+    """As draftcheck.look, without the fourth point that some old files give to straight dimensions, which have only three."""
+    d = e.dxf
+    if e.dxftype() != "DIMENSION" or d.dimtype & 15 > 1 or not d.hasattr("defpoint4"):
+        return draftcheck.look(e)
+    kept = d.defpoint4
+    d.discard("defpoint4")
+    out = draftcheck.look(e)
+    d.defpoint4 = kept
+    return out
+
+
+def _more(e):
+    """What a dimension or a leader says besides how it looks."""
+    d, t = e.dxf, e.dxftype()
+    if t == "LEADER":
+        return d.dimstyle.lower(), d.get("path_type", 0), d.get("has_arrowhead", 1)
+    if t != "DIMENSION":
+        return None
+    points = [d.get("defpoint5")] if d.dimtype & 7 in (2, 3, 4, 5) else []
+    return d.dimstyle.lower(), round(d.get("actual_measurement", 0), 6), d.dimtype & 71, round(d.get("leader_length", 0), 6), [tuple(round(c, 6) + 0.0 for c in p) for p in points if p]
+
+
 def dwg(folder, name, now):
     """What is wrong with the DWG, by what it says when the converter turns it back."""
     if (folder / "dwg_error.json").is_file():
@@ -169,7 +235,10 @@ def dwg(folder, name, now):
     back = folder / "dwg_readback" / name
     if not (folder / name).with_suffix(".dwg").is_file() or not back.is_file():
         return ["there is no DWG"], {}
-    again, _ = draftcheck.load(back.read_bytes())
+    data = back.read_bytes()
+    again, _ = draftcheck.load(data)
+    if b"999" in data[-90:].split():  # by this project's own reader, which keeps all there is; other converters change this and that
+        return _differs(now, again), {}
     count = lambda d: Counter((s.name == "Model", e.dxftype(), e.dxf.layer.lower()) for s in d.layouts for e in s if e.dxftype() != "VIEWPORT")  # noqa: E731
     a, b = count(now), count(again)
     wrong = [f"the DWG has {b[k]} {k[1]} on layer {k[2]}, not {a[k]}" for k in a | b if a[k] != b[k]]
