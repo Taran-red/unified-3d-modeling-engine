@@ -197,7 +197,7 @@ Every change says how many things it must find, and with another number nothing 
 result got through in the last round; earlier rounds found faults in the check itself, which are now tests.
 
 **New: bent sheet metal.** Panels and the walls on their edges give a STEP file, the flat pattern as DXF, a bend list and a drawing. The bends are worked out by DIN 6935 or with the K factor of your workshop, and compared with a published
-example; a trial bend still has to confirm them for your metal and tools. Its check found every fault it was designed for, but missed almost half of 242 random changes to drawings of other parts. After the repair the misses in about 330 further
+example; a trial bend still has to confirm them for your metal and tools. Its check found every fault it was designed for, but missed almost half of 242 random changes to drawings of other parts. After the repairs the misses in 277 further
 changes were small shifts of short dashed lines or of words in their cell, dashed lines that lie under another line, and a few lines under a third of a millimetre long.
 
 **New: hydraulic and pneumatic diagrams.** One circuit with up to six cylinders or motors: supply, directional valves with their positions, pilot-operated check valves, throttles, limit switches, a parts list, and each axis's force and
