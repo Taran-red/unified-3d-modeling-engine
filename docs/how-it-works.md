@@ -83,6 +83,11 @@ from sheet to sheet. `sidecar/eleccheck.py` then puts that circuit under power, 
 diagrams. `sidecar/fluiddrawing.py` reads them back without either, down to which ports the lines in each box of a valve join. `sidecar/fluidcheck.py` then operates what was read: it follows the pressure from the pump and the way back to
 the tank through each valve position, with check valves that open one way, or by their pilot line. The forces and speeds in the list are worked out a second time.
 
+## Drafting in 2D
+`sidecar/draftnew.py` writes a new DXF with `ezdxf`; `sidecar/draftcheck.py` reads its raw codes without that library. A change to an existing file goes the other way round: `sidecar/dxfedit.py` edits the file's own group codes in place, so
+that nothing passes through a library that would write it anew, and `draftcheck.py` makes the same changes with `ezdxf`, compares what both drawings show, then compares the two files code by code: only the records and codes that the job
+touches may differ. `sidecar/draftpicture.py` draws the pages, and `sidecar/check_draft.py` follows every line on them. `unified_3d_modeling_engine/dxfquery.py` answers `query_dxf` with the same choice of things that a change uses.
+
 ## Lines beyond the cut
 IfcOpenShell's drawing engine cuts the model (walls, slabs and rooms on a plan or section). What is seen beyond the cut, which is nearly all of
 an elevation, is worked out by `blender/seen.py` from meshes: every edge is a line on paper, every face hides the stretch of it that runs behind

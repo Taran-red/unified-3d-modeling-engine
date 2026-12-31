@@ -18,10 +18,10 @@ from .state import read
 
 server = FastMCP("unified-3d-modeling-engine", instructions=(
     "Builds and edits IFC models (and brings STEP parts into them) in headless Blender + Bonsai, and makes machine parts as "
-    "exact STEP files, puts them together in assemblies, and draws flow, electrical, hydraulic and pneumatic diagrams, through verified jobs. "
+    "exact STEP files, puts them together in assemblies, and draws flow, electrical, hydraulic and pneumatic diagrams and 2D DXF drawings, through verified jobs. "
     "Before writing the first job of a session, call get_skill('unified-3d-modeling-engine'): how to write, run and fix jobs; for a machine "
     "part (a bracket, housing, shaft), get_skill('machine-parts'), and get_skill('3d-printing') too when it will be printed; for parts put together (bolts, bearings, a machine on its "
-    "frame), get_skill('assemblies'); for a process flow or block diagram, get_skill('flow-diagrams'); for a motor control panel's electrical diagrams, get_skill('electrical-diagrams'); for a hydraulic or pneumatic circuit, get_skill('hydraulics-and-pneumatics'). "
+    "frame), get_skill('assemblies'); for a process flow or block diagram, get_skill('flow-diagrams'); for a motor control panel's electrical diagrams, get_skill('electrical-diagrams'); for a hydraulic or pneumatic circuit, get_skill('hydraulics-and-pneumatics'); for a 2D DXF drawing, new or somebody's to change, get_skill('drafting'). "
     "For IFC work the one-step ops don't cover (`api` features: profiles, columns, beams, materials, types, MEP, "
     "relationships), call get_skill() for the reference skills and read the one that covers it before writing the "
     "call. Flow: blender_environment -> check_job -> run_job -> read the failed checks (and the skills a "
@@ -50,6 +50,7 @@ def get_skill(name: str | None = None, file: str | None = None) -> str:
     'flow-diagrams': process flow diagrams and block diagrams with their stream table.
     'electrical-diagrams': a motor control panel's single line, power and control diagrams with their lists.
     'hydraulics-and-pneumatics': the circuit diagram of cylinders and motors run by oil or air, with its parts list.
+    'drafting': 2D DXF drawings: new ones, and changes to a file somebody else made.
     The ifc-* reference skills cover IfcOpenShell API calls for `api` features (creation, geometry, profiles,
     materials, relationships, MEP, selectors, schema errors); each comes with a note on how to write its examples as
     job features and which of its calls don't exist in this IfcOpenShell. `file`: one of a skill's reference files
@@ -82,7 +83,7 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     Also returns pictures to look at (include_preview=false for none): the preview sheet (the model from the front right,
     back left, front and above, with parts the layout check flagged in red), the job's own elements, and the drawings.
     A part job (document_type "part") runs without Blender in 15 to 30 s; its result has `measured` (size, volume, mass).
-    So does an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, an electrical diagram ("electrical_diagram"), in twenty, and a hydraulic or pneumatic one ("fluid_power_diagram"), in ten.
+    So does an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, an electrical diagram ("electrical_diagram"), in twenty, a hydraulic or pneumatic one ("fluid_power_diagram"), in ten, and a 2D drawing ("drafting"), in ten.
     `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user."""
     result = supervisor.run_job(_load(job, job_path))
     if not include_preview:
@@ -146,6 +147,29 @@ def query_ifc(query: str, path: str | None = None, job_id: str | None = None, pr
             row["psets"] = {k: {pk: pv for pk, pv in v.items() if pk != "id"} for k, v in ue.get_psets(e).items()}
         rows.append(row)
     return {"model": str(model), "schema": f.schema, "matched": len(hits), "returned": len(rows), "elements": rows}
+
+
+@server.tool()
+def query_dxf(path: str | None = None, job_id: str | None = None, select: dict | None = None, limit: int = 50,
+              compare_with: str | None = None) -> dict:
+    """Read-only look into a DXF drawing: its layers, blocks with their attributes, and texts. With `select`, the things
+    a drafting job's change with the same `select` would choose, with handles and places: use the count as `expect`
+    (e.g. {"block": "Door 900"}, {"layer": "Walls", "type": "LINE"}, {"text": "Work*"}, {"window": [0, 0, 5000, 3000]}).
+    With `compare_with` (another .dxf), what differs from that older version.
+    Give an absolute `path`, or `job_id` for a verified drafting job's drawing."""
+    from . import dxfquery
+    if (path is None) == (job_id is None):
+        raise ValueError("pass exactly one of path or job_id")
+    for p in (path, compare_with):
+        if p is not None and (not Path(p).is_absolute() or Path(p).suffix.lower() != ".dxf"):
+            raise ValueError("path and compare_with must be absolute .dxf paths")
+    if job_id is not None:
+        folder = _state.RUNS / job_id / "verified"
+        name = read(folder / "job.json")["outputs"]["model"]
+        if not name.lower().endswith(".dxf"):
+            raise ValueError("that job's result is no DXF drawing; pass the path of one")
+        path = str(folder / name)
+    return dxfquery.look(path, select, limit, compare_with)
 
 
 def detach_stdin():

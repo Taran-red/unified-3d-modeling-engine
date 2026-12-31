@@ -2,7 +2,7 @@
 
 **Unified 3D Modeling Engine** (`unified-3d-modeling-engine`; called *Blender MCP* until December 2026) is an MCP server that lets an AI agent
 (Claude, or any MCP client) build, edit and check **IFC building models**, bring **STEP CAD parts** into them,
-and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, the **electrical diagrams** of motor control panels and **hydraulic and pneumatic circuits**, using headless **Blender + Bonsai** and an open CAD kernel.
+and make **machine parts** from sketches and **assemblies** of them as exact STEP files, and draw **flow diagrams**, the **electrical diagrams** of motor control panels and **hydraulic and pneumatic circuits**, and **2D DXF drawings**, new ones or changes to a file you have, using headless **Blender + Bonsai** and an open CAD kernel.
 
 The agent doesn't drive Blender step by step. It writes a *job*: a JSON description of what to build and how to
 prove it. The server then:
@@ -12,7 +12,7 @@ prove it. The server then:
 3. **verifies the result in a separate, fresh Blender process** against the checks the job declared;
 4. returns evidence: pass or fail per check, measured numbers, preview images, and the files.
 
-It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, one for flow diagrams, one for electrical diagrams, one for hydraulics and pneumatics, and 13 IFC reference skills (profiles,
+It also ships **skills**: a main skill on how to write, run and fix jobs, one for machine parts, one for assemblies, one for flow diagrams, one for electrical diagrams, one for hydraulics and pneumatics, one for 2D drafting, and 13 IFC reference skills (profiles,
 materials, geometry, MEP, relationships...). The server serves them over MCP, so every client gets them, including
 clients that can't read files from disk.
 
@@ -117,6 +117,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   checker reads by their lines alone and then operates: every button, trip, timer and the emergency stop, looking at which phases reach which motor.
 - The **hydraulic circuit of a press** and the **pneumatic circuit of a pick-and-place unit**, from bores, pressures and what each valve should do at rest. The checker reads the symbols and lines, switches each coil on and follows
   the pressure: every axis has to move both ways, be slowed where it was asked, and hold its load when the valve is in the middle.
+- The **floor plan of a machine shop** as a DXF drawing with layers, blocks and dimensions, then **a change to it**: machines moved, turned, copied and renumbered, a bench added. The result comes with a list and a picture of the changes
+  (red as it was, green as it is now), and everything nobody asked for is the same in the file, line by line.
 - A **flow control station** from one field of a pipe: control valve with its actuator, two block valves and a bypass with a globe valve, on the P&ID with its transmitter and controller. The checker follows the
   finished line from end to end and wants tee, block valve, control valve, block valve, tee, in that order.
 - A **pump line with its instruments on the pipe**: pressure gauge, thermometer and pressure transmitter, each with its coupling and, for pressure, a root valve. The same three are on the P&ID in their
@@ -188,6 +190,10 @@ and a plant model can be held against its diagram. About 350 random plants came 
 and its wire, terminal, cable and parts lists. Ratings that can't carry a motor's current are refused. A second program recognises every symbol by its shape, follows every wire and operates the panel as drawn; it was tried on about 150
 random panels, which all read right, and on 470 random faults, of which the few it missed led to fixes. Nothing is calculated, and a qualified electrician has to check a panel before it is built.
 
+**New: 2D drafting.** Draw a DXF from a job, or change one that somebody else made: move, copy, turn, delete, change layers, words and block attributes, add things. The file's own text is edited in place, so what isn't touched stays as it was.
+Every change says how many things it must find, and with another number nothing is changed. A second program makes the same changes with other tools and compares. On random chains of changes that weren't used while building it, no wrong
+result got through in the last round; earlier rounds found faults in the check itself, which are now tests.
+
 **New: hydraulic and pneumatic diagrams.** One circuit with up to six cylinders or motors: supply, directional valves with their positions, pilot-operated check valves, throttles, limit switches, a parts list, and each axis's force and
 speed. A load that the pressure can't move is refused. It was tried on over 300 random circuits, which all read right, and on about 2,000 random faults on others: the faults it missed led to fixes, and what it still doesn't see in the last
 round changes nothing in the meaning (a spring drawn mirrored, a tag on the other side of its symbol). Losses aren't calculated, and a qualified person has to check a circuit before it is built.
@@ -246,6 +252,8 @@ far: a typed steel column.
   starters, two-speed or single-phase motors, controller cards or panel layouts. Tags and wire numbers follow the engine's own scheme, the symbols weren't compared with the text of IEC 60617, and the motors aren't compared with a 3D model's.
 - Hydraulic and pneumatic diagrams: one circuit per job with up to six axes on one A3 sheet, one pump with a fixed flow. No proportional, sequence or counterbalance valves, no variable pumps, no vacuum. Forces and speeds are without losses; pipes,
   hoses, cooler and accumulator aren't sized, and the coils aren't tied to an electrical diagram. The symbols weren't compared with the text of ISO 1219.
+- 2D drafting reads and writes text DXF from R12 on, no DWG as a base. It was tried on files made by a DXF library and roughened, not yet on files saved by AutoCAD or another CAD program. In a file that is changed, dimensions can be moved or
+  deleted but not copied, turned or added, what is inside a block can't be edited, and hatches and dimensions don't follow an outline that moves. Nothing checks that texts keep clear of each other.
 - P&IDs show the lines a job makes, one sheet per diagram; their layout can't be set by hand, a pump takes three lines at most, a relief valve's set
   pressure isn't shown, and interlocks have no symbols yet. The symbols follow common practice; they weren't compared with the text of ISO 10628-2 or ANSI/ISA-5.1.
 - Isometrics aren't to scale. A line that doesn't fit one A0 sheet, or that can't be drawn clearly, gets none (a warning says so). They have no spools, revisions or continuation over several sheets yet, and no welds of branches: those are on the branch's own sheet.
@@ -445,6 +453,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | `job_status` | State and evidence of an earlier job |
 | `render_model` | A presentation picture of a verified model with sun, sky and shadows. Renders in the background at low priority, without a graphics card; call it again for the picture |
 | `query_ifc` | Reads an IFC file: elements by selector, with their properties |
+| `query_dxf` | Looks into a DXF drawing: layers, blocks, texts, the things a choice finds, or what differs from an older version |
 
 ### Skills
 
@@ -458,6 +467,7 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | `flow-diagrams` | Process flow diagrams and block diagrams: streams, the stream table, what has to add up |
 | `electrical-diagrams` | A motor control panel: starters, interlocks, control voltage, the lists, and what has to come from the user |
 | `hydraulics-and-pneumatics` | A circuit run by oil or air: valves and their centre positions, holding and slowing a load, the lists |
+| `drafting` | 2D DXF drawings: new ones with layers, blocks and dimensions, and changes to a file somebody else made |
 | `ifc-api` | The `ifcopenshell.api` modules and calling conventions |
 | `ifc-concepts` | IFC data model: spatial structure, placements, representations, relationships |
 | `ifc-elements` | IFC classes and how to traverse them |

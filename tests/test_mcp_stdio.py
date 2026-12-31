@@ -33,14 +33,18 @@ async def call_tools(calls, timeout):
     return out
 
 
-def test_tools_that_load_native_modules_answer_over_stdio():
+def test_tools_that_load_native_modules_answer_over_stdio(tmp_path):
+    from draftfiles import base
+    (tmp_path / "plan.dxf").write_bytes(base()[0])
     out = asyncio.run(call_tools([
+        ("query_dxf", {"path": str(tmp_path / "plan.dxf"), "compare_with": str(tmp_path / "plan.dxf")}),
         ("query_ifc", {"query": "IfcWall", "path": str(ROOT / "samples" / "small-office.ifc")}),
         ("blender_environment", {}),  # imports build123d (OCP DLLs) inside the server on first use
         ("get_skill", {"name": "ifc-profiles"}),
     ], timeout=150))
     assert out["get_skill"].startswith("> **Note.**")
     assert out["query_ifc"]["matched"] > 0
+    assert out["query_dxf"]["changed"] == 0
     env = out["blender_environment"]
     assert env["step_sidecar"].get("build123d"), env["step_sidecar"]
     assert "status" in env["host"]

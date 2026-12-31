@@ -445,6 +445,15 @@ A qualified person has to check a circuit before it is built. Examples: [`demo-p
 [`demo-pick-and-place-air-r1.json`](../jobs/examples/demo-pick-and-place-air-r1.json). The
 [hydraulics and pneumatics skill](../unified_3d_modeling_engine/skills/hydraulics-and-pneumatics/SKILL.md) has the format and the limits.
 
+### Drafting in 2D
+
+A job with `"document_type": "drafting"` writes a DXF drawing: lines, polylines, circles, arcs, texts, hatches, dimensions and blocks with attributes, on layers with colours, line types and weights. With a `base` it changes a copy of a DXF
+file you have: `move`, `copy`, `rotate`, `delete`, `change_layer`, `replace_text`, `set_attribute`, `rename_layer`, and new things. Ask the agent to look into the file with `query_dxf` first. The result comes with pictures (PDF, PNG, SVG), and
+a change with `changes.csv` and a page that shows it in red and green. No Blender is needed.
+
+Try the first change on a copy and open it in your CAD program: files saved by AutoCAD haven't been tested yet. Examples: [`demo-shop-plan-r1.json`](../jobs/examples/demo-shop-plan-r1.json),
+[`demo-shop-change-r1.json`](../jobs/examples/demo-shop-change-r1.json). The [drafting skill](../unified_3d_modeling_engine/skills/drafting/SKILL.md) has the format and the limits.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

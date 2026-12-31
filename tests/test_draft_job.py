@@ -116,3 +116,26 @@ def test_it_also_comes_as_dwg_and_is_read_back(runs, tmp_path, monkeypatch):
     assert failed(tmp_path / "v", job) == set()
     back.write_bytes(back.read_bytes().replace(b"18800.0", b"18900.0"))
     assert failed(tmp_path / "v", job) == {"dwg"}
+
+
+@pytest.mark.parametrize("kind", ["DASHED", "CENTER", "DOT", "HIDDEN", None])
+def test_a_line_that_is_missing_in_the_picture_is_found_dashed_or_not(tmp_path, kind):
+    import draftpicture
+    from ezdxf import recover
+
+    from unified_3d_modeling_engine import render
+    job = {"units": "mm", "layers": [{"name": "Axes", **({"linetype": kind} if kind else {})}], "outputs": {"model": "a.dxf"}, "features": [
+        {"id": "frame", "op": "polyline", "layer": "0", "points": [[0, 0], [9000, 0], [9000, 6000], [0, 6000]], "closed": True}, {"id": "ring", "op": "circle", "layer": "Axes", "center": [4000, 3000], "radius": 1500}]}
+    import io
+
+    import draftnew
+    data = draftnew.write(job)
+    (tmp_path / "a.dxf").write_bytes(data)
+    doc, _ = recover.read(io.BytesIO(data))
+    for whole in (True, False):
+        if not whole:
+            doc.modelspace().delete_entity(doc.modelspace().query("CIRCLE").first)
+        views = draftpicture.draw(tmp_path, doc)
+        (tmp_path / "native.json").write_text(json.dumps({"drawings": {"views": views}}), encoding="utf-8")
+        render.render(tmp_path)
+        assert ("picture" in failed(tmp_path, job)) != whole

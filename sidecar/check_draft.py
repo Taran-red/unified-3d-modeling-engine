@@ -37,14 +37,14 @@ def _parts(e, deep=0):
         yield e
 
 
-def _points(e, doc, step):
-    """Points along everything of a thing that must show as a whole line."""
+def _points(e, doc, step, dashed=False):
+    """Points along everything of a thing that must show, as a whole line or, dashed, in part."""
     out = []
     for x in _parts(e):
         layer = doc.layers.get(x.dxf.layer) if x.dxf.layer in doc.layers else None
         kind = x.dxf.get("linetype", "BYLAYER").upper()
         kind = layer.dxf.linetype.upper() if kind == "BYLAYER" and layer else kind
-        if x.dxf.get("invisible", 0) or layer is not None and (layer.is_off() or layer.is_frozen()) or kind not in ("CONTINUOUS", "BYLAYER", "BYBLOCK"):
+        if x.dxf.get("invisible", 0) or layer is not None and (layer.is_off() or layer.is_frozen()) or (kind not in ("CONTINUOUS", "BYLAYER", "BYBLOCK")) != dashed:
             continue
         try:
             pts = [x.dxf.start, x.dxf.end] if x.dxftype() == "LINE" else list(x.flattening(step / 20))
@@ -86,7 +86,7 @@ def pictures(folder, now, was, asked):
         return files[name][..., k]
     red, boxes, _ = drawcheck.stack(layout, lambda name: part(name, 0))
     rgb = np.dstack([red, *(drawcheck.stack(layout, lambda name, k=k: part(name, k))[0] for k in (1, 2))])
-    want = {("drawing", s.name) for s in now.layouts if any(e.dxftype() != "VIEWPORT" and _points(e, now, 1e9) for e in s)}
+    want = {("drawing", s.name) for s in now.layouts if any(e.dxftype() != "VIEWPORT" and (_points(e, now, 1e9) or _points(e, now, 1e9, True)) for e in s)}
     if asked is not None:
         want |= {("changes", s) for s in asked["where"]}
     wrong += [f"there is no page of {'the changes in ' if kind == 'changes' else ''}{name}" for kind, name in sorted(want - {(v["kind"], v["layout"]) for v in views})][:12]
@@ -101,17 +101,17 @@ def pictures(folder, now, was, asked):
             things = [(e, was, "was") for e in was.layouts.get(v["layout"]) if e.dxf.handle in asked["old"]] + things
         step, found = 1.5 / (scale * px), []
         for e, doc, kind in things:
-            pts = _points(e, doc, step)
-            if pts:
-                found.append((e, kind, pts[::max(1, len(pts) * len(things) // LIMIT)] or pts[:1]))
+            for dashed in (False, True):
+                if pts := _points(e, doc, step, dashed):
+                    found.append((e, kind, pts[::max(1, len(pts) * len(things) // LIMIT)] or pts[:1], 0.1 if dashed else 0.85))
         other = {}  # a pixel that several kinds go through has the colour of the last
         if v["kind"] == "changes":
-            for _, kind, pts in found:
+            for _, kind, pts, _ in found:
                 x, y = place(np.asarray(pts, float).T)
                 for q in set(zip(np.rint(x / 3).astype(int).tolist(), np.rint(y / 3).astype(int).tolist())):
                     other.setdefault(q, set()).add(kind)
         hidden = []
-        for e, kind, pts in found:
+        for e, kind, pts, part in found:
             shows = _seen(rgb, place, pts, COLOURS[kind] if v["kind"] == "changes" else None)
             if v["kind"] == "changes":
                 x, y = place(np.asarray(pts, float).T)
@@ -120,7 +120,7 @@ def pictures(folder, now, was, asked):
                     continue
                 shows = shows[alone]
             looked += len(shows)
-            if shows.mean() < 0.85:
+            if shows.mean() < part:
                 hidden.append(f"{v['name']}: the {e.dxftype()} {e.dxf.handle} on layer {e.dxf.layer} " + (f"isn't shown {({'now': 'green', 'was': 'red', 'same': 'grey'})[kind]}" if v["kind"] == "changes" else "doesn't show"))
         wrong += hidden
     return wrong, {"pages": len(views), "points": looked}

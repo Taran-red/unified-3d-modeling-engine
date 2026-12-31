@@ -12,7 +12,7 @@ from unified_3d_modeling_engine.state import ROOT
 def test_catalogue_has_main_skill_then_reference_skills():
     cat = skills.catalogue()
     assert list(cat)[0] == "unified-3d-modeling-engine" and not cat["unified-3d-modeling-engine"]["reference"]
-    assert len(cat) == 21 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
+    assert len(cat) == 22 and all(g["reference"] == n.startswith("ifc-") for n, g in cat.items())
     for name, g in cat.items():
         assert g["description"], name
         for f in g["files"]:  # every reference file is served
@@ -83,7 +83,7 @@ def test_failed_api_call_points_at_skills():
 
 
 def test_the_machine_parts_skill_is_served_as_it_is_and_its_example_is_a_good_job():
-    for name in ("machine-parts", "assemblies", "flow-diagrams", "electrical-diagrams", "hydraulics-and-pneumatics"):
+    for name in ("machine-parts", "assemblies", "flow-diagrams", "electrical-diagrams", "hydraulics-and-pneumatics", "drafting"):
         assert skills.read(name).startswith(f"---\nname: {name}")
     text = skills.read("machine-parts")
     assert text.startswith("---\nname: machine-parts")  # the note about IfcOpenShell calls is for the ifc-* skills
@@ -115,3 +115,9 @@ def test_the_example_in_the_hydraulics_skill_is_a_valid_job():
     text = (skills.SKILLS / "hydraulics-and-pneumatics" / "SKILL.md").read_text(encoding="utf-8")
     job = json.loads(re.search(r"```json\n(\{\"schema_version.*?)\n```", text, re.S)[1])
     assert job["document_type"] == "fluid_power_diagram" and schema.report(job)["problems"] == []
+
+
+def test_the_example_in_the_drafting_skill_is_a_valid_job():
+    text = (skills.SKILLS / "drafting" / "SKILL.md").read_text(encoding="utf-8")
+    job = json.loads(re.search(r"```json\n(\{\"schema_version.*?)\n```", text, re.S)[1])
+    assert job["document_type"] == "drafting" and schema.report(job)["problems"] == []
