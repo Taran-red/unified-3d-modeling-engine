@@ -1,0 +1,21 @@
+[package]
+name = "u3d-engine"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Strength of solid parts for the Unified 3D Modeling Engine: a finite cell solver that needs no mesh. No dependencies."
+
+[lib]
+name = "u3d_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "u3d-engine"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

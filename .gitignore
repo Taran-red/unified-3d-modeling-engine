@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 .mcp.json
 /tools/
+/engine/target/
