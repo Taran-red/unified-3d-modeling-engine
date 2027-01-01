@@ -5,7 +5,7 @@ import numpy as np
 
 import pipeplan
 
-CSS = ".u3d-overbeam path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 2.4 0.9; }\n"
+CSS = ".u3d-overbeam path, .u3d-overconveyor path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 2.4 0.9; }\n"
 WITH = ("IfcCurtainWall", "IfcRailing", "IfcStair", "IfcRamp", "IfcDoor", "IfcWindow")  # members of these belong to them
 SKIN = "Hall cladding"  # the purlins and rails that elements.hall_cladding makes: hundreds of lines that would cover a floor plan
 
@@ -25,6 +25,17 @@ def collect(ifc, model):
             if len(faces):
                 out[el.GlobalId] = (verts, faces)
     return out
+
+
+def conveyors(ifc, model):
+    """{guid: (verts, faces)} of every conveyor from its sizes, world mm."""
+    made = [e for e in ifc.by_type("IfcTransportElement") if e.ObjectType in ("Belt conveyor", "Roller conveyor") and e.Representation]
+    return {e.GlobalId: tuple(np.array(x).reshape(-1, 3) for x in model.mesh(e)) for e in made}
+
+
+def drawn_whole(doc, shapes, lo, hi, spot):
+    """The same for conveyors, each as one shape: the outline of every roller would be a thicket."""
+    return pipeplan.drawn(doc, {g: pipeplan.overhead(v, f, lo, hi).convex_hull for g, (v, f) in shapes.items() if v[:, 2].max() > lo and v[:, 2].min() < hi}, spot, "overconveyor", "data_conveyor")
 
 
 def drawn(doc, beams, lo, hi, spot):

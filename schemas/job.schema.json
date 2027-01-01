@@ -2411,6 +2411,122 @@
           "additionalProperties": false
         },
         {
+          "description": "A straight belt or roller conveyor (IfcTransportElement) from its sizes: side frames, belt or rollers, legs and motor. It may rise or fall. Drawings name and list it. Refused when loads would slide, or lie on fewer than three rollers. Sizes only: no drive power, belt pull or strength.",
+          "properties": {
+            "op": {
+              "const": "conveyor"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "kind": {
+              "enum": [
+                "belt",
+                "roller"
+              ]
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of the end where loads get on."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of the other end. Between two conveyors in line leave a gap of some 60 mm."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The floor it stands on above the storey (default 0)."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "What the loads stand on, above that floor, at the start."
+            },
+            "end_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The same at the end (default: level). A roller conveyor can only fall."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the side frames: the widest load and 50 to 100 mm more."
+            },
+            "load": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "length_mm",
+                "width_mm",
+                "height_mm"
+              ],
+              "description": "The smallest load's length, the widest one's width, the highest one's height.",
+              "properties": {
+                "length_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Along the conveyor: decides how close the rollers are."
+                },
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Across it."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "This much stays free above it."
+                }
+              }
+            },
+            "surface": {
+              "enum": [
+                "smooth",
+                "rough",
+                "cleated"
+              ],
+              "description": "Of a belt: smooth climbs up to 16 degrees (default), rough 30, cleated 45."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two pairs of legs at most (default 2500)."
+            },
+            "roller_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The rollers' diameter (default 50)."
+            },
+            "pitch_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two rollers at most (default: a third of the load's length)."
+            },
+            "drive": {
+              "enum": [
+                "start",
+                "end",
+                "none"
+              ],
+              "description": "Where the motor hangs (default end)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "kind",
+            "start_mm",
+            "end_mm",
+            "top_mm",
+            "width_mm",
+            "load"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A tank, vessel or silo from its sizes (one IfcTank): shell, ends, flanged nozzles that pipes can start from or end at, and legs, a skirt or saddles. Sizes only: nothing is calculated for pressure or strength.",
           "properties": {
             "op": {

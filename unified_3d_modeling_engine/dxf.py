@@ -23,7 +23,7 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "IfcStair": "Stairs", "IfcStairFlight": "Stairs", "u3d-stair": "Stairs", "IfcRamp": "Stairs", "IfcRampFlight": "Stairs", "u3d-ramps": "Stairs", "IfcRailing": "Railings", "IfcSpace": "Rooms",
     "IfcPipeSegment": "Pipes", "IfcPipeFitting": "Pipes", "IfcFlowSegment": "Pipes", "IfcFlowFitting": "Pipes", "IfcValve": "Valves",
     "IfcFlowController": "Valves", "IfcDiscreteAccessory": "Supports", "u3d-equipment": "Equipment", "projection": "Outlines",
-    "u3d-overhead": "Pipes above the cut", "u3d-overbeam": "Beams above the cut", "u3d-high": "Windows above the cut", "u3d-dims": "Dimensions",
+    "u3d-overhead": "Pipes above the cut", "u3d-overbeam": "Beams above the cut", "u3d-overconveyor": "Conveyors above the cut", "u3d-high": "Windows above the cut", "u3d-dims": "Dimensions",
     "u3d-level": "Levels", "u3d-grid": "Grid", "u3d-grid-dim": "Grid", "u3d-tags": "Tags", "u3d-pipe-labels": "Pipe names", "u3d-valve-labels": "Valve names", "u3d-height-labels": "Pipe heights", "u3d-equipment-labels": "Equipment names", "u3d-pit-labels": "Pit names",
     "u3d-footing": "Footings", "u3d-footing-labels": "Footing marks", "u3d-standing": "Columns",
     "u3d-title": "Title block", "u3d-note": "Notes", "u3d-north": "North arrow", "u3d-schedule": "Schedule",

@@ -288,6 +288,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   rows fit before you write it: a single row takes 1100 mm, a double one 2400, an aisle its width and 100 more. A level needs the load, the beam (120) and 75 to 150 mm on top of the one below. Leave room at the rows'
   ends for the truck to turn, `tunnels` where people have to get out, and keep columns, pipes and low beams out of the aisles: the check names what stands there. Ask for the truck's aisle and lift, the
   heaviest load and what the sprinklers need above it; if you guess, say so. Nothing is calculated for strength. Example: `jobs/examples/demo-racking-r1.json`.
+- **Conveyors**: `{"op": "conveyor", "name": "CV-1", "container": "$ground", "kind": "belt", "start_mm": [1000, 2000], "end_mm": [7000, 2000], "top_mm": 750, "end_top_mm": 2300, "width_mm": 500, "load": {"length_mm": 400, "width_mm": 400, "height_mm": 500}}`.
+  `kind` belt or roller; `load` is the smallest length, the widest width and the highest height, and decides the rollers and the room kept free. A smooth belt climbs 16 degrees at most
+  (`surface` rough 30, cleated 45); rollers only fall. Leave some 60 mm between two in line. No drive power or strength.
 - **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
   "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` (and `instruments.csv` when pipes have `gauges`) and all as sheets. Use
   the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.

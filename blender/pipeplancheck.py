@@ -43,12 +43,12 @@ def labels(root, kind):
     return found
 
 
-def beams(root):
-    """{a beam's guid: its dashed outline's closed rings}."""
+def beams(root, cls="overbeam", what="beam"):
+    """{a beam's guid: its dashed outline's closed rings}; or a conveyor's."""
     out = {}
     for g in root.getElementsByTagName("g"):
-        if g.getAttribute("class") == "u3d-overbeam":
-            out.setdefault(g.getAttribute("data-beam"), []).extend(_points(part) for p in g.getElementsByTagName("path") for part in p.getAttribute("d").split("M")[1:])
+        if g.getAttribute("class") == f"u3d-{cls}":
+            out.setdefault(g.getAttribute(f"data-{what}"), []).extend(_points(part) for p in g.getElementsByTagName("path") for part in p.getAttribute("d").split("M")[1:])
     return out
 
 

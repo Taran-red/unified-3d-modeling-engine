@@ -1279,6 +1279,11 @@ def sloped_quantities(ifc, slab):
             "thickness": float(solid.Depth * k * up[2] / np.linalg.norm(up))}
 
 
+def conveyor(ifc, res, body, f):
+    import conveyorwork  # it needs this module first
+    return conveyorwork.conveyor(ifc, res, body, f)
+
+
 def equipment(ifc, res, body, f):
     import machinework  # it needs this module first
     return machinework.equipment(ifc, res, body, f)

@@ -127,6 +127,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   place along the line, and in the instrument list. The checker measures each one from its mesh and looks for it on the straight where the job wants it.
 - An **air receiver with its relief valve**, built from the valve's API 526 orifice letter and shown on the P&ID as an angle valve with its spring. The checker measures both flanges and their distances from a second copy of
   the maker's table.
+- A **packing line** of belt and roller conveyors, each from its sizes in one step: rising, falling, and through a wall. The checker finds the rollers, legs and motors again in the finished shape and keeps the
+  way of the loads free
 - A **racked warehouse**, 24 x 36 m, with twelve rows of pallet racking and a tunnel through them from one step: 792 pallet places, counted again from the finished model. The checker keeps the aisles, the
   tunnel, every pallet place and the 500 mm above the top loads free, and names whatever stands in them
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
@@ -296,6 +298,7 @@ far: a typed steel column.
 - Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
 - Pumps, exchangers and other equipment from sizes are plain shapes: right in their nozzles, base, motor and outside sizes, not in how they look. End suction pumps and shell and tube exchangers with one arrangement of
   nozzles have their own step; everything else is put together from boxes, cylinders and cones.
+- Conveyors: straight belts and rollers on legs; no curves, lifts or troughed belts, and no drive power or strength worked out.
 - Pallet racking: straight blocks with all rows alike, and no strength, floor load or sprinklers worked out. Aisle widths and tunnels aren't marked on the plan, and the room to turn at the ends of the rows isn't checked.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.
   Railings and ladders keep to US rules (OSHA 1910); other countries' rules weren't checked.

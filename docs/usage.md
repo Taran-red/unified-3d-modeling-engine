@@ -373,6 +373,22 @@ files in [samples/](../samples)).
 - **Sizes only**: beams, uprights and the floor under them aren't calculated. The racking's maker does that, and gives the load signs.
 - Example: `jobs/examples/demo-racking-r1.json`.
 
+### Conveyors
+```json
+{"op": "conveyor", "name": "CV-1", "container": "$ground", "kind": "belt", "start_mm": [1000, 2000], "end_mm": [7000, 2000], "top_mm": 750, "end_top_mm": 2300, "width_mm": 500,
+ "load": {"length_mm": 400, "width_mm": 400, "height_mm": 500}, "drive": "start", "material": "S235"}
+```
+- One step makes a straight `belt` or `roller` conveyor: side frames, belt round its drums or rollers, legs on foot plates, and a motor under its `start` or `end` (`drive`; `none` leaves it out). `start_mm` and
+  `end_mm` are the middles of its ends on plan, `top_mm` and `end_top_mm` what the loads stand on there. Two in line need a gap of some 60 mm between them, more where one of them climbs.
+- **`load`** is the smallest load's length, the widest one's width and the highest one's height. [Three rollers have to be under every load](https://www.interroll.com/fileadmin/products/product_data/Rollers_Technical_Information_Planning/Foerderrollen_Planungsgrundlagen_EN.pdf),
+  so the rollers stand a third of its length apart at most (`pitch_mm` for closer ones).
+- **How steep**: [16 degrees on a smooth belt](https://www.engineeringtoolbox.com/conveyor-slopes-d_1559.html), [30 on a rough one and 45 with cleats](https://www.cisco-eagle.com/category/3368/incline-conveyor-guide)
+  (`surface`). Rollers only go level or fall, by 5 degrees at most. What the goods really allow is a matter of a trial or the belt's maker.
+- On plans, what runs above the cut is dashed as one outline, and the note on the sheet says so. Every conveyor has its name on the drawings and its line in the equipment list.
+- The `conveyors` check finds frames, rollers or belt, legs and motor again in the finished shape, and names whatever stands in the room of the loads, `height_mm` above the whole length.
+- **Sizes only**: drive power, belt pull, speed and strength aren't calculated, and guards, side guides and emergency stops aren't drawn.
+- Example: `jobs/examples/demo-conveyors-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
