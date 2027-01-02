@@ -241,6 +241,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_racking(f, parameters)
         elif f["op"] == "conveyor":
             return _unbuildable_conveyor(f, parameters)
+        elif f["op"] == "overhead_crane":
+            return _unbuildable_crane(f, parameters)
         elif f["op"] in ("duct", "cable_tray"):
             return _unbuildable_run(f, parameters)
         elif f["op"] == "hall_cladding":
@@ -422,6 +424,26 @@ def _unbuildable_conveyor(f, parameters):
     want = conveyors.said(n, f)
     if not any(unknown):
         conveyors.layout(**want)
+    return None
+
+
+def _unbuildable_crane(f, parameters):
+    """Why an overhead crane can't work, or None."""
+    unknown = []
+
+    def n(v):
+        got = _number(v, parameters)
+        unknown.append(got is None)
+        return 1.0 if got is None else got
+    cranes, framing = _shapes("cranes"), _shapes("framing")
+    try:
+        want = cranes.said(n, f, framing.section)
+    except ValueError:
+        if not any(unknown):
+            raise
+        return None
+    if not any(unknown):
+        cranes.layout(**want)
     return None
 
 
@@ -1052,7 +1074,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "duct", "cable_tray", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "overhead_crane", "duct", "cable_tray", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

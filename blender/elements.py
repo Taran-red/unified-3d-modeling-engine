@@ -1279,6 +1279,11 @@ def sloped_quantities(ifc, slab):
             "thickness": float(solid.Depth * k * up[2] / np.linalg.norm(up))}
 
 
+def overhead_crane(ifc, res, body, f):
+    import cranework  # it needs this module first
+    return cranework.crane(ifc, res, body, f)
+
+
 def conveyor(ifc, res, body, f):
     import conveyorwork  # it needs this module first
     return conveyorwork.conveyor(ifc, res, body, f)

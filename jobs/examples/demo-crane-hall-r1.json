@@ -1,0 +1,188 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-crane-hall-r1",
+ "document_type": "ifc_new",
+ "units": "mm",
+ "description": "A workshop hall, 20 by 36 m, with a 5 t overhead crane on brackets at the columns. The room that the crane needs on its way stays free of everything, and the report says how high and how far its hook gets. Sizes only: nothing is calculated for strength.",
+ "parameters": {
+  "bay": 6000,
+  "span": 20000,
+  "rail": 6000
+ },
+ "dependencies": {},
+ "features": [
+  {
+   "op": "new_project",
+   "name": "Crane hall",
+   "storeys": [
+    {
+     "name": "Ground",
+     "elevation_mm": 0,
+     "as": "g"
+    }
+   ]
+  },
+  {
+   "op": "grid_lines",
+   "name": "Main grid",
+   "container": "$g",
+   "x": {
+    "count": 7,
+    "spacing_mm": {
+     "param": "bay"
+    }
+   },
+   "y": {
+    "count": 2,
+    "spacing_mm": {
+     "param": "span"
+    }
+   }
+  },
+  {
+   "op": "slab",
+   "name": "Floor",
+   "container": "$g",
+   "outline_mm": [
+    {
+     "grid": "A/1",
+     "offset_mm": [
+      -500,
+      -500
+     ]
+    },
+    {
+     "grid": "A/7",
+     "offset_mm": [
+      500,
+      -500
+     ]
+    },
+    {
+     "grid": "B/7",
+     "offset_mm": [
+      500,
+      500
+     ]
+    },
+    {
+     "grid": "B/1",
+     "offset_mm": [
+      -500,
+      500
+     ]
+    }
+   ],
+   "depth_mm": 200,
+   "top_mm": 0
+  },
+  {
+   "op": "steel_hall",
+   "name": "Hall",
+   "container": "$g",
+   "at_mm": {
+    "grid": "A/1"
+   },
+   "span_mm": {
+    "param": "span"
+   },
+   "bay_mm": {
+    "param": "bay"
+   },
+   "bays": 6,
+   "eaves_mm": 9000,
+   "pitch_deg": 6,
+   "column": "HEA400",
+   "rafter": "IPE450",
+   "eaves_beam": "HEA160",
+   "brace": {
+    "shape": "pipe",
+    "diameter_mm": 114.3,
+    "wall_mm": 5
+   },
+   "material": "S355"
+  },
+  {
+   "op": "overhead_crane",
+   "name": "CR-1",
+   "container": "$g",
+   "start_mm": [
+    0,
+    10000
+   ],
+   "end_mm": [
+    36000,
+    10000
+   ],
+   "span_mm": 18710,
+   "rail_top_mm": {
+    "param": "rail"
+   },
+   "runway": "HEB300",
+   "supports_mm": [
+    0,
+    6000,
+    12000,
+    18000,
+    24000,
+    30000,
+    36000
+   ],
+   "bracket": {
+    "profile": "HEB200",
+    "face_mm": 450
+   },
+   "capacity_t": 5,
+   "approach_mm": [
+    1000,
+    1200
+   ],
+   "hook_top_mm": 5000,
+   "hook_at_mm": -3000,
+   "at_mm": 15000,
+   "material": "S355"
+  },
+  {
+   "op": "column",
+   "name": "Test stand",
+   "container": "$g",
+   "at_mm": [
+    27000,
+    6000
+   ],
+   "height_mm": 3500,
+   "profile": {
+    "shape": "rectangle",
+    "width_mm": 2500,
+    "depth_mm": 1800
+   },
+   "material": "S235"
+  }
+ ],
+ "validation": {
+  "expect_counts": {
+   "IfcTransportElement": 1
+  }
+ },
+ "outputs": {
+  "model": "demo-crane-hall.ifc",
+  "quantities": true,
+  "weights": {
+   "items": {
+    "CR-1": 5200,
+    "Test stand": 4200
+   }
+  },
+  "drawings": {
+   "views": [
+    "plans",
+    "elevations",
+    "sections"
+   ],
+   "title_block": {
+    "client": "Example client",
+    "status": "Preliminary"
+   }
+  }
+ }
+}

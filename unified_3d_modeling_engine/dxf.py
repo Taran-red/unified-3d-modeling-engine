@@ -24,7 +24,7 @@ LAYERS = {  # the class of a group, or of an element in it -> its layer
     "IfcPipeSegment": "Pipes", "IfcPipeFitting": "Pipes", "IfcFlowSegment": "Pipes", "IfcFlowFitting": "Pipes", "IfcValve": "Valves",
     "IfcDuctSegment": "Ducts", "IfcDuctFitting": "Ducts", "IfcCableCarrierSegment": "Cable trays", "IfcCableCarrierFitting": "Cable trays",
     "IfcFlowController": "Valves", "IfcDiscreteAccessory": "Supports", "u3d-equipment": "Equipment", "projection": "Outlines",
-    "u3d-overhead": "Pipes above the cut", "u3d-overduct": "Ducts above the cut", "u3d-overtray": "Cable trays above the cut", "u3d-overbeam": "Beams above the cut", "u3d-overconveyor": "Conveyors above the cut", "u3d-high": "Windows above the cut", "u3d-dims": "Dimensions",
+    "u3d-overhead": "Pipes above the cut", "u3d-overduct": "Ducts above the cut", "u3d-overtray": "Cable trays above the cut", "u3d-overbeam": "Beams above the cut", "u3d-overconveyor": "Conveyors above the cut", "u3d-overcrane": "Cranes above the cut", "u3d-high": "Windows above the cut", "u3d-dims": "Dimensions",
     "u3d-level": "Levels", "u3d-grid": "Grid", "u3d-grid-dim": "Grid", "u3d-tags": "Tags", "u3d-pipe-labels": "Pipe names", "u3d-valve-labels": "Valve names", "u3d-height-labels": "Pipe heights", "u3d-duct-labels": "Duct and tray names", "u3d-underside-labels": "Duct and tray heights", "u3d-equipment-labels": "Equipment names", "u3d-pit-labels": "Pit names",
     "u3d-footing": "Footings", "u3d-footing-labels": "Footing marks", "u3d-standing": "Columns",
     "u3d-title": "Title block", "u3d-note": "Notes", "u3d-north": "North arrow", "u3d-schedule": "Schedule",

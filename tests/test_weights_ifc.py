@@ -130,6 +130,15 @@ def frame():
     return ifc
 
 
+@pytest.mark.parametrize("version", ["IFC4", "IFC2X3"])
+def test_steel_without_a_material_is_named_and_not_guessed(version, tmp_path):
+    ifc, make = frame_model(version)
+    make("column", container="$g", name="C1", at_mm=[0, 0], height_mm=4000, profile="HEB200")
+    (row, *_) = listed(ifc, tmp_path).values()
+    assert row["Not_weighed"] == "C1" and row["Empty_kg"] == "" and row["Material"] == ""
+    assert judged(ifc, tmp_path)[0] == []
+
+
 def test_steel_weighs_what_the_profile_table_says(tmp_path):
     ifc = frame()
     row = listed(ifc, tmp_path)["Loose parts", "S355"]

@@ -399,7 +399,7 @@ def doors_by_storey(ifc):
     return out
 
 
-def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=(), pits=(), doors=None, lines=None, ducts=()):
+def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=(), pits=(), doors=None, lines=None, ducts=(), bridges=None):
     """Every view as the engine draws it at a scale, cleaned up, in sheet order: (the SVG's attributes, its defs and
     styles, [(group, (kind, name, storey), names of redrawn elements)])."""
     root = cutter.svg(scale)
@@ -441,6 +441,10 @@ def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pip
                 g.appendChild(dashed)
         if lines and info[0] == "plan":
             dashed = beamplan.drawn_whole(g.ownerDocument, lines, *above(model, g, info[2])[:2], on_plan(g, scale))
+            if dashed.childNodes:
+                g.appendChild(dashed)
+        if bridges and info[0] == "plan":
+            dashed = beamplan.drawn(g.ownerDocument, bridges, *above(model, g, info[2])[:2], on_plan(g, scale), "overcrane", "data_crane")
             if dashed.childNodes:
                 g.appendChild(dashed)
         if pipes and info[0] == "plan":
@@ -858,6 +862,7 @@ def make(ifc, folder, spec, job_id, model_name):
     cutter = engine.Engine(ifc, views, beyond.parts, [model.mesh(w) for w in ifc.by_type("IfcWall") if w.Representation])
     beams = beamplan.collect(ifc, model) if "plans" in views else {}
     lines = beamplan.conveyors(ifc, model) if "plans" in views else {}
+    bridges = beamplan.cranes(ifc, model) if "plans" in views else {}
     ducts = ductplan.collect(ifc) if "plans" in views else []
     openings = highwindows.collect(ifc, model) if "plans" in views else {}
     doors = gateplan.collect(ifc, model) if "plans" in views else {}
@@ -875,7 +880,7 @@ def make(ifc, folder, spec, job_id, model_name):
     under = foundationplan.collect(ifc, model, bool(spec.get("foundations"))) if spec.get("foundations", "plans" in views and bool(footings.BUILT)) else None
 
     def draw_at(scale):
-        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes, pits, doors, lines, ducts)
+        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes, pits, doors, lines, ducts, bridges)
         laid = lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
         return drawn, laid + ([foundation_view(*under, grid, scale, north)] if under and under[0] else [])
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
@@ -902,7 +907,7 @@ def make(ifc, folder, spec, job_id, model_name):
         used.add(file)
         doc, box, arrow = lay["doc"], lay["box"], lay["arrow"]
         x0, y0, w, h = around(box, sheet_size)
-        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines or pits or ducts else "") + (beamplan.CSS if kind == "plan" and (beams or lines) else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gateplan.CSS if kind == "plan" and doors else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
+        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines or pits or ducts else "") + (beamplan.CSS if kind == "plan" and (beams or lines or bridges) else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gateplan.CSS if kind == "plan" and doors else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
         if lay["grid"]:
             new.appendChild(lay["grid"])
@@ -921,7 +926,7 @@ def make(ifc, folder, spec, job_id, model_name):
                 says += [ANGLED_NOTE] if any("angled" in k and "curved" not in k for k in kinds) else []
                 says += [CURVED_NOTE] if any("curved" in k for k in kinds) else []
         dashed = [k for n_ in g.getElementsByTagName("g") for k in n_.getAttribute("data-kinds").split()]
-        dashed += [what for what, name in (("beams", "u3d-overbeam"), ("conveyors", "u3d-overconveyor"), ("pipes", "u3d-overhead"), ("ducts", "u3d-overduct"), ("cable trays", "u3d-overtray")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
+        dashed += [what for what, name in (("beams", "u3d-overbeam"), ("conveyors", "u3d-overconveyor"), ("cranes", "u3d-overcrane"), ("pipes", "u3d-overhead"), ("ducts", "u3d-overduct"), ("cable trays", "u3d-overtray")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
         if dashed:
             says.append(pipeplan.NOTE.format(" and ".join([", ".join(dashed[:-1]), dashed[-1]] if dashed[1:] else dashed)))
         if any(n_.getAttribute("class") == "u3d-height-label" for n_ in new.getElementsByTagName("g")):

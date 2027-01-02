@@ -108,7 +108,7 @@ def _home(el, line_of):
     up = next((r.RelatingObject for r in el.Decomposes or []), None)
     while up is not None and up.is_a("IfcElementAssembly"):
         top, up = up, next((r.RelatingObject for r in up.Decomposes or []), None)
-    if _named(el, {"DistributionElement"}) or (top is None and _named(el, {"BuildingElementProxy"})):
+    if _named(el, {"DistributionElement", "TransportElement"}) or (top is None and _named(el, {"BuildingElementProxy"})):
         return el.Name or el.GlobalId, "equipment"
     return (top.Name or top.GlobalId, "structure") if top is not None else ("Loose parts", "structure")
 
@@ -120,7 +120,7 @@ def _made_of(el):
         return None
     if m.is_a("IfcMaterial"):
         return m.Name
-    return " + ".join(dict.fromkeys(x.Name for x in ue.get_materials(el)))
+    return " + ".join(dict.fromkeys(x.Name for x in ue.get_materials(el) if x is not None))
 
 
 def expected(ifc, asked, mesh_of=None):
@@ -149,7 +149,7 @@ def expected(ifc, asked, mesh_of=None):
             continue
         v, f = meshes[el.id()]
         group, kind = _home(el, line_of)
-        said, outline = given.get(el.Name, {}), _named(el, LIGHT)
+        said, outline = given.get(el.Name, {}), _named(el, LIGHT) or el.is_a("IfcTransportElement") and "crane" in (el.ObjectType or "").lower()
         said = said if isinstance(said, dict) else {"empty_kg": said}
         name, pipe = _made_of(el), kind == "line" and not outline
         key = (group, "line") if kind == "line" and outline else (group, name or ("Steel (assumed)" if pipe else ""))

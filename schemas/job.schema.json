@@ -2527,6 +2527,133 @@
           "additionalProperties": false
         },
         {
+          "description": "An overhead travelling crane: its runway (IfcElementAssembly \"NAME runway\": beams, rails, stops, brackets) and the bridge with hoist and hook (IfcTransportElement). The check keeps the room free that the bridge needs on its way, with 76.2 mm over it and 50.8 mm beside it, and says where the hook gets to. Take the sizes from the crane's maker: those left out are rough. Sizes only: no strength, deflection or wheel loads.",
+          "properties": {
+            "op": {
+              "const": "overhead_crane"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The start of the runway on plan, in the middle between its two rails."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "Its other end."
+            },
+            "span_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the middles of the two rails."
+            },
+            "rail_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The top of the rails above the storey."
+            },
+            "runway": {
+              "$ref": "#/$defs/profile",
+              "description": "The beams under the rails: an I section."
+            },
+            "supports_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 200,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "Where the runway beams are held, from the start of the runway: the hall's frames. Without bracket something has to stand under them there, such as columns up to the beams' underside."
+            },
+            "bracket": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "profile",
+                "face_mm"
+              ],
+              "description": "Brackets from the hall's columns to under the runway beams, at every support.",
+              "properties": {
+                "profile": {
+                  "$ref": "#/$defs/profile",
+                  "description": "An I section."
+                },
+                "face_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "From the middle of a rail out to the face of the column behind it."
+                }
+              }
+            },
+            "capacity_t": {
+              "$ref": "#/$defs/num",
+              "description": "What it lifts, in tonnes: written on the crane, not used in any calculation."
+            },
+            "girders": {
+              "enum": [
+                1,
+                2
+              ],
+              "description": "1 (default): the hoist hangs under the girder; 2: it runs on top of them."
+            },
+            "girder_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "A girder's width and height (default: about a fortieth and a twentieth of the span)."
+            },
+            "wheelbase_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the wheels on one rail (default: about a seventh of the span, 2000 or more)."
+            },
+            "approach_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "How near the hook gets to the left and to the right rail, looking from start to end (default 1000 each)."
+            },
+            "hook_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The underside of the hook at its highest, above the storey (default: as high as the hoist lets it)."
+            },
+            "hook_at_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the hook is drawn, to the left of the middle (default 0)."
+            },
+            "at_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the bridge is drawn along the runway (default: halfway)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "start_mm",
+            "end_mm",
+            "span_mm",
+            "rail_top_mm",
+            "runway",
+            "supports_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "An air duct, rectangular (width_mm and height_mm) or round (diameter_mm), along a list of points: a system of hollow straights and bends joined through ports, on hangers if asked. Refused when a bend doesn't fit or it would end up on its edge. Sizes only: no air flow, pressure loss or noise. Cut openings where it goes through walls.",
           "properties": {
             "op": {

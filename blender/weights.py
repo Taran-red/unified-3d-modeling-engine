@@ -1,6 +1,6 @@
 """weights.csv: what every pipe line, piece of equipment and structure weighs, empty and full, and where its centre of gravity is.
 
-The metal is measured on the solids; what a pipe, fitting or vessel holds is the room behind its inward skins. Valves, pumps, exchangers and gauges are modelled by their
+The metal is measured on the solids; what a pipe, fitting or vessel holds is the room behind its inward skins. Valves, pumps, exchangers, gauges and cranes are modelled by their
 outlines only, so their weight has to come from the job; what nobody gave is named in the list and left out of the sums. Not in it: bolts, gaskets, insulation.
 Densities: steel 7850 (EN 1991-1-1, EN 10025), stainless by EN 10088-1, reinforced concrete 2500 kg/m3. The verifier finds all of it again with weightcheck.py."""
 import csv
@@ -17,6 +17,10 @@ STAINLESS = {"1.4301": 7900.0, "1.4307": 7900.0, "1.4541": 7900.0, "1.4401": 800
 SOLID = [(re.compile(r"^(S|P)\d{3}[A-Z0-9+ ]*$"), STEEL), (re.compile(r"^C\d+/\d+$"), 2500.0), (re.compile(r"^steel$", re.I), STEEL)]
 OUTLINES = ("IfcValve", "IfcPump", "IfcHeatExchanger", "IfcFlowInstrument", "IfcSensor", "IfcActuator")
 SHARP = math.cos(math.radians(25))
+
+
+def _outline(el):
+    return any(el.is_a(c) for c in OUTLINES) or el.is_a("IfcTransportElement") and (el.ObjectType or "").startswith("Overhead crane")
 
 
 def density(name, own):
@@ -138,7 +142,7 @@ def together(parts):
 
 def _material(el):
     import ifcopenshell.util.element as ue
-    names = [m.Name for m in ue.get_materials(el)] if ue.get_material(el) else []
+    names = [m.Name for m in ue.get_materials(el) if m] if ue.get_material(el) else []  # a profile without a material lists None
     return names[0] if len(set(names)) == 1 else " + ".join(dict.fromkeys(names)) or None
 
 
@@ -166,7 +170,7 @@ def _groups(ifc):
         top = el
         while (up := ue.get_aggregate(top)) is not None and up.is_a("IfcElementAssembly"):
             top = up
-        if el.is_a("IfcDistributionElement") or (el.is_a("IfcBuildingElementProxy") and top is el):
+        if el.is_a("IfcDistributionElement") or el.is_a("IfcTransportElement") or (el.is_a("IfcBuildingElementProxy") and top is el):
             out[el.id()] = (el.Name or el.GlobalId, "equipment")
         else:
             out[el.id()] = (top.Name or top.GlobalId, "structure") if top is not el else ("Loose parts", "structure")
@@ -211,7 +215,7 @@ def rows(ifc, asked):
         group, kind = groups[el.id()]
         said, material = given.get(el.Name, {}), _material(el)
         said = said if isinstance(said, dict) else {"empty_kg": said}
-        pipe = kind == "line" and not any(el.is_a(c) for c in OUTLINES)
+        pipe = kind == "line" and not _outline(el)
         known = density(material, own) if material else STEEL if pipe else None
         under = material or ASSUMED if pipe else None if kind == "line" else material or ""
         row = table.setdefault((group, under), {"kind": kind, "empty": [], "held": [], "without": [], "parts": 0})
@@ -220,7 +224,7 @@ def rows(ifc, asked):
         volume, middle = solid(verts, faces)
         if "empty_kg" in said:
             row["empty"].append((said["empty_kg"], middle))
-        elif known is None or (not pipe and any(el.is_a(c) for c in OUTLINES)):
+        elif known is None or (not pipe and _outline(el)):
             row["without"].append(el.Name or el.GlobalId)
             continue
         else:

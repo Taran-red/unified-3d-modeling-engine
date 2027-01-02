@@ -127,6 +127,8 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   place along the line, and in the instrument list. The checker measures each one from its mesh and looks for it on the straight where the job wants it.
 - An **air receiver with its relief valve**, built from the valve's API 526 orifice letter and shown on the P&ID as an angle valve with its spring. The checker measures both flanges and their distances from a second copy of
   the maker's table.
+- A **crane hall**: a 20 m wide steel hall with a 5 t overhead crane on brackets at its columns, in one step. The checker keeps the room free that the crane needs along the whole hall, and says how high and how far
+  its hook gets.
 - A **packing line** of belt and roller conveyors, each from its sizes in one step: rising, falling, and through a wall. The checker finds the rollers, legs and motors again in the finished shape and keeps the
   way of the loads free
 - A **workshop's services**: ducts, round and rectangular, and a cable ladder from their corner points, with bends, hangers, a cutting list, and their sizes and heights on the plan. The checker measures each piece
@@ -301,6 +303,7 @@ far: a typed steel column.
 - Pumps, exchangers and other equipment from sizes are plain shapes: right in their nozzles, base, motor and outside sizes, not in how they look. End suction pumps and shell and tube exchangers with one arrangement of
   nozzles have their own step; everything else is put together from boxes, cylinders and cones.
 - Conveyors: straight belts and rollers on legs; no curves, lifts or troughed belts, and no drive power or strength worked out.
+- Overhead cranes: a straight runway with one bridge; rough sizes until you give the maker's, and no strength, deflection or wheel loads worked out.
 - Ducts and cable trays: straight runs and bends with hangers; no branches, reducers, dampers or grilles, and no air flow or cable fill worked out.
 - Pallet racking: straight blocks with all rows alike, and no strength, floor load or sprinklers worked out. Aisle widths and tunnels aren't marked on the plan, and the room to turn at the ends of the rows isn't checked.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.

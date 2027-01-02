@@ -389,6 +389,25 @@ files in [samples/](../samples)).
 - **Sizes only**: drive power, belt pull, speed and strength aren't calculated, and guards, side guides and emergency stops aren't drawn.
 - Example: `jobs/examples/demo-conveyors-r1.json`.
 
+### Overhead cranes
+
+```json
+{"op": "overhead_crane", "name": "CR-1", "container": "$ground", "start_mm": [0, 10000], "end_mm": [36000, 10000], "span_mm": 18710, "rail_top_mm": 6000, "runway": "HEB300",
+ "supports_mm": [0, 6000, 12000, 18000, 24000, 30000, 36000], "bracket": {"profile": "HEB200", "face_mm": 450}, "capacity_t": 5, "approach_mm": [1000, 1200], "hook_top_mm": 5000}
+```
+
+- One step makes the runway (beams, rails, stops and brackets) and the bridge on it: one girder with the hoist under it, or two (`girders`) with the hoist on top. `start_mm` and `end_mm` are the line in the
+  middle between the rails; `supports_mm` says where the runway beams are held, from the start: the hall's frames.
+- With `bracket`, every support gets one on the column behind it, `face_mm` from the middle of the rail. Without, columns of your own have to stand under the beams there.
+- **Kept free**: everything between the stops from the rails up to the highest part of the crane and [3 inches over it, and 2 inches beside it](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.179) (76.2 and 50.8 mm). The `overhead_cranes` check names what is
+  in there, wherever the bridge is drawn. Other countries and your crane's maker ask for their own clearances: leave more where they do.
+- The check also finds rails, wheels, girders and hook again in the finished shape, makes sure that something holds the beams at every support, and reports how high the hook lifts
+  (`hook_lifts_to_mm`), how far it gets along and across (`hook_reaches_mm`), and what is too high to lift a load over (`higher_than_the_hook`).
+- Take the sizes from the maker's data sheet: `girder_mm`, `wheelbase_mm`, `approach_mm` and `hook_top_mm` are rough when left out. `capacity_t` is only written on it. In `weights.csv` the bridge has no weight until
+  the job gives one.
+- On plans, a bridge above the cut is dashed, and so are its runway beams. Drawings name it, and the equipment list has it.
+- Example: `jobs/examples/demo-crane-hall-r1.json`.
+
 ### Ducts and cable trays
 ```json
 {"op": "duct", "name": "SA-1", "container": "$ground", "path_mm": [[1000, 2000, 3800], [12000, 2000, 3800], [12000, 8500, 3800]], "width_mm": 600, "height_mm": 300, "hang_from_mm": 4500},
