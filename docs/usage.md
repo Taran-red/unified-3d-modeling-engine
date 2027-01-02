@@ -468,6 +468,20 @@ a change with `changes.csv` and a page that shows it in red and green. No Blende
 Try the first change on a copy and open it in your CAD program: files saved by AutoCAD haven't been tested yet. Examples: [`demo-shop-plan-r1.json`](../jobs/examples/demo-shop-plan-r1.json),
 [`demo-shop-change-r1.json`](../jobs/examples/demo-shop-change-r1.json). The [drafting skill](../unified_3d_modeling_engine/skills/drafting/SKILL.md) has the format and the limits.
 
+### Looking at files
+
+Ask the agent to show you a file, by its path or from a job: "show me plant.ifc", "open the drawing of that job". `view_drawing` takes DWG and DXF, `view_model` takes IFC, STEP, GLB, 3MF, STL and PCF. No CAD program is needed,
+and the file is only read.
+
+- In apps that support [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) the viewer appears inside the chat. Everywhere else you get a page, one HTML file that needs no internet, which opens in a preview pane or any browser.
+  `save_page_as` puts it where you want it, for example to send it to somebody.
+- **Drawings:** drag to move, scroll to zoom, choose a sheet, switch layers, find a text, and measure from corner to corner (`M`). `F` shows everything again.
+- **3D files:** drag to turn, right-drag or Shift-drag to move, scroll to zoom. Click a part for its name and size, then hide it or show only it. **Parts** lists everything by class, **Cut** opens the model along an axis, **Measure** works
+  between corners.
+- The viewer says what it can't draw ("Not shown"). Its limits: a cut shows hollow shells, not filled sections; round surfaces are made of flat pieces, so a size across one can be a little small; pictures on surfaces and inside drawings aren't
+  shown; a PCF has no wall thickness or true shapes, so its pieces are drawn simply from their points and bores. DWG files of other programs may need a converter; DXF doesn't.
+- A building of 5,000 elements took about 20 seconds to open, a 13 MB IFC file of another program about 40. The most the viewer takes is 3 million triangles.
+
 ### Loops
 ```json
 {"op": "grid", "x": {"count": 5, "spacing_mm": 6000}, "y": {"count": 3, "spacing_mm": 4000}, "features": [

@@ -468,6 +468,8 @@ The complete format, with every field, unit rule and the run, read, fix loop, is
 | `render_model` | A presentation picture of a verified model with sun, sky and shadows. Renders in the background at low priority, without a graphics card; call it again for the picture |
 | `query_ifc` | Reads an IFC file: elements by selector, with their properties |
 | `query_dxf` | Looks into a DXF drawing: layers, blocks, texts, the things a choice finds, or what differs from an older version |
+| `view_drawing` | Shows a DWG or DXF drawing in a viewer: zoom, sheets, layers, text search, measuring |
+| `view_model` | Shows an IFC, STEP, GLB, 3MF, STL or PCF file in a 3D viewer: turn, hide parts, cut open, measure |
 
 ### Skills
 

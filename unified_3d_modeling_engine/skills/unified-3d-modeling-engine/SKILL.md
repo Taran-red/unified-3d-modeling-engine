@@ -415,6 +415,7 @@ hinge position along the wall).
    renders in the background, one at a time; go on working and call it again with the same values later, not in a loop. Start with
    `quality="draft"`; `good` is several times the work, so do it once, when the view is right. It proves nothing about the model:
    check with the previews. The colours are by class, not the model's real materials: say so.
+   To let the user look at a file themselves, `view_model` (IFC, STEP, GLB, 3MF, STL, PCF) or `view_drawing` (DWG, DXF) opens a viewer. If none appears in the chat, show them the `page` it returns. Pass on `not_shown`.
 
 ## 6. Reporting
 State the job_id, status, which checks passed, the numbers that matter (sizes, volume error, clash count), what the

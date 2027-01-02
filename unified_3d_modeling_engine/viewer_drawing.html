@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawing viewer</title>
+<style>
+:root { color-scheme: light dark; --bar: light-dark(#f6f7f7, #23272a); --ink: light-dark(#1c2326, #e6eaeb); --quiet: light-dark(#5b666b, #9aa6ab);
+  --edge: light-dark(#d3d9db, #3b4347); --desk: light-dark(#dfe4e5, #15181a); --mark: #b4341f; --on: light-dark(#dbe5e8, #37434a); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--desk); overflow: hidden; }
+body.chat { height: 560px; }
+body.chat.full { height: 100vh; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: var(--bar); border-bottom: 1px solid var(--edge); }
+#name { font-weight: 600; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+button, select, input { font: inherit; color: inherit; background: transparent; border: 1px solid var(--edge); border-radius: 4px; height: 28px; padding: 0 9px; }
+select { background: var(--bar); max-width: 22ch; }
+input[type=search] { width: 15ch; }
+button { cursor: pointer; }
+button:hover, button[aria-pressed=true] { background: var(--on); }
+:focus-visible { outline: 2px solid #2f7f95; outline-offset: 1px; }
+main { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas.held { cursor: grabbing; }
+canvas.measure { cursor: crosshair; }
+#layers { position: absolute; top: 0; right: 0; bottom: 0; width: 240px; max-width: 80%; overflow: auto; padding: 8px; background: var(--bar); border-left: 1px solid var(--edge); }
+#layers label { display: flex; align-items: center; gap: 7px; padding: 3px 2px; overflow-wrap: anywhere; }
+#layers .all { display: flex; gap: 6px; margin-bottom: 6px; }
+footer { display: flex; gap: 14px; padding: 4px 10px; min-height: 26px; background: var(--bar); border-top: 1px solid var(--edge); color: var(--quiet); font-variant-numeric: tabular-nums; }
+#says { margin-right: auto; color: var(--ink); }
+#wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; white-space: pre-wrap; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span id="name"></span>
+  <select id="pages" aria-label="Sheet" hidden></select>
+  <input id="find" type="search" placeholder="Find text" aria-label="Find text in the drawing">
+  <button id="fit" title="Show the whole drawing (F)">Fit</button>
+  <button id="ruler" aria-pressed="false" title="Measure between two points (M)">Measure</button>
+  <button id="show" aria-pressed="false" aria-controls="layers">Layers</button>
+  <button id="full" hidden>Full screen</button>
+</header>
+<main>
+  <canvas id="sheet" tabindex="0" aria-label="The drawing. Drag to move, scroll to zoom."></canvas>
+  <div id="layers" hidden></div>
+  <div id="wait">Opening the drawing…</div>
+</main>
+<footer><span id="says" role="status"></span><span id="lost"></span><span id="at"></span></footer>
+<script type="application/json" id="data"></script>
+<!--chat-->
+<script>
+"use strict";
+const $ = id => document.getElementById(id), canvas = $("sheet"), ctx = canvas.getContext("2d");
+let D = null, page = null, view = { x: 0, y: 0, k: 1 }, measuring = false, ends = [], hover = null, found = [], nth = -1, queued = false;
+
+/* ---- the drawing ---- */
+const NUM = /-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/g;
+function prepare(p) {
+  if (p.ready) return;
+  p.ready = p.items.map(([layer, color, width, filled, d]) => {
+    let box = [Infinity, Infinity, -Infinity, -Infinity], n = d.match(NUM) || [];
+    if (d.endsWith("l0 0")) n = n.slice(0, -2);
+    for (let i = 0; i + 1 < n.length; i += 2) {
+      const x = +n[i], y = +n[i + 1];
+      if (x < box[0]) box[0] = x; if (y < box[1]) box[1] = y; if (x > box[2]) box[2] = x; if (y > box[3]) box[3] = y;
+    }
+    return { layer, color, width, filled, path: new Path2D(d), d, box };
+  });
+}
+function corners(p) { // where a measurement may catch hold: the ends of lines and curves
+  if (!p.corners) {
+    p.corners = [];
+    for (const t of p.ready) if (!t.filled)
+      for (const c of t.d.matchAll(/([MLQC])([^MLQCZl]*)/g)) { const n = c[2].match(NUM); if (n) p.corners.push([+n.at(-2), +n.at(-1), t.layer]); }
+  }
+  return p.corners;
+}
+function size() {
+  const r = canvas.getBoundingClientRect(), s = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(r.width * s)); canvas.height = Math.max(1, Math.round(r.height * s));
+  return s;
+}
+function fit() {
+  const r = canvas.getBoundingClientRect(), [w, h] = page.size, edge = 24;
+  view.k = Math.min((r.width - 2 * edge) / (w || h || 1), (r.height - 2 * edge) / (h || w || 1));
+  if (!(view.k > 0)) view.k = 1;
+  view.x = (r.width - w * view.k) / 2; view.y = (r.height + h * view.k) / 2;
+  draw();
+}
+const toScreen = (x, y) => [view.x + x * view.k, view.y - y * view.k];
+const toSheet = (x, y) => [(x - view.x) / view.k, (view.y - y) / view.k];
+function draw() { if (!queued) { queued = true; requestAnimationFrame(paint); } }
+function paint() {
+  queued = false;
+  if (!page) return;
+  const s = size(), W = canvas.width / s, H = canvas.height / s;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = ctx.lineJoin = "round";
+  const [l, b] = toSheet(0, H), [r, t] = toSheet(W, 0);
+  ctx.setTransform(s * view.k, 0, 0, -s * view.k, s * view.x, s * view.y);
+  for (const i of page.ready) {
+    if (!D.layers[i.layer].on || i.box[0] > r || i.box[2] < l || i.box[1] > t || i.box[3] < b) continue;
+    if (i.filled) { ctx.fillStyle = i.color; ctx.fill(i.path, "evenodd"); }
+    else { ctx.strokeStyle = i.color; ctx.lineWidth = Math.max(1, i.width * 3) / view.k; ctx.stroke(i.path); }
+  }
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.strokeStyle = ctx.fillStyle = "#b4341f"; ctx.lineWidth = 2;
+  if (nth >= 0 && found[nth]) { const [x, y] = toScreen(found[nth][1], found[nth][2]); ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.stroke(); }
+  const two = ends.length === 1 && hover ? [ends[0], hover] : ends;
+  if (measuring) for (const e of two.length ? two : hover ? [hover] : []) { const [x, y] = toScreen(...e); ctx.strokeRect(x - 4, y - 4, 8, 8); }
+  if (two.length === 2) { ctx.beginPath(); ctx.moveTo(...toScreen(...two[0])); ctx.lineTo(...toScreen(...two[1])); ctx.stroke(); }
+}
+function zoom(x, y, by) {
+  const least = 0.05 * Math.min(canvas.clientWidth, canvas.clientHeight) / Math.max(...page.size, 1e-9), k = Math.min(least * 1e8, Math.max(least, view.k * by));
+  view.x = x - (x - view.x) * k / view.k; view.y = y - (y - view.y) * k / view.k; view.k = k; draw();
+}
+const number = v => String(+v.toPrecision(Math.abs(v) >= 1e6 ? 9 : 7));
+
+/* ---- what the person does ---- */
+const held = new Map(); let moved = 0, apart = 0;
+const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function caught(x, y) { // the nearest corner within reach, or the place itself
+  let best = null, least = 12;
+  for (const c of corners(page)) if (D.layers[c[2]].on) { const [a, b] = toScreen(c[0], c[1]), d = Math.hypot(a - x, b - y); if (d < least) { least = d; best = [c[0], c[1]]; } }
+  return best || toSheet(x, y);
+}
+canvas.addEventListener("pointerdown", e => { if (!page) return; canvas.setPointerCapture(e.pointerId); held.set(e.pointerId, spot(e)); if (held.size === 1) moved = 0; apart = 0; canvas.classList.add("held"); });
+canvas.addEventListener("pointermove", e => {
+  if (!page) return;
+  const [x, y] = spot(e), was = held.get(e.pointerId);
+  if (was) {
+    held.set(e.pointerId, [x, y]); moved += Math.hypot(x - was[0], y - was[1]);
+    if (held.size === 1) { view.x += x - was[0]; view.y += y - was[1]; }
+    else {
+      const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      view.x += (x - was[0]) / 2; view.y += (y - was[1]) / 2;
+      if (apart) zoom((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / apart);
+      apart = d;
+    }
+    draw();
+  }
+  const [u, v] = toSheet(x, y);
+  $("at").textContent = `${number(u + page.origin[0])}, ${number(v + page.origin[1])} ${D.units}`;
+  if (measuring) { hover = caught(x, y); if (ends.length === 1) distance(ends[0], hover); draw(); }
+});
+function release(e) {
+  const was = held.delete(e.pointerId); apart = 0;
+  if (!held.size) canvas.classList.remove("held");
+  if (was && e.type === "pointerup" && measuring && moved < 5 && !held.size) {
+    if (ends.length === 2) ends = [];
+    ends.push(caught(...spot(e)));
+    if (ends.length === 2) distance(...ends); else $("says").textContent = "Click the second point";
+    draw();
+  }
+}
+canvas.addEventListener("pointerup", release); canvas.addEventListener("pointercancel", release);
+canvas.addEventListener("wheel", e => { if (!page) return; e.preventDefault(); zoom(...spot(e), Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * 0.004)); }, { passive: false });
+function distance(a, b) { const x = b[0] - a[0], y = b[1] - a[1]; $("says").textContent = `${number(Math.hypot(x, y))} ${D.units} (across ${number(Math.abs(x))}, up ${number(Math.abs(y))})${page.paper ? ", on paper" : ""}`; }
+function measure(on) { measuring = on; ends = []; hover = null; $("ruler").setAttribute("aria-pressed", on); canvas.classList.toggle("measure", on); $("says").textContent = on ? "Click the first point" : ""; draw(); }
+$("ruler").onclick = () => page && measure(!measuring);
+$("fit").onclick = () => page && fit();
+$("show").onclick = () => { const h = $("layers").hidden = !$("layers").hidden; $("show").setAttribute("aria-pressed", !h); };
+function seek(next) {
+  const want = $("find").value.trim().toLowerCase();
+  found = want ? page.texts.filter(t => t[0].toLowerCase().includes(want)) : [];
+  nth = found.length ? (next ? (nth + 1) % found.length : 0) : -1;
+  $("says").textContent = !want ? "" : found.length ? `${nth + 1} of ${found.length}: ${found[nth][0].replace(/\s+/g, " ").slice(0, 80)}` : "Not in this sheet";
+  if (nth >= 0) {
+    const W = canvas.clientWidth, H = canvas.clientHeight, whole = Math.min(W / (page.size[0] || 1), H / (page.size[1] || 1));
+    if (view.k < 3 * whole) view.k = 3 * whole;
+    view.x = W / 2 - found[nth][1] * view.k; view.y = H / 2 + found[nth][2] * view.k;
+  }
+  draw();
+}
+$("find").oninput = () => page && seek(false);
+$("find").onkeydown = e => { if (e.key === "Enter" && page) seek(true); };
+document.addEventListener("keydown", e => {
+  if (!page || e.target.matches("input, select") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const W = canvas.clientWidth, H = canvas.clientHeight, go = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+  if (go && e.target === canvas) { view.x += go[0]; view.y += go[1]; draw(); e.preventDefault(); }
+  else if (e.key === "+" || e.key === "=") zoom(W / 2, H / 2, 1.25);
+  else if (e.key === "-") zoom(W / 2, H / 2, 0.8);
+  else if (e.key === "f") fit();
+  else if (e.key === "m") measure(!measuring);
+  else if (e.key === "Escape") measure(false);
+});
+function list() {
+  const box = $("layers"), all = document.createElement("div"); box.textContent = ""; all.className = "all";
+  for (const [says, on] of [["All on", true], ["All off", false]]) { const b = document.createElement("button"); b.textContent = says; b.onclick = () => { D.layers.forEach(n => n.on = on); list(); draw(); }; all.append(b); }
+  box.append(all);
+  D.layers.map((n, i) => [n, i]).sort((a, b) => a[0].name.localeCompare(b[0].name, undefined, { numeric: true })).forEach(([n]) => {
+    const row = document.createElement("label"), tick = document.createElement("input"); tick.type = "checkbox"; tick.checked = n.on;
+    tick.onchange = () => { n.on = tick.checked; draw(); }; row.append(tick, n.name); box.append(row);
+  });
+}
+function turn(i) { page = D.layouts[i]; prepare(page); ends = []; hover = null; found = []; nth = -1; $("find").value = ""; $("says").textContent = ""; fit(); }
+function open(d) {
+  D = d; $("wait").hidden = true; $("name").textContent = $("name").title = d.name; document.title = d.name;
+  $("pages").textContent = ""; d.layouts.forEach((p, i) => $("pages").add(new Option(p.name + (p.paper ? " (paper)" : ""), i))); $("pages").hidden = d.layouts.length < 2;
+  const lost = Object.entries(d.not_shown); $("lost").textContent = lost.length ? "Not shown: " + lost.map(([k, n]) => `${n} ${k}`).join(", ") : "";
+  const first = Math.max(0, d.layouts.findIndex(p => p.paper)); list(); turn(first); $("pages").value = first;
+}
+$("pages").onchange = e => turn(+e.target.value);
+function fail(why) { $("wait").hidden = false; $("wait").textContent = why; }
+new ResizeObserver(() => draw()).observe(canvas);
+
+start("This page shows a drawing when view_drawing opens it.");
+if (D) paint();
+</script>
+</body>
+</html>

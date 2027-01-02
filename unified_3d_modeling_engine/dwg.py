@@ -92,6 +92,14 @@ def _whole(source, out):
     from ezdxf import recover
     doc, _ = recover.readfile(source)
     doc.dxfversion = "R2010"
+    for sheet in (p for p in doc.layouts if not p.is_modelspace):
+        ports = list(sheet.query("VIEWPORT"))
+        itself = next((v for v in ports if v.dxf.get("id") == 1), None)
+        if ports and itself is None:  # the first in a DWG stands for the sheet itself, and would hide what it shows
+            itself = sheet.add_viewport((210, 148.5), (462, 326.7), (210, 148.5), 326.7)
+            itself.dxf.id, itself.dxf.status = 1, 1
+        if itself is not None:
+            sheet.entity_space.entities.sort(key=lambda e: e is not itself)
     doc.saveas(out)
 
 
