@@ -27,6 +27,7 @@ import halls
 import joints
 import pits
 import platforms
+import racking
 import racks
 import railings
 import ramps
@@ -969,6 +970,73 @@ def platform(ifc, res, body, f):
     return whole
 
 
+def pallet_racking(ifc, res, body, f):
+    """Pallet racking (racking.layout): an IfcElementAssembly with its frames, pairs of beams and spacers. at_mm is the outer corner of its first frame, on its
+    right; the rows run along direction_deg, the next ones lie to the left. Frames, beams and spacers of one size share one shape."""
+    load = tuple(num(res, f["pallet"][k]) for k in ("width_mm", "depth_mm", "height_mm"))
+    more = {k: num(res, f[k + "_mm"]) for k in ("frame_depth", "back_gap", "beam", "above", "lift") if k + "_mm" in f}
+    tunnels = [{"bay": int(num(res, t["bay"])), "height": num(res, t["height_mm"])} for t in f.get("tunnels", [])]
+    try:
+        r = racking.layout(f["rows"], int(num(res, f["bays"])), num(res, f["bay_mm"]), num(res, f.get("aisle_mm", 0)), [num(res, z) for z in f["levels_mm"]], load, truck=f.get("truck", "reach"),
+                           per_bay=int(num(res, f["per_bay"])) if "per_bay" in f else None, floor=f.get("floor", True), tunnels=tunnels, **more)
+    except ValueError as exc:
+        raise ValueError(f"pallet racking '{f['name']}': {exc}") from None
+    container, called = res.element(f["container"]), f["name"]
+    x, y = (num(res, c) for c in f["at_mm"])
+    m = matrix_mm([x, y, world_si(ifc, container)[2, 3] * 1000 + num(res, f.get("base_mm", 0))], num(res, f.get("direction_deg", 0)))
+    whole = api.root.create_entity(ifc, ifc_class="IfcElementAssembly", name=called, predefined_type="NOTDEFINED")
+    whole.ObjectType = "Pallet racking"
+    whole.Description = f"{r['places']} pallet places, loads {load[0]:g} x {load[1]:g} x {load[2]:g} mm"  # pitplan.py puts the number on the plan
+    contain(ifc, container, whole)
+    api.geometry.edit_object_placement(ifc, product=whole, is_si=True, matrix=m)
+    u = lambda v: float(model_units(ifc, v))  # noqa: E731
+    shapes, parts = {}, []
+
+    def tube(size, sheet, a, b):
+        """A square or oblong tube from a to b: size across it, first the one that lies level."""
+        a, b = np.array(a, float), np.array(b, float)
+        along = (b - a) / np.linalg.norm(b - a)
+        level = np.array([1.0, 0, 0]) if abs(along[0]) < 0.5 else np.array([0, 1.0, 0])
+        at = ifc.createIfcAxis2Placement3D(ifc.createIfcCartesianPoint([u(v) for v in a]), ifc.createIfcDirection(along.tolist()), ifc.createIfcDirection(level.tolist()))
+        flat = ifc.createIfcAxis2Placement2D(ifc.createIfcCartesianPoint((0.0, 0.0)), None)
+        area = ifc.createIfcRectangleHollowProfileDef("AREA", None, flat, u(size[0]), u(size[1]), u(sheet), None, None)
+        return ifc.createIfcExtrudedAreaSolid(area, at, ifc.createIfcDirection((0.0, 0.0, 1.0)), u(np.linalg.norm(b - a)))
+
+    def put(ifc_class, kind, name, at, solids):
+        if kind not in shapes:
+            zero = ifc.createIfcAxis2Placement3D(ifc.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None)
+            shapes[kind] = ifc.createIfcRepresentationMap(zero, ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "SweptSolid", solids()))
+        to = ifc.createIfcCartesianTransformationOperator3D(None, None, ifc.createIfcCartesianPoint((0.0, 0.0, 0.0)), 1.0, None)
+        el = part_of(ifc, whole, ifc_class, name, m @ matrix_mm(at), ifc.createIfcShapeRepresentation(body, body.ContextIdentifier, "MappedRepresentation", [ifc.createIfcMappedItem(shapes[kind], to)]))
+        el.ObjectType = kind
+        parts.append(el)
+
+    deep, (wide, thick), (across, along, plate) = r["rows"][0][1], racking.UPRIGHT, racking.FOOT
+    sheet, beam, bay = racking.SHEET, more.get("beam", 120.0), num(res, f["bay_mm"])
+
+    def frame():
+        middles = [thick / 2, deep - thick / 2]
+        out = [extruded(ifc, [(wide / 2 - across / 2, q - along / 2), (wide / 2 + across / 2, q - along / 2), (wide / 2 + across / 2, q + along / 2), (wide / 2 - across / 2, q + along / 2)], plate) for q in middles]
+        out += [tube((wide, thick), sheet, (wide / 2, q, plate), (wide / 2, q, r["frame_height"])) for q in middles]
+        return out + [tube((racking.BRACE, racking.BRACE), 1.5, (wide / 2, *a), (wide / 2, *b)) for a, b in r["frames"][0]["braces"]]
+
+    def beams():
+        w, t = racking.BEAM
+        return [tube((w, beam), t, (0, q, -beam / 2), (bay, q, -beam / 2)) for q in (10 + w / 2, deep - 10 - w / 2)]
+
+    for p in r["frames"]:
+        put("IfcMember", "Rack frame", f"{called} frame {p['row']}.{p['line']}", [*p["at"], 0], frame)
+    for p in r["beams"]:
+        put("IfcBeam", "Rack beams", f"{called} beams {p['row']}.{p['bay']} level {p['level']}", [p["from"], p["y"], p["top"]], beams)
+    for p in r["spacers"]:
+        for i, z in enumerate(p["z"], 1):
+            put("IfcMember", "Rack spacer", f"{called} spacer {p['row']}.{p['line']}.{i}", [p["x"] + wide / 2, p["from"], z],
+                lambda p=p: [tube((racking.BRACE, racking.BRACE), 1.5, (0, 0, 0), (0, p["to"] - p["from"], 0))])
+    if "material" in f:
+        api.material.assign_material(ifc, products=parts, type="IfcMaterial", material=material_named(ifc, f["material"]))
+    return whole
+
+
 def vessel(ifc, res, body, f):
     import vesselwork  # it needs this module first
     return vesselwork.vessel(ifc, res, body, f)
@@ -1209,6 +1277,16 @@ def sloped_quantities(ifc, slab):
             "perimeter": float(np.linalg.norm(after - pts, axis=1).sum()),
             "length": float(np.ptp(pts[:, 0])), "width": float(np.ptp(pts[:, 1])),
             "thickness": float(solid.Depth * k * up[2] / np.linalg.norm(up))}
+
+
+def overhead_crane(ifc, res, body, f):
+    import cranework  # it needs this module first
+    return cranework.crane(ifc, res, body, f)
+
+
+def conveyor(ifc, res, body, f):
+    import conveyorwork  # it needs this module first
+    return conveyorwork.conveyor(ifc, res, body, f)
 
 
 def equipment(ifc, res, body, f):

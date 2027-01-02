@@ -283,6 +283,18 @@ pass. If it says BLOCKED, report the reason; don't work around it.
   railing, toe plates and ladders; don't add `railing`s for the deck. Give it a storey at deck level (`base_mm` is then negative). A stair to it is a `stair` with two `railing`s, and an opening at its
   top; a walkway that joins needs an opening on both. Keep 0.9 m free outside a ladder. The sections are the engineer's, and which country's rules apply to ladders and cages is the owner's to say;
   if you guess, say so. Example: `jobs/examples/demo-platform-r1.json`.
+- **Pallet racking**: `{"op": "pallet_racking", "name": "RK-1", "container": "$ground", "at_mm": [34100, 6500], "direction_deg": 90, "rows": ["single", "double", "single"], "bays": 6, "bay_mm": 2700,
+  "aisle_mm": 2900, "levels_mm": [1700, 3400, 5100], "pallet": {"width_mm": 800, "depth_mm": 1200, "height_mm": 1450}, "truck": "reach"}` lays out a whole block and counts its pallet places. Work out how many
+  rows fit before you write it: a single row takes 1100 mm, a double one 2400, an aisle its width and 100 more. A level needs the load, the beam (120) and 75 to 150 mm on top of the one below. Leave room at the rows'
+  ends for the truck to turn, `tunnels` where people have to get out, and keep columns, pipes and low beams out of the aisles: the check names what stands there. Ask for the truck's aisle and lift, the
+  heaviest load and what the sprinklers need above it; if you guess, say so. Nothing is calculated for strength. Example: `jobs/examples/demo-racking-r1.json`.
+- **Overhead cranes**: `{"op": "overhead_crane", "name": "CR-1", "container": "$ground", "start_mm": [0, 10000], "end_mm": [36000, 10000], "span_mm": 18710, "rail_top_mm": 6000, "runway": "HEB300", "supports_mm": [0, 6000, 12000, 18000, 24000, 30000, 36000], "bracket": {"profile": "HEB200", "face_mm": 450}, "capacity_t": 5, "hook_top_mm": 5000}`. In a hall of span S with columns D deep: `span_mm` = S - D - 2 x `face_mm`. Put lights, ducts and rafters above what the crane needs; the check names what is in its way. Ask the user for the maker's sizes: what is left out is rough.
+- **Conveyors**: `{"op": "conveyor", "name": "CV-1", "container": "$ground", "kind": "belt", "start_mm": [1000, 2000], "end_mm": [7000, 2000], "top_mm": 750, "end_top_mm": 2300, "width_mm": 500, "load": {"length_mm": 400, "width_mm": 400, "height_mm": 500}}`.
+  `kind` belt or roller; `load` is the smallest length, the widest width and the highest height, and decides the rollers and the room kept free. A smooth belt climbs 16 degrees at most
+  (`surface` rough 30, cleated 45); rollers only fall. Leave some 60 mm between two in line. No drive power or strength.
+- **Ducts and cable trays**: `{"op": "duct", "name": "SA-1", "container": "$ground", "path_mm": [[1000, 2000, 3800], [12000, 2000, 3800], [12000, 8500, 3800]], "width_mm": 600, "height_mm": 300, "hang_from_mm": 4500}`;
+  round with `diameter_mm` instead; `cable_tray` takes `width_mm`. The path is the middle of the section, heights above the floor; `hang_from_mm` is the underside of what it hangs from. Cut holes in walls
+  yourself (ask first). `ducts.csv` has the cut lengths. No branches, reducers, air flow or cable fill; the default sheet, hanger spacing and bend radius aren't from a standard, so ask for the project's.
 - **Line data and lists**: give a `pipe` (or a line of `rack_lines`) `"data": {"service": "CW", "spec": "A1", "fluid": "Cooling water", "design_bar": 10, "design_c": 60, "insulation": {"kind": "H",
   "thickness_mm": 50}}`. It gets a number and a tag by itself (`DN100-CW-101-A1-H50`; change the pattern with `outputs.lists.line_tag`), and the job writes `lines.csv`, `valves.csv` (and `instruments.csv` when pipes have `gauges`) and all as sheets. Use
   the owner's own service codes, specs and pressures; never make up design data: leave out what you weren't told.
@@ -332,6 +344,9 @@ pass. If it says BLOCKED, report the reason; don't work around it.
     file again when a later job exports the model) and nothing is cut out of it. Other faceted parts go out as triangles and
     make big files (a filleted tank: ~30 MB); say so.
   - `glb: true`: the model as `<model>.glb` for a web browser. `pcf: true`: every line of pipe as a PCF file for isometric and fabrication programs.
+  - `weights: true`: `weights.csv` with the weight of every pipe line, vessel and structure, empty and full, and its centre of gravity (for foundations, supports, lifting). Valves, pumps, exchangers and
+    gauges are only outlines: ask the user for their data sheets and give `{"items": {"P-201": {"empty_kg": 310, "full_kg": 325}, "HV-1": 34}}`; never make a weight up. Other liquids: `contents_kg_m3`; other
+    materials: `materials`. Pass on what the check says wasn't weighed.
   - `drawings: true` (or `{"views": ["plans", "elevations", "sections"], "scale": 50}`, default all at 1:100): one
     true-scale SVG per view (`drawing-plan-level-1.svg`, `drawing-south-elevation.svg`, ...), `drawings.png` (every
     view on one sheet; many large sheets go on in `drawings-2.png`, ...: look at those too), `drawings.pdf` (one page per view, at scale) and a DXF per sheet for AutoCAD and other CAD programs

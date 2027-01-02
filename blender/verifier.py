@@ -17,7 +17,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (Measured, Resolver, brightness, cli, load_model, meetings, our_data, partly, planned, progress, quantities_si, render_preview, render_sheet, solids_only,  # noqa: E402
+from common import (Measured, Resolver, brightness, cli, load_model, meetings, our_data, partly, planned, progress, quantities_si, render_preview, render_sheet, solids_only, touching,  # noqa: E402
                     tint, write_json)  # noqa: E402
 
 START = time.time()
@@ -636,6 +636,14 @@ def c_pressure_drop():
     asked = [{"name": f["name"], "flow": f["flow"], "valves": {v["name"]: v.get("kv") for v in f.get("valves", [])}} for f in job["features"] if f["op"] == "pipe" and f.get("flow")]
     problems, said = pressurecheck.check(ifc, folder / "pressure_drop.csv", asked, lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
     return not problems, {"problems": problems[:12], "found": len(problems), "bar": said}
+
+
+def c_weights():
+    """weights.csv: every line, piece of equipment and structure weighed again, empty and full, with its centre of gravity."""
+    import weightcheck
+    asked = job["outputs"]["weights"]
+    problems, left, said = weightcheck.check(ifc, folder / "weights.csv", asked if isinstance(asked, dict) else {}, lambda e: scene()["mesh"].get(e.id()) or shape_mm(e))
+    return not problems, {"problems": problems[:12], "found": len(problems), **said, **({"warnings": left} if left else {})}
 
 
 def c_pcf():
@@ -1944,6 +1952,216 @@ def c_platforms():
                           "note": "sizes only: strength and stability were not calculated"}
 
 
+def c_racking():
+    """Pallet racking as the job describes it: every frame, pair of beams and spacer, the published room round every pallet, aisles as wide as asked, the number of places the
+    model itself has room for, and nothing else in a pallet's place, an aisle, a tunnel or the room above the loads."""
+    import gatecheck as gc
+    import rackingcheck as rk
+    rows, problems = [], []
+    for f, el in built("pallet_racking"):
+        local, parts = frame(f, "at_mm", "direction_deg"), [e for e in ue.get_decomposition(el) if e.Representation]
+        want = {"rows": f["rows"], "bays": round(value(f, "bays")), "bay": value(f, "bay_mm"), "aisle": value(f, "aisle_mm"), "levels": [float(res.value(z)) for z in f["levels_mm"]],
+                "pallet": tuple(value(f["pallet"], k) for k in ("width_mm", "depth_mm", "height_mm")), "truck": f.get("truck", "reach"), "floor": f.get("floor", True),
+                "per_bay": round(value(f, "per_bay")) or None, "frame_depth": value(f, "frame_depth_mm", 1100), "back_gap": value(f, "back_gap_mm", 200), "beam": value(f, "beam_mm", 120),
+                "above": value(f, "above_mm", 500), "clear_above": value(f, "clear_above_mm", 500), "tunnels": [{"bay": round(value(t, "bay")), "height": value(t, "height_mm")} for t in f.get("tunnels", [])]}
+        shapes = [scene()["mesh"][e.id()] for e in parts]
+        m = rk.measure([{"name": e.Name, "class": e.is_a(), "verts": local(v_), "faces": t_} for e, (v_, t_) in zip(parts, shapes)], want)
+        said, free, mine = m.pop("problems"), m.pop("free"), {e.id() for e in parts}
+        if f"{m['places']} pallet places" not in (el.Description or ""):
+            said.append(f"it says {el.Description!r}, there is room for {m['places']} pallets")
+        if "lift_mm" in f and want["levels"][-1] > value(f, "lift_mm") - 200 + 0.5:
+            said.append(f"its top level is {want['levels'][-1]:.0f} mm up, a truck that lifts {value(f, 'lift_mm'):.0f} serves {value(f, 'lift_mm') - 200:.0f}")
+        if "material" in f:
+            said += [f"{e.Name} isn't of {f['material']}" for e in parts if f["material"] not in [x.Name for x in ue.get_materials(e) if x]]
+        said += run_into(parts, parts)
+        low, high = np.array([a for _, a, _ in free], float), np.array([b for _, _, b in free], float)
+        where = {"load": "stands where a pallet goes", "aisle": "stands in an aisle", "tunnel": "stands in a tunnel", "above": f"is less than {want['clear_above']:.0f} mm above the highest loads"}
+        for i, (v_, t_) in scene()["mesh"].items():
+            if i in mine or not len(v_):
+                continue
+            v_ = local(v_)
+            near = np.flatnonzero(((v_.min(0) < high - 1) & (v_.max(0) > low + 1)).all(1))
+            for kind in where:
+                if any(free[n][0] == kind and gc.blocked([free[n][1:]], v_, t_) for n in near):
+                    said.append(f"{ifc.by_id(i).Name or ifc.by_id(i).is_a()} {where[kind]}")
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"racking": f["name"], **m})
+    return not problems, {"racking": rows, "problems": problems[:12], "found": len(problems),
+                          "note": "sizes and published clearances only: strength, floor load and sprinklers were not calculated; the aisle is the job's, check it with the truck's maker"}
+
+
+def c_conveyors():
+    """Every belt and roller conveyor as the job describes it, found again in its mesh: frames, belt or rollers, legs, motor; and nothing in it or where its loads go."""
+    import conveyorcheck as cc
+    import gatecheck as gc
+    rows, problems = [], []
+    for f, el in built("conveyor"):
+        a, b = (np.array([float(res.value(c)) for c in f[k]]) for k in ("start_mm", "end_mm"))
+        way, load = (b - a) / np.linalg.norm(b - a), tuple(value(f["load"], k) for k in ("length_mm", "width_mm", "height_mm"))
+        origin = np.array([*a, placement_mm(res.element(f["container"]))[2, 3] + value(f, "base_mm")])
+        local = lambda v: (v - origin) @ np.array([[way[0], -way[1], 0], [way[1], way[0], 0], [0, 0, 1]])  # noqa: B023,E731
+        top = value(f, "top_mm")
+        want = {"kind": f["kind"], "length": float(np.linalg.norm(b - a)), "tops": (top, value(f, "end_top_mm", top)), "width": value(f, "width_mm"), "load": load, "surface": f.get("surface", "smooth"),
+                "support": value(f, "support_mm", 2500), "roller": value(f, "roller_mm", 50), "drive": f.get("drive", "end")}
+        verts, tri = fine(el)
+        m = cc.measure(local(verts), tri, want)
+        said = m.pop("problems")
+        if "pitch_mm" in f and m["pitch_mm"] and m["pitch_mm"] > value(f, "pitch_mm") + 1:
+            said.append(f"its rollers are {m['pitch_mm']:.0f} mm apart, {value(f, 'pitch_mm'):.0f} at most were asked for")
+        if (el.ObjectType or "").split()[:1] != [f["kind"].capitalize()]:
+            said.append(f"it calls itself {el.ObjectType!r}")
+        if "material" in f and f["material"] not in [x.Name for x in ue.get_materials(el) if x]:
+            said.append(f"it isn't of {f['material']}")
+        said += run_into([el], [ifc.by_id(i) for i in scene()["mesh"] if i != el.id()])
+        rise = np.arctan2(want["tops"][1] - top, want["length"])
+        c, s = np.cos(rise), np.sin(rise)
+        box = ([0, -want["width"] / 2, 0], [want["length"] / c, want["width"] / 2, load[2]])
+        for i, (v_, t_) in scene()["mesh"].items():
+            if i != el.id() and len(v_) and gc.blocked([box], (local(v_) - [0, 0, top]) @ np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]), t_):
+                said.append(f"{ifc.by_id(i).Name or ifc.by_id(i).is_a()} is in the way of its loads, {load[2]:.0f} mm high")
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"conveyor": f["name"], **m})
+    return not problems, {"conveyors": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: drive power, belt pull, speed and strength were not calculated"}
+
+
+def c_cranes():
+    """Every overhead crane as the job describes it, found again in its mesh; its runway held at every support; and nothing where the bridge goes."""
+    import cranecheck as kc
+    import framing
+    import gatecheck as gc
+    rows, problems = [], []
+    for f, el in built("overhead_crane"):
+        a, b = (np.array([float(res.value(c)) for c in f[k]]) for k in ("start_mm", "end_mm"))
+        way, origin = (b - a) / np.linalg.norm(b - a), np.array([*a, placement_mm(res.element(f["container"]))[2, 3]])
+        local = lambda v: (v - origin) @ np.array([[way[0], -way[1], 0], [way[1], way[0], 0], [0, 0, 1]])  # noqa: B023,E731
+        size = framing.section(f["runway"] if isinstance(f["runway"], str) else {k.removesuffix("_mm"): v_ if k == "shape" else float(res.value(v_)) for k, v_ in f["runway"].items()})
+        many = lambda k: [float(res.value(x)) for x in f[k]] if k in f else None  # noqa: B023,E731
+        want = {"length": float(np.linalg.norm(b - a)), "span": value(f, "span_mm"), "rail_top": value(f, "rail_top_mm"), "girders": int(f.get("girders", 1)), "supports": many("supports_mm"),
+                "approach": many("approach_mm") or (1000, 1000), "girder": many("girder_mm"), "depth": size["depth"], "width": size["width"], "stop": 150.0,
+                "face": value(f["bracket"], "face_mm") if "bracket" in f else None, **{k: value(f, k + "_mm") if k + "_mm" in f else None for k in ("hook_top", "hook_at", "at", "wheelbase")}}
+        line = [e for e in ifc.by_type("IfcElementAssembly") if e.Name == f"{f['name']} runway" and e.ObjectType == "Crane runway"]
+        mine = [p for e in line for r in e.IsDecomposedBy for p in r.RelatedObjects]
+        sort = lambda e: "rail" if e.ObjectType == "Crane rail" else "stop" if e.ObjectType == "Crane stop" else "bracket" if " bracket " in e.Name else "beam"  # noqa: E731
+        parts = {k: [(local(fine(e)[0]), fine(e)[1]) for e in mine if sort(e) == k] for k in ("beam", "rail", "stop", "bracket")}
+        own = {el.id(), *(e.id() for e in mine)}
+        others = {i: (local(v_), t_) for i, (v_, t_) in scene()["mesh"].items() if i not in own and len(v_)}
+        verts, tri = fine(el)
+        m = kc.bridge(local(verts), tri, want)
+        says = f"Overhead crane, {value(f, 'capacity_t'):g} t" if "capacity_t" in f else "Overhead crane"
+        said = ([] if el.ObjectType == says else [f"it says {el.ObjectType!r}, expected {says!r}"]) + m["problems"] + kc.runway(parts, [(ifc.by_id(i).Name, mesh) for i, mesh in others.items()], want)
+        for i, (v_, t_) in others.items():
+            if gc.blocked([m["free"]], v_, t_):
+                e, (lo, hi) = ifc.by_id(i), m["free"]
+                said.append(f"{e.Name or e.is_a()} is where the crane goes: {hi[2] - lo[2]:.0f} mm from the rails up, {lo[1]:.0f} to {hi[1]:.0f} mm across, have to stay free")
+        said += run_into([el, *mine], [ifc.by_id(i) for i in others])
+        x0, y0, x1, y1 = m["hook"]
+        under = sorted(ifc.by_id(i).Name or "" for i, (v_, t_) in others.items() if gc.blocked([((x0, y0, m["hook_top"]), (x1, y1, want["rail_top"]))], v_, t_))
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"crane": f["name"], "hook_lifts_to_mm": round(m["hook_top"]), "hook_reaches_mm": [round(x1 - x0), round(y1 - y0)], "top_mm": round(m["top"]),
+                     **({"higher_than_the_hook": under[:8]} if under else {})})
+    return not problems, {"cranes": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: strength, deflection and wheel loads were not calculated"}
+
+
+def c_cable_trays():
+    return c_ducts("cable_tray")
+
+
+def duct_wanted(f):
+    """One duct or cable tray of the job in numbers, world mm, as ductcheck.py takes it."""
+    tray, floor = f["op"] == "cable_tray", placement_mm(res.element(f["container"]))[2, 3]
+    wide = value(f, "diameter_mm") if "diameter_mm" in f else value(f, "width_mm")
+    return {"kind": "tray" if tray else "round duct" if "diameter_mm" in f else "duct", "points": [np.array([float(res.value(c)) for c in p]) + [0, 0, floor] for p in f["path_mm"]],
+            "width": wide, "height": wide if "diameter_mm" in f else value(f, "height_mm", 100), "radius": value(f, "radius_mm", 300 if tray else 150), "sheet": 1.5 if tray else value(f, "sheet_mm", 1),
+            "rungs": value(f, "rungs_mm", 300), "spacing": value(f, "support_mm", 1500 if tray else 2500), "hang_from": value(f, "hang_from_mm") + floor if "hang_from_mm" in f else None}
+
+
+def c_duct_list():
+    """ducts.csv against the pieces in the model."""
+    import csv
+
+    import ductcheck as dk
+    runs = {}
+    for f, system in [*built("duct"), *built("cable_tray")]:
+        runs[f["name"]] = {"want": duct_wanted(f), "pieces": [fine(e) for r in system.IsGroupedBy for e in r.RelatedObjects],
+                           "hangers": sum(1 for e in ifc.by_type("IfcDiscreteAccessory") if (e.Name or "").startswith(f["name"] + " hanger "))}
+    with open(folder / "ducts.csv", newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    problems = dk.list_problems(rows, runs)
+    return not problems, {"rows": len(rows), "problems": problems[:12], "found": len(problems)}
+
+
+def duct_runs():
+    """{a system's guid: what ductcheck.on_plan() takes} of every duct and cable tray in the model; "want" is None for those that this job didn't make."""
+    asked, runs = {s.GlobalId: f for f, s in [*built("duct"), *built("cable_tray")]}, {}
+    for s in ifc.by_type("IfcSystem"):
+        els = [e for r in s.IsGroupedBy for e in r.RelatedObjects if e.is_a("IfcElement") and e.Representation]
+        kinds = [next((k for k in ("IfcDuct", "IfcCableCarrier") if e.is_a().startswith(k) or (of := ue.get_type(e)) is not None and of.is_a().startswith(k)), None) for e in els]
+        if any(kinds):
+            runs[s.GlobalId] = {"name": " ".join((s.Name or "").split()), "meshes": [fine(e) for e, k in zip(els, kinds) if k], "tray": "IfcCableCarrier" in kinds,
+                                "want": duct_wanted(asked[s.GlobalId]) if s.GlobalId in asked else None}
+    return runs
+
+
+def c_duct_plans():
+    """Ducts and cable trays on the plans: dashed above the cut where they are and nowhere else, each with its name, its size and the height of its underside,
+    visible on the rendered sheet and clear of other words."""
+    import drawcheck as dc
+    import ductcheck as dk
+    import pipeplancheck as pk
+    import schedulecheck as sd
+    runs, problems, rows = duct_runs(), [], []
+    levels = sorted(placement_mm(st)[2, 3] for st in ifc.by_type("IfcBuildingStorey"))
+    for plan in sheets["plans"]:
+        floor = placement_mm(ifc.by_guid(plan["storey"]))[2, 3]
+        top = min((z for z in levels if z > floor + 1), default=np.inf)
+        root, dims = plan["root"], dc.dims(plan["root"])
+        kept = next((v.get("no_height", []) for v in native["drawings"]["views"] if v["name"] == plan["name"]), [])
+        words = [d["box"] for d in dims] + dc.room_labels(plan["group"]) + [(t["at"], t["r"], t["r"], np.array([1.0, 0.0])) for t in sd.tags(root)]
+        words += [t["box"] for k in ("pipe", "valve", "height", "equipment", "pit") for t in pk.labels(root, k)]
+        wrong = dk.on_plan(root, runs, plan["cut"], floor, top, plan["place"], words, [piece for d in dims for piece in zip(d["line"], d["line"][1:])], kept, sheets["scale"] <= 200)
+        found = pk.labels(root, "duct") + pk.labels(root, "underside")
+        drawn = {**pk.beams(root, "overduct", "line"), **pk.beams(root, "overtray", "line")}
+        if plan["px"]:
+            wrong += [f"{runs[g]['name']}: its dashed outline is in the file but not visible on the rendered sheet" for g, r in drawn.items()
+                      if g in runs and pk.ink(sheets["gray"], plan["px"], pk.along(r)[0]) < 0.4]
+            wrong += [f"the label {t['text']!r} can't be read on the rendered sheet" for t in found if not 0.04 < pk.word_ink(sheets["gray"], plan["px"], t["box"]) < 0.7]
+        rows.append({"view": plan["name"], "dashed": len(drawn), "labels": [t["text"] for t in found]})
+        problems += [f"{plan['name']}: {p_}" for p_ in wrong]
+    return not problems, {"rows": rows, "problems": problems[:12], "found": len(problems)}
+
+
+def c_ducts(op="duct"):
+    """Every duct (or cable ladder) as the job describes it, cut across again and again along its way: its size and sheet, no gaps, rungs and hangers; and nothing in it."""
+    import re
+
+    import ductcheck as dk
+    rows, problems = [], []
+    for f, system in built(op):
+        tray, want = op == "cable_tray", duct_wanted(f)
+        els = [e for r in system.IsGroupedBy for e in r.RelatedObjects]
+        hung = [e for e in ifc.by_type("IfcDiscreteAccessory") if re.fullmatch(re.escape(f["name"]) + r" hanger \d+", e.Name or "")]
+        m = dk.measure([fine(e) for e in els], [fine(e) for e in hung], want)
+        said = m.pop("problems")
+        kind = "IfcCableCarrier" if tray else "IfcDuct"
+        odd = [e.Name for e in els if not (e.is_a(kind + "Segment") or e.is_a(kind + "Fitting") or (of := ue.get_type(e)) is not None and of.is_a().startswith(kind))]
+        said += [f"{name} isn't a {'cable carrier' if tray else 'duct'} piece" for name in odd]
+        if "material" in f and any(f["material"] not in [x.Name for x in ue.get_materials(e) if x] for e in els):
+            said.append(f"it isn't of {f['material']}")
+        mine = {e.id() for e in [*els, *hung]}
+        said += run_into(hung, [ifc.by_id(i) for i in scene()["mesh"] if i not in mine])
+        for i, (verts, faces) in scene()["mesh"].items():
+            at = dk.inside(verts, faces, want) if i not in mine else None
+            if at is not None:
+                said.append(f"{ifc.by_id(i).Name or ifc.by_id(i).is_a()} is in it, {at:.0f} mm along")
+        for e in els:
+            stored = quantities_si(ifc, e).get(f"Qto_{e.is_a()[3:]}BaseQuantities", {}).get("Length")
+            if stored and abs(stored[0] * 1000 - dk.length(fine(e), want)) > 2:
+                said.append(f"{e.Name} is {dk.length(fine(e), want):.0f} mm long, its quantities say {stored[0] * 1000:.0f}")
+        problems += [f"{f['name']}: {p}" for p in said]
+        rows.append({"run": f["name"], **m})
+    return not problems, {"runs": rows, "problems": problems[:12], "found": len(problems), "note": "sizes only: air flow, pressure loss, cable fill and strength were not calculated"}
+
+
 def c_pipe_racks():
     """Each pipe rack as the job describes it: every column, base plate, beam, stringer and brace where the job's sizes put it, nothing missing, nothing extra,
     and no two running into each other. What is free under its lowest beam is told; strength isn't looked at."""
@@ -2061,7 +2279,7 @@ def c_ramp_plans():
 
 
 def dug_or_bunded():
-    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock", "Platform") and storey_of(e) and any(p.is_a("IfcWall") or p.ObjectType == "Deck" for p in ue.get_parts(e))]
+    return [e for e in ifc.by_type("IfcElementAssembly") if e.ObjectType in ("Pit", "Trench", "Bund", "Loading dock", "Platform", "Pallet racking") and storey_of(e) and any(p.is_a("IfcWall") or p.ObjectType in ("Deck", "Rack frame") for p in ue.get_parts(e))]
 
 
 def c_pit_names():
@@ -2075,7 +2293,7 @@ def c_pit_names():
     for plan in sheets["plans"]:
         mine = [e for e in dug_or_bunded() if storey_of(e).GlobalId == plan["storey"]]
         want = pc.plan_names([{"guid": e.GlobalId, "name": e.Name, "kind": e.ObjectType, "says": e.Description, "way": placement_mm(e)[:2, 0],
-                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.ObjectType == "Deck" or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
+                               "parts": [as_item(p) for p in ue.get_parts(e) if p.is_a("IfcWall") or p.ObjectType in ("Deck", "Rack frame") or p.is_a("IfcSlab") and p.ObjectType != "Dock canopy"]} for e in mine], plan["place"])
         for g, w in want.items():
             if sheets["scale"] > 200:
                 w["wanted"] = False
@@ -2461,6 +2679,55 @@ def c_beam_plans():
     return not problems, {"beams": len(members), "rows": rows, "problems": problems[:12], "found": len(problems)}
 
 
+def conveyors_made():
+    """The conveyors that a job made from their sizes, this one or an earlier one."""
+    return [e for e in scene()["elements"] if e.is_a("IfcTransportElement") and (e.ObjectType or "") in ("Belt conveyor", "Roller conveyor")]
+
+
+def c_conveyor_plans():
+    """Conveyors above a plan's cut: each is dashed there as one shape, where it is and nowhere else, visibly."""
+    import conveyorcheck as cc
+    import pipeplancheck as pk
+    mine = {e.GlobalId: (e.Name or e.is_a(), fine(e)) for e in conveyors_made()}
+    levels = sorted(placement_mm(st)[2, 3] for st in ifc.by_type("IfcBuildingStorey"))
+    problems, rows = [], []
+    for plan in sheets["plans"]:
+        floor = placement_mm(ifc.by_guid(plan["storey"]))[2, 3]
+        top = min((z for z in levels if z > floor + 1), default=np.inf)
+        drawn = pk.beams(plan["root"], "overconveyor", "conveyor")
+        wrong = [f"{name} {p_}" for g, (name, mesh) in mine.items() for p_ in pk.outline_problems(drawn.get(g), cc.above(*mesh, plan["cut"], top), plan["cut"], top, plan["place"], cap=None)]
+        wrong += ["a dashed outline belongs to no conveyor" for g in drawn if g not in mine]
+        if plan["px"]:
+            wrong += [f"{mine[g][0]}: its dashed outline is in the file but not visible on the rendered sheet" for g, r in drawn.items() if g in mine and pk.ink(sheets["gray"], plan["px"], pk.along(r)[0]) < 0.4]
+        rows.append({"view": plan["name"], "dashed": len(drawn)})
+        problems += [f"{plan['name']}: {p_}" for p_ in wrong]
+    return not problems, {"conveyors": len(mine), "rows": rows, "problems": problems[:12], "found": len(problems)}
+
+
+def cranes_made():
+    """The bridges of overhead cranes that a job made from their sizes, this one or an earlier one."""
+    return [e for e in scene()["elements"] if e.is_a("IfcTransportElement") and (e.ObjectType or "").split(",")[0] == "Overhead crane"]
+
+
+def c_crane_plans():
+    """Cranes above a plan's cut: the bridge is dashed there where it stands and nowhere else, visibly."""
+    import pipeplancheck as pk
+    mine = {e.GlobalId: (e.Name or e.is_a(), fine(e)) for e in cranes_made()}
+    levels = sorted(placement_mm(st)[2, 3] for st in ifc.by_type("IfcBuildingStorey"))
+    problems, rows = [], []
+    for plan in sheets["plans"]:
+        floor = placement_mm(ifc.by_guid(plan["storey"]))[2, 3]
+        top = min((z for z in levels if z > floor + 1), default=np.inf)
+        drawn = pk.beams(plan["root"], "overcrane", "crane")
+        wrong = [f"{name} {p_}" for g, (name, mesh) in mine.items() for p_ in pk.outline_problems(drawn.get(g), [mesh], plan["cut"], top, plan["place"], cap=None)]
+        wrong += ["a dashed outline belongs to no crane" for g in drawn if g not in mine]
+        if plan["px"]:
+            wrong += [f"{mine[g][0]}: its dashed outline is in the file but not visible on the rendered sheet" for g, r in drawn.items() if g in mine and pk.ink(sheets["gray"], plan["px"], pk.along(r)[0]) < 0.4]
+        rows.append({"view": plan["name"], "dashed": len(drawn)})
+        problems += [f"{plan['name']}: {p_}" for p_ in wrong]
+    return not problems, {"cranes": len(mine), "rows": rows, "problems": problems[:12], "found": len(problems)}
+
+
 def c_high_windows():
     """Windows and doors above a plan's cut: each has a gap of its own size through its wall and is dashed in it, visibly, and nothing else is."""
     import highcheck as hc
@@ -2684,7 +2951,7 @@ def machines():
     kinds, out = ("IfcDistributionElement", "IfcFurnishingElement", "IfcTransportElement", "IfcBuildingElementProxy"), {}
     if asked is False:
         return out
-    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly", "vessel", "equipment")]
+    put = [f for f in job["features"] if f["op"] in ("insert_step", "insert_assembly", "conveyor", "overhead_crane", "vessel", "equipment")]
     if len(put) != len(native.get("placed", [])):
         raise ValueError(f"the job puts in {len(put)} thing(s), the worker recorded {len(native.get('placed', []))}")
 
@@ -3107,7 +3374,7 @@ def c_pipes():
             warnings.append(f"{name}: supports up to {spacing:g} mm apart, more than the usual {pc.SPANS[dn]} mm for steel pipe of this size with water")
         straights = [i for i in mine if len(open_at[i]) == 2 and ifc.by_id(i).is_a("IfcFlowSegment")]
         way = pc.way_along({i: ("bend" if i in arcs else "other", [x["at"] for x in open_at[i]], arcs.get(i)) for i in mine}, list(map(tuple, joined)))
-        near = scene()["tree"].clash_clearance_many(els, others, clearance=0.002, check_all=True) if els else []
+        near = touching(scene()["tree"], els, others, 2)
         into = scene()["tree"].clash_intersection_many(els, others, tolerance=0.001, check_all=True) if els else []
         spots, found = [], []
         for e in els:
@@ -3342,7 +3609,7 @@ def c_layout():
     contacts = []
     if len(items) > 1:
         every, tree = s["elements"], s["tree"]
-        near = tree.clash_clearance_many(every, every, clearance=TOUCH_MM / 1000, check_all=True)
+        near = touching(tree, every, every, TOUCH_MM)
         into = tree.clash_intersection_many(every, every, tolerance=0.0, check_all=True)  # clearance skips these
         contacts = list({(h.a.id(), h.b.id()) for h in (*near, *into) if h.a.id() != h.b.id()})
     for rel in ifc.by_type("IfcRelFillsElement"):  # a door or window is held by the wall its opening is in
@@ -3432,16 +3699,20 @@ try:
         check("strength", c_strength)
     if job["outputs"].get("pcf"):
         check("pcf", c_pcf)
+    if job["outputs"].get("weights"):
+        check("weights", c_weights)
     if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
         check("pressure_drop", c_pressure_drop)
     if swing_jobs() or native.get("door_swings"):
         check("door_swings", c_door_swings)
     if native.get("gates") or gates() or any(c.ContextIdentifier == "Clearance" for c in ifc.by_type("IfcGeometricRepresentationSubContext")):
         check("gates", c_gates)
-    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("vessel", "vessels", c_vessels), ("equipment", "equipment_shapes", c_equipment_shapes), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
+    for op, name, fn in (("steel_hall", "steel_halls", c_steel_halls), ("pipe_rack", "pipe_racks", c_pipe_racks), ("platform", "platforms", c_platforms), ("pallet_racking", "pallet_racking", c_racking), ("conveyor", "conveyors", c_conveyors), ("overhead_crane", "overhead_cranes", c_cranes), ("duct", "ducts", c_ducts), ("cable_tray", "cable_trays", c_cable_trays), ("vessel", "vessels", c_vessels), ("equipment", "equipment_shapes", c_equipment_shapes), ("rack_lines", "rack_lines", c_rack_lines), ("hall_cladding", "hall_claddings", c_hall_claddings), ("hall_foundations", "hall_foundations", c_hall_foundations), ("footing", "footings", c_footings), ("pit", "pits", c_pits), ("bund", "bunds", c_bunds), ("loading_dock", "loading_docks", c_docks), ("floor_joints", "floor_joints", c_floor_joints), ("column", "columns", c_columns), ("beam", "beams", c_beams), ("stair", "stairs", c_stairs), ("ramp", "ramps", c_ramps), ("railing", "railings", c_railings), ("roof", "roofs", c_roofs), ("dormer", "dormers", c_dormers), ("roof_window", "roof_windows", c_roof_windows), ("slab_opening", "slab_openings", c_slab_openings),
                          ("curved_wall", "curved_walls", c_curved_walls), ("pipe", "pipes", c_pipes)):
         if native.get("built", {}).get(op) or of_kind(op):
             check(name, fn)
+    if of_kind("duct") or of_kind("cable_tray"):
+        check("duct_list", c_duct_list)
     if job["outputs"].get("drawings"):
         check("drawings", c_drawings)
         if sheets:
@@ -3457,6 +3728,10 @@ try:
             check("equipment_names", c_equipment_names)
         if sheets.get("plans") and loose_members():
             check("beam_plans", c_beam_plans)
+        if sheets.get("plans") and conveyors_made():
+            check("conveyor_plans", c_conveyor_plans)
+        if sheets.get("plans") and cranes_made():
+            check("crane_plans", c_crane_plans)
         if sheets.get("plans") and (ifc.by_type("IfcRampFlight") or ifc.by_type("IfcRamp")):
             check("ramp_plans", c_ramp_plans)
         if sheets.get("plans") and dug_or_bunded():
@@ -3469,6 +3744,8 @@ try:
             check("high_windows", c_high_windows)
         if sheets.get("plans") and pipe_lines():
             check("pipe_plans", c_pipe_plans)
+        if sheets.get("plans") and duct_runs():
+            check("duct_plans", c_duct_plans)
         if any(v["kind"] != "plan" for v in sheets.get("views", ())) and pipe_lines():
             check("pipe_views", c_pipe_views)
         if sheets.get("views") and pipe_lines():

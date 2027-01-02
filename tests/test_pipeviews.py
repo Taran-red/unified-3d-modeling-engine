@@ -1,6 +1,7 @@
 """Names of pipes and valves on elevations and sections: what a view shows of them (pipeviews.py), where the names go, and the verifier's
 own picture of the view (pipeplancheck.py). Plain geometry, no Blender. A view looks down its third axis: right, up, towards the viewer."""
 import math
+import random
 import sys
 import time
 from pathlib import Path
@@ -84,6 +85,52 @@ def test_a_valve_s_place_is_what_shows_of_it():
     box_, on = see()
     assert np.allclose(box_, (100, 74, 106, 80), atol=0.01) and 100 <= on[0] <= 106 and 74 <= on[1] <= 80
     assert see(("wall", *box(-100, -100, -1000, 400, 400, -900))) is None
+
+
+def finer(mesh, times):
+    """The same surface in 4 ** times as many triangles."""
+    verts, faces = mesh
+    tri = np.asarray(verts, float)[np.asarray(faces)]
+    for _ in range(times):
+        a, b, c = tri.transpose(1, 0, 2)
+        ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+        tri = np.concatenate([np.stack(t, 1) for t in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
+    return tri.reshape(-1, 3), np.arange(3 * len(tri)).reshape(-1, 3)
+
+
+def together(*meshes):
+    verts, faces, n = [], [], 0
+    for v, f in meshes:
+        verts.append(np.asarray(v, float))
+        faces.append(np.asarray(f) + n)
+        n += len(v)
+    return np.concatenate(verts), np.concatenate(faces)
+
+
+def test_small_hidden_parts_with_many_triangles_don_t_outweigh_what_shows():
+    girder, wheel = box(0, 0, -2000, 19000, 900, -1500), finer(box(0, -300, -2000, 200, -100, -1800), 3)
+    other = (wheel[0] + (18800, 0, 0), wheel[1])
+    beams = [(f"beam {x}", *box(x - 50, -400, -1000, x + 250, -50, -900)) for x in (0, 18800)]
+    crane = together(girder, wheel, other)
+    got = pv.box_of("c", crane, pv.Blockers([("c", *crane), *beams]), at50, math.inf)
+    assert got is not None
+    (x0, y0), (x1, y1) = at50((0, 900, 0)), at50((19000, 0, 0))
+    assert np.allclose(got[0], (x0, y0, x1, y1), atol=0.06 * (x1 - x0))
+
+
+@pytest.mark.parametrize("seed", range(25))
+def test_how_much_shows_doesn_t_depend_on_the_triangles(seed):
+    r = random.Random(6100 + seed)
+    wide, high, split = r.uniform(1000, 9000), r.uniform(300, 3000), r.uniform(0.2, 0.8)
+    left, right = box(0, 0, -2000, wide * split, high, -1500), box(wide * split, 0, -2000, wide, high, -1500)
+    shows = r.choice([r.uniform(0.02, 0.13), r.uniform(0.3, 0.95)])
+    screen = [("screen", *box(wide * shows, -100, -1000, wide + 100, high + 100, -900))]
+    for a, b in ((0, 0), (0, 4), (4, 0), (2, 3)):
+        mesh = together(finer(left, a), finer(right, b))
+        got = pv.box_of("m", mesh, pv.Blockers([("m", *mesh), *screen]), at50, math.inf)
+        assert (got is not None) == (shows > 0.2), (shows, a, b)
+        if got:
+            assert got[0][2] - got[0][0] == pytest.approx(wide * shows / 50, rel=0.12)
 
 
 # ---- where a valve's name goes

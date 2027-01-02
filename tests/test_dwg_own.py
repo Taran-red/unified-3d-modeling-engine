@@ -116,7 +116,8 @@ def test_the_same_drawing_gives_the_same_file(tmp_path):
     assert a.with_suffix(".dwg").read_bytes() == first
 
 
-def test_what_it_does_not_know_is_an_error(tmp_path):
+def test_what_it_does_not_know_is_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(dwg, "installed", lambda *a, **k: None)  # a converter would step in
     doc = ezdxf.new("R2010")
     doc.modelspace().add_ray((0, 0), (5, 0))
     doc.saveas(tmp_path / "drawing-a.dxf")

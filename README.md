@@ -127,6 +127,14 @@ Every item is a job that ran and passed verification (details in [docs/capabilit
   place along the line, and in the instrument list. The checker measures each one from its mesh and looks for it on the straight where the job wants it.
 - An **air receiver with its relief valve**, built from the valve's API 526 orifice letter and shown on the P&ID as an angle valve with its spring. The checker measures both flanges and their distances from a second copy of
   the maker's table.
+- A **crane hall**: a 20 m wide steel hall with a 5 t overhead crane on brackets at its columns, in one step. The checker keeps the room free that the crane needs along the whole hall, and says how high and how far
+  its hook gets.
+- A **packing line** of belt and roller conveyors, each from its sizes in one step: rising, falling, and through a wall. The checker finds the rollers, legs and motors again in the finished shape and keeps the
+  way of the loads free
+- A **workshop's services**: ducts, round and rectangular, and a cable ladder from their corner points, with bends, hangers, a cutting list, and their sizes and heights on the plan. The checker measures each piece
+  again and finds a crate that stands wholly inside a duct
+- A **racked warehouse**, 24 x 36 m, with twelve rows of pallet racking and a tunnel through them from one step: 792 pallet places, counted again from the finished model. The checker keeps the aisles, the
+  tunnel, every pallet place and the 500 mm above the top loads free, and names whatever stands in them
 - An **equipment platform** 3.6 m up with a stair, a walkway and two caged ladders: steel, deck, railings, toe plates and ladders come from one step for each of the two decks. The checker
   measures every rung, rail and joist again and makes sure that nothing stands where people climb. A mezzanine floor is the same step with more rows of columns.
 - A 36 m **pipe rack** with two levels of steel and nine lines side by side, laid in two steps; two branches rise over the side and drop to the ground.
@@ -182,7 +190,7 @@ program measures every mate in that file, looks for clashes, and checks that eve
 read back and compared with the file. Tried on two examples (a bearing unit with 25 items; a motor, coupling and gearbox on a base frame with 22) and on about 100 random ones.
 
 **New: loads, pressure drop and more file types.** A job can work out its steel frame under loads (stress, buckling, deflection, foundation loads) and the pressure lost in its lines of pipe. The checker doesn't trust the solver: it
-proves that all forces balance and that the bars bend the way those forces bend them. Models also come as GLB for a web browser, pipe lines as PCF, parts and assemblies as 3MF, and drawings as DWG, written by the project's own engine.
+proves that all forces balance and that the bars bend the way those forces bend them. `outputs.weights` lists what every pipe line, vessel and structure weighs, empty and full, with its centre of gravity. Models also come as GLB for a web browser, pipe lines as PCF, parts and assemblies as 3MF, and drawings as DWG, written by the project's own engine.
 First checks only: an engineer has to approve the result.
 
 **New: flow diagrams.** Process flow diagrams and block diagrams with numbered streams and a stream table, as PDF, PNG, SVG and DXF. A diagram whose flows don't add up is refused. A second program reads the finished sheet back,
@@ -279,6 +287,8 @@ far: a typed steel column.
 - Watching the model being built live in an open Blender window.
 - Your own title-block template, or paper other than A4 to A0 (US Letter, for example). Spaces too
   small on paper for a readable number get no dimension, and neither do openings in walls that are neither straight nor round. The schedule's columns and marks (D1, W1) are fixed, and the marks aren't written into the model.
+- Weights: valves, pumps, exchangers and gauges are only outlines in the model, so their weight has to come from you; what has none is named, never guessed. Bolts, gaskets, insulation and paint
+  aren't counted, and pipes without a material count as steel.
 - PCF files are written, not read back in as pipes, and none was opened in another piping program. They have no gaskets, bolts, welds or gauges.
 - Strength without being asked: steel halls, beams, foundations, floors and pits have the sizes you give them, and unless the job has a `strength` case nobody has calculated whether they hold. The skin of a hall
   has flat panels and box or I sections: no Z or C purlins, gutters or flashings.
@@ -292,6 +302,10 @@ far: a typed steel column.
 - Tanks, vessels and silos: sizes only, no pressure or strength calculation; no manholes, stiffeners, insulation, coils or agitators; nozzles up to DN300 that point straight out.
 - Pumps, exchangers and other equipment from sizes are plain shapes: right in their nozzles, base, motor and outside sizes, not in how they look. End suction pumps and shell and tube exchangers with one arrangement of
   nozzles have their own step; everything else is put together from boxes, cylinders and cones.
+- Conveyors: straight belts and rollers on legs; no curves, lifts or troughed belts, and no drive power or strength worked out.
+- Overhead cranes: a straight runway with one bridge; rough sizes until you give the maker's, and no strength, deflection or wheel loads worked out.
+- Ducts and cable trays: straight runs and bends with hangers; no branches, reducers, dampers or grilles, and no air flow or cable fill worked out.
+- Pallet racking: straight blocks with all rows alike, and no strength, floor load or sprinklers worked out. Aisle widths and tunnels aren't marked on the plan, and the room to turn at the ends of the rows isn't checked.
 - Platforms: rectangular decks only, and a deck is a plain plate, not a grating with its bars. No bracing, gates at ladders, rest landings on tall ladders, or decks round a tank.
   Railings and ladders keep to US rules (OSHA 1910); other countries' rules weren't checked.
 - Door swings for double or folding doors (single-swing, sectional, roller and sliding doors are drawn).
@@ -449,7 +463,7 @@ prove it. Lengths in a job are millimetres. This one (it passes `check_job`) mak
 | Part | What you can use |
 |---|---|
 | Features (`op`) | `new_project`, `open_model`, `wall`, `slab`, `opening`, `slab_opening`, `column`, `beam`, `stair`, `ramp`, `railing`, `roof`, `dormer`, `roof_window`, `pipe`, `move_wall`, `remove_wall`, `split_room`, `change_opening`, `add_storey`, `insert_step`, `insert_assembly`, `place`, `pset`, `remove`, `api` (any checked `ifcopenshell.api` call), and the loops `repeat` and `grid` |
-| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `glb` (3D for a web browser), `pcf` (a file per line of pipe), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD, and DWG; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
+| Outputs | `model` (the IFC file), `preview` (images), `step` (STEP export, read back), `glb` (3D for a web browser), `pcf` (a file per line of pipe), `weights` (per line, vessel and structure, empty and full, with centres of gravity), `quantities` (in the model and as CSV), `drawings` (plans, elevations and sections as SVG, PNG, PDF and DXF for CAD, and DWG; on A4 to A0 sheets with dimensions, a title block and a door and window schedule; an isometric per line of pipe; elevations named by TrueNorth, a north arrow and door swings on plans) |
 | Checks (`validation`) | `expect_counts`, `expect_props`, `expect_bbox_mm`, `expect_quantities`, `step_match`, `clash`, `clearance`, `pid`, `flow_diagram`, `ids`, `layout`, `allow_removed`; schema validity and "Bonsai loads every element" always run; swing doors, stairs, ramps, roofs, dormers, roof windows, curved walls, slab openings and pipe runs the job makes are measured in the model |
 
 The complete format, with every field, unit rule and the run, read, fix loop, is in the main skill:
@@ -510,6 +524,7 @@ Set these in your MCP client's `env` block (or the shell) when you need them:
 | Variable | Default | What it does |
 |---|---|---|
 | `UNIFIED_3D_BLENDER` | `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe` | The Blender executable used for every build and check |
+| `UNIFIED_3D_MODE` | `full` | `approve`: each job waits for your yes; `read_only`: nothing is built ([how](docs/installation.md#deciding-what-gets-built)) |
 | `UNIFIED_3D_BROWSER` | Edge, then Chrome, from the usual install folders | The browser that renders drawings to PNG and PDF |
 | `UNIFIED_3D_WARM` | `2` for the MCP server | Blender processes kept started in advance (`0` turns this off) |
 | `UNIFIED_3D_WARM_IDLE` | `600` | Seconds before idle warm processes are closed |

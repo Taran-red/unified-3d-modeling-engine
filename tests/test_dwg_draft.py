@@ -45,7 +45,8 @@ def test_files_of_others_come_back_the_same(tmp_path, version):
     assert made(tmp_path, base(version, rough=True)[0]) == []
 
 
-def test_what_it_cannot_write_is_named(tmp_path):
+def test_what_it_cannot_write_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(dwg, "installed", lambda *a, **k: None)  # a converter would step in
     doc = ezdxf.new("R2010", setup=True)
     doc.modelspace().add_ray((0, 0), (1, 0))
     s = io.StringIO()

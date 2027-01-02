@@ -52,6 +52,12 @@ def _round(verts, at, way):
     return next((dn for dn, od in OUTSIDE.items() if len(far) and abs(far.max() - od / 2) < 0.4), None)
 
 
+def _piped(el, of):
+    """Is it a piece of pipe? Ducts, cable carriers and cables are flow segments too."""
+    other = ("Duct", "CableCarrier", "Cable")
+    return el.is_a("IfcFlowSegment") and not any(el.is_a(f"Ifc{k}Segment") or of is not None and of.is_a(f"Ifc{k}SegmentType") for k in other)
+
+
 def check(ifc, folder, mesh, only=None):
     """mesh(element) -> (corners in mm, triangles). only: the names of the lines to look for (default: all). Returns (problems, what was found)."""
     import ifcopenshell.util.element as ue
@@ -64,7 +70,7 @@ def check(ifc, folder, mesh, only=None):
         files.setdefault(head.get("PIPELINE-REFERENCE"), []).append((f.name, head, parts, codes))
     for system in ifc.by_type("IfcSystem"):
         els = [e for r in system.IsGroupedBy for e in r.RelatedObjects if e.is_a("IfcElement") and e.Representation]
-        if not any(e.is_a("IfcPipeSegment") or e.is_a("IfcFlowSegment") for e in els):
+        if not any(_piped(e, ue.get_type(e)) for e in els):
             continue
         if only is not None and system.Name not in only:
             continue

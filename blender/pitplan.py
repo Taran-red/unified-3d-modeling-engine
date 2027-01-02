@@ -1,4 +1,5 @@
-"""Names of pits, trenches, bunds, loading docks and platforms on the floor plans, with what a plan can't show: how deep or how high they are, and what a bund has to hold.
+"""Names of pits, trenches, bunds, loading docks, platforms and pallet racking on the floor plans, with what a plan can't show: how deep or how high they are, what a bund has to
+hold, how many pallets the racking has room for.
 pipeplan.py finds a place for each. The verifier measures them again in pitcheck.py, which shares no code with this."""
 import math
 import re
@@ -9,7 +10,7 @@ import shapely
 import equipnames
 import pipeplan
 
-KINDS = ("Pit", "Trench", "Bund", "Loading dock", "Platform")
+KINDS = ("Pit", "Trench", "Bund", "Loading dock", "Platform", "Pallet racking")
 
 
 def level(z):
@@ -24,7 +25,7 @@ def collect(ifc, model):
     out = []
     for whole in ifc.by_type("IfcElementAssembly"):
         storey = ue.get_container(whole, ifc_class="IfcBuildingStorey")
-        walls = [np.array(model.mesh(p)[0], float) for p in ue.get_parts(whole) if (p.is_a("IfcWall") or p.ObjectType == "Deck") and p.Representation]
+        walls = [np.array(model.mesh(p)[0], float) for p in ue.get_parts(whole) if (p.is_a("IfcWall") or p.ObjectType in ("Deck", "Rack frame")) and p.Representation]
         if whole.ObjectType not in KINDS or not storey or not walls:
             continue
         m = np.array(up.get_local_placement(whole.ObjectPlacement), float)
@@ -39,6 +40,8 @@ def collect(ifc, model):
             text = f"{equipnames.short(whole.Name or said)}, {re.search(r'Floor (\d+)', whole.Description or 'Floor 0').group(1)} above yard"
         if said == "Platform":
             text = f"{equipnames.short(whole.Name or said)}, {round(hi[0] - lo[0])} x {round(hi[1] - lo[1])}, top {level(hi[2] + m[2, 3])}"
+        if said == "Pallet racking":
+            text = f"{equipnames.short(whole.Name or said)}, {(re.findall(chr(94) + r'(\d+) pallet', whole.Description or '') or [0])[0]} pallet places"
         middle, half = (lo + hi) / 2, (hi - lo) / 2
         ends = (flat(lo[0], middle[1]), flat(hi[0], middle[1]), half[1]) if half[0] >= half[1] else (flat(middle[0], lo[1]), flat(middle[0], hi[1]), half[0])
         edge = (local[0].min(0) + local[0].max(0)) / 2  # a line to a bund ends on its wall: a tank may stand in the middle

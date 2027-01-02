@@ -90,6 +90,20 @@ def _some(verts, faces, most=60):
     return middles[::max(1, len(middles) // most)]
 
 
+def _spread(verts, faces, n=150):
+    """Points spread evenly over what a part covers in the view, however its surface is cut into triangles."""
+    tri = np.asarray(verts, float)[np.asarray(faces, int)]
+    a, b, c = tri[:, 0], tri[:, 1], tri[:, 2]
+    area = np.cumsum(np.abs((b - a)[:, 0] * (c - a)[:, 1] - (b - a)[:, 1] * (c - a)[:, 0]))
+    if not len(area) or area[-1] < 1e-6:
+        return tri.mean(1)[:n]
+    k = np.arange(n)
+    i = np.searchsorted(area, (k + 0.5) / n * area[-1])
+    u, v = (0.5 + k * 0.7548776662466927) % 1, (0.5 + k * 0.5698402909980532) % 1  # a sequence that fills a square evenly
+    u, v = np.where(u + v > 1, 1 - u, u)[:, None], np.where(u + v > 1, 1 - v, v)[:, None]
+    return a[i] + u * (b - a)[i] + v * (c - a)[i]
+
+
 def _shows(verts, faces, blockers, own, spot, hi):
     """What can be seen of a part on paper: points all over its triangles, which can be as long as the part."""
     tri = np.asarray(verts, float)[np.asarray(faces, int)]
@@ -199,9 +213,9 @@ def places(line, blockers, spot, hi):
 
 
 def box_of(key, mesh, blockers, spot, hi, cut=False):
-    """What a view shows of one part (or of several: key is then the set of theirs), on paper: (its corners (x0, y0, x1, y1), a point of it), or None when that is less than a fifth of it.
+    """What a view shows of one part (or of several: key is then the set of theirs), on paper: (its corners (x0, y0, x1, y1), a point of it), or None when that is less than a fifth of its area.
     cut: a fifth of what the plane at hi leaves of it, and what is inside something cut there doesn't show."""
-    points = _some(*mesh, most=150)
+    points = _spread(*mesh)
     seen = points[:, 2] < hi - 1
     own, left = key if isinstance(key, set) else {key}, seen.sum() if cut else len(seen)
     seen[seen] = ~blockers.hidden(points[seen], own, hi)

@@ -237,6 +237,14 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_equipment(f, parameters)
         elif f["op"] == "platform":
             return _unbuildable_platform(f, parameters)
+        elif f["op"] == "pallet_racking":
+            return _unbuildable_racking(f, parameters)
+        elif f["op"] == "conveyor":
+            return _unbuildable_conveyor(f, parameters)
+        elif f["op"] == "overhead_crane":
+            return _unbuildable_crane(f, parameters)
+        elif f["op"] in ("duct", "cable_tray"):
+            return _unbuildable_run(f, parameters)
         elif f["op"] == "hall_cladding":
             return _unbuildable_cladding(f, parameters, hall)
         elif f["op"] == "footing":
@@ -375,6 +383,92 @@ def _unbuildable_equipment(f, parameters):
     except ValueError:
         if not any(unknown):
             raise
+    return None
+
+
+def _unbuildable_racking(f, parameters):
+    """Why a pallet_racking step can't work, or None."""
+    n = lambda v: _number(v, parameters)  # noqa: E731
+    if len(f["rows"]) > 1 and "aisle_mm" not in f:
+        return "with more than one row it needs aisle_mm, the way between them"
+    more = {k: n(f[k + "_mm"]) for k in ("frame_depth", "back_gap", "beam", "above", "lift") if k + "_mm" in f}
+    whole = {"bays": n(f["bays"]), **({"per_bay": n(f["per_bay"])} if "per_bay" in f else {})}
+    tunnels = [{"bay": n(t["bay"]), "height": n(t["height_mm"])} for t in f.get("tunnels", [])]
+    levels, load = [n(z) for z in f["levels_mm"]], [n(f["pallet"][k]) for k in ("width_mm", "depth_mm", "height_mm")]
+    bay, aisle, free = n(f["bay_mm"]), n(f.get("aisle_mm", 0)), n(f.get("clear_above_mm", 500))
+    if None in [*more.values(), *whole.values(), *(v for t in tunnels for v in t.values()), *levels, *load, bay, aisle, free]:
+        return None
+    for what, v in (*whole.items(), *(("a tunnel's bay", t["bay"]) for t in tunnels)):
+        if v != int(v) or not 1 <= v <= 500:
+            return f"{what} is a whole number from 1 to 500, not {v:g}"
+    if free < 457:  # 18 inches, the least below sprinklers: https://www.osha.gov/laws-regs/standardinterpretations/2008-09-29
+        return f"clear_above_mm is {free:g}: 457 mm is the least that has to stay free above stored goods"
+    _shapes("racking").layout(f["rows"], int(whole.pop("bays")), bay, aisle, levels, tuple(load), truck=f.get("truck", "reach"), floor=f.get("floor", True), **{k: int(v) for k, v in whole.items()},
+                              tunnels=[{**t, "bay": int(t["bay"])} for t in tunnels], **more)
+    return None
+
+
+def _unbuildable_conveyor(f, parameters):
+    """Why a conveyor can't work, or None."""
+    other = ("roller_mm", "pitch_mm") if f["kind"] == "belt" else ("surface",)
+    for k in other:
+        if k in f:
+            return f"{k} is for a {'roller' if f['kind'] == 'belt' else 'belt'} conveyor, this one is a {f['kind']} conveyor"
+    unknown = []
+
+    def n(v):
+        got = _number(v, parameters)
+        unknown.append(got is None)
+        return 1.0 if got is None else got
+    conveyors = _shapes("conveyors")
+    want = conveyors.said(n, f)
+    if not any(unknown):
+        conveyors.layout(**want)
+    return None
+
+
+def _unbuildable_crane(f, parameters):
+    """Why an overhead crane can't work, or None."""
+    unknown = []
+
+    def n(v):
+        got = _number(v, parameters)
+        unknown.append(got is None)
+        return 1.0 if got is None else got
+    cranes, framing = _shapes("cranes"), _shapes("framing")
+    try:
+        want = cranes.said(n, f, framing.section)
+    except ValueError:
+        if not any(unknown):
+            raise
+        return None
+    if not any(unknown):
+        cranes.layout(**want)
+    return None
+
+
+def _unbuildable_run(f, parameters):
+    """Why a duct or a cable tray can't be made along its points, or None."""
+    if f["op"] == "duct" and (("diameter_mm" in f) == ("width_mm" in f or "height_mm" in f) or ("width_mm" in f) != ("height_mm" in f)):
+        return "a duct needs width_mm and height_mm, or diameter_mm alone when it is round"
+    unknown = []
+
+    def n(k, usual=None):
+        got = _number(f[k], parameters) if k in f else usual
+        unknown.append(k in f and got is None)
+        return got
+    tray = f["op"] == "cable_tray"
+    points = [[_number(c, parameters) for c in p] for p in f["path_mm"]]
+    wide, high = n("diameter_mm") or n("width_mm"), n("diameter_mm") or n("height_mm", 100.0)
+    sheet, radius, apart, rungs = n("sheet_mm", 1.0), n("radius_mm", 300.0 if tray else 150.0), n("support_mm", 1500.0 if tray else 2500.0), n("rungs_mm", 300.0)
+    top = n("hang_from_mm")
+    if any(unknown) or any(c is None for p in points for c in p):
+        return None
+    for what, v, lo, hi in (("width" if "diameter_mm" not in f else "diameter", wide, 50, 4000), ("height", high, 30, 4000), ("sheet_mm", sheet, 0.3, min(wide, high) / 4),
+                            ("radius_mm", radius, 0 if not tray else 100, 5000), ("support_mm", apart, 500, 6000), ("rungs_mm", rungs, 100, 600)):
+        if not lo <= v <= hi:
+            return f"{what} must be {lo:g} to {hi:g} mm, not {v:g}"
+    _shapes("ducting").layout(points, wide, high, radius, apart, top, round_="diameter_mm" in f)
     return None
 
 
@@ -818,6 +912,10 @@ def _rules(job) -> list[str]:
     problems += [f"outputs.drawings.pid: {p}" for p in pidasked.problems(asked.get("pid") if isinstance(asked, dict) else None, features)]
     if (job.get("validation") or {}).get("pid") and not any(f["op"] == "pipe" for f in features):
         problems.append("validation.pid is compared with the lines of the job's pipe features, and it has no pipe")
+    weights = job["outputs"].get("weights")
+    for name, said in (weights.get("items", {}) if isinstance(weights, dict) else {}).items():
+        if isinstance(said, dict) and "full_kg" in said and not said.get("empty_kg", said["full_kg"] + 1) <= said["full_kg"]:
+            problems.append(f"outputs.weights.items.{name}: " + ("the full weight is less than the empty one" if "empty_kg" in said else "full_kg needs empty_kg with it"))
     if job["outputs"].get("pcf"):
         lines, files = [f["name"] for f in features if f["op"] == "pipe"], {}
         if not lines:
@@ -976,7 +1074,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "overhead_crane", "duct", "cable_tray", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

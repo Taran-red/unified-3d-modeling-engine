@@ -1,0 +1,174 @@
+{
+ "schema_version": 1,
+ "job_id": "demo-conveyors-r1",
+ "document_type": "ifc_new",
+ "units": "mm",
+ "description": "A packing line: cartons ride up a belt from packing height to 2.3 m, fall slowly along a roller conveyor over the walkway's end, and a second line runs level through an opening in a wall. Sizes only: nothing is calculated for drive power or strength.",
+ "parameters": {
+  "packing": 750,
+  "high": 2300
+ },
+ "dependencies": {},
+ "features": [
+  {
+   "op": "new_project",
+   "name": "Packing line",
+   "storeys": [
+    {
+     "name": "Ground",
+     "elevation_mm": 0,
+     "as": "g"
+    }
+   ]
+  },
+  {
+   "op": "slab",
+   "name": "Floor",
+   "container": "$g",
+   "outline_mm": [
+    [
+     0,
+     0
+    ],
+    [
+     16000,
+     0
+    ],
+    [
+     16000,
+     9000
+    ],
+    [
+     0,
+     9000
+    ]
+   ],
+   "depth_mm": 200,
+   "top_mm": 0
+  },
+  {
+   "op": "wall",
+   "name": "Partition",
+   "container": "$g",
+   "start_mm": [
+    7000,
+    4000
+   ],
+   "end_mm": [
+    7000,
+    9000
+   ],
+   "height_mm": 3000,
+   "thickness_mm": 150,
+   "as": "wall"
+  },
+  {
+   "op": "opening",
+   "name": "Conveyor opening",
+   "host": "$wall",
+   "offset_mm": 1500,
+   "sill_mm": 0,
+   "width_mm": 1000,
+   "height_mm": 1500
+  },
+  {
+   "op": "conveyor",
+   "name": "CV-1",
+   "container": "$g",
+   "kind": "belt",
+   "start_mm": [
+    1000,
+    2000
+   ],
+   "end_mm": [
+    7000,
+    2000
+   ],
+   "top_mm": {
+    "param": "packing"
+   },
+   "end_top_mm": {
+    "param": "high"
+   },
+   "width_mm": 500,
+   "load": {
+    "length_mm": 400,
+    "width_mm": 400,
+    "height_mm": 500
+   },
+   "drive": "start",
+   "material": "S235"
+  },
+  {
+   "op": "conveyor",
+   "name": "CV-2",
+   "container": "$g",
+   "kind": "roller",
+   "start_mm": [
+    7100,
+    2000
+   ],
+   "end_mm": [
+    14000,
+    2000
+   ],
+   "top_mm": {
+    "param": "high"
+   },
+   "end_top_mm": 2100,
+   "width_mm": 500,
+   "load": {
+    "length_mm": 400,
+    "width_mm": 400,
+    "height_mm": 500
+   },
+   "drive": "none",
+   "material": "S235"
+  },
+  {
+   "op": "conveyor",
+   "name": "CV-3",
+   "container": "$g",
+   "kind": "roller",
+   "start_mm": [
+    1000,
+    6000
+   ],
+   "end_mm": [
+    14000,
+    6000
+   ],
+   "top_mm": {
+    "param": "packing"
+   },
+   "width_mm": 600,
+   "load": {
+    "length_mm": 600,
+    "width_mm": 500,
+    "height_mm": 600
+   },
+   "roller_mm": 60,
+   "material": "S235"
+  }
+ ],
+ "validation": {
+  "expect_counts": {
+   "IfcTransportElement": 3
+  }
+ },
+ "outputs": {
+  "model": "demo-conveyors.ifc",
+  "quantities": true,
+  "drawings": {
+   "views": [
+    "plans",
+    "elevations",
+    "sections"
+   ],
+   "title_block": {
+    "client": "Example client",
+    "status": "Preliminary"
+   }
+  }
+ }
+}

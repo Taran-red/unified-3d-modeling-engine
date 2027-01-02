@@ -1,0 +1,18 @@
+{
+  "schema_version": 1, "job_id": "demo-services-r1", "document_type": "ifc_new", "units": "mm",
+  "parameters": {"soffit": 4500}, "dependencies": {},
+  "features": [
+    {"op": "new_project", "name": "Workshop services", "building": "Workshop", "storeys": [{"name": "Ground", "elevation_mm": 0, "as": "g"}]},
+    {"op": "slab", "name": "Floor", "container": "$g", "outline_mm": [[0, 0], [16000, 0], [16000, 10000], [0, 10000]], "depth_mm": 200, "top_mm": 0},
+    {"op": "slab", "name": "Roof slab", "container": "$g", "outline_mm": [[0, 0], [16000, 0], [16000, 10000], [0, 10000]], "depth_mm": 250, "top_mm": 4750},
+    {"op": "column", "name": "C1", "container": "$g", "at_mm": [200, 200], "height_mm": 4500, "profile": "HEA200", "material": "S355"},
+    {"op": "column", "name": "C2", "container": "$g", "at_mm": [15800, 200], "height_mm": 4500, "profile": "HEA200", "material": "S355"},
+    {"op": "column", "name": "C3", "container": "$g", "at_mm": [15800, 9800], "height_mm": 4500, "profile": "HEA200", "material": "S355"},
+    {"op": "column", "name": "C4", "container": "$g", "at_mm": [200, 9800], "height_mm": 4500, "profile": "HEA200", "material": "S355"},
+    {"op": "duct", "name": "SA-1", "container": "$g", "path_mm": [[1000, 2000, 3800], [12000, 2000, 3800], [12000, 8500, 3800]], "width_mm": 600, "height_mm": 300, "sheet_mm": 0.8, "hang_from_mm": {"param": "soffit"}, "material": "Galvanised steel", "as": "supply"},
+    {"op": "duct", "name": "EA-1", "container": "$g", "path_mm": [[1000, 5000, 3900], [8000, 5000, 3900], [8000, 5000, 2000]], "diameter_mm": 315, "hang_from_mm": {"param": "soffit"}, "material": "Galvanised steel", "as": "extract"},
+    {"op": "cable_tray", "name": "CT-1", "container": "$g", "path_mm": [[1000, 7000, 3500], [10000, 7000, 3500], [10000, 9000, 3500]], "width_mm": 300, "hang_from_mm": {"param": "soffit"}, "as": "power"}
+  ],
+  "validation": {},
+  "outputs": {"model": "demo-services.ifc", "quantities": true, "drawings": {"views": ["plans", "elevations", "sections"], "title_block": {"client": "Example client", "status": "Preliminary"}}}
+}

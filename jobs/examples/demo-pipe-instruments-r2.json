@@ -12,7 +12,17 @@
     "model": "demo-pipe-instruments.ifc",
     "quantities": true,
     "pcf": true,
-    "glb": true
+    "glb": true,
+    "weights": {
+      "items": {
+        "P-201": {
+          "empty_kg": 310,
+          "full_kg": 325
+        },
+        "HV-1": 34,
+        "CV-1": 32
+      }
+    }
   },
   "features": [
     {

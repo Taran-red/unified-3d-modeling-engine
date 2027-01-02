@@ -22,6 +22,7 @@ import beamplan
 import dimensions
 import engine
 import equipment
+import ductplan
 import equipnames
 import footings
 import foundationplan
@@ -144,7 +145,7 @@ def paper_points(node):
             pts = list(zip(nums[0::2], nums[1::2]))
         out += pts
     for t in node.getElementsByTagName("text"):
-        if t.parentNode.getAttribute("class") in ("u3d-pipe-label", "u3d-valve-label", "u3d-height-label", "u3d-equipment-label", "u3d-pit-label"):
+        if t.parentNode.getAttribute("class") in ("u3d-pipe-label", "u3d-valve-label", "u3d-height-label", "u3d-equipment-label", "u3d-pit-label", "u3d-duct-label", "u3d-underside-label"):
             out += corners(t, pipeplan.TEXT, 0.58)
             continue
         try:
@@ -398,7 +399,7 @@ def doors_by_storey(ifc):
     return out
 
 
-def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=(), pits=(), doors=None):
+def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams=None, openings=None, machines=(), slopes=(), pits=(), doors=None, lines=None, ducts=(), bridges=None):
     """Every view as the engine draws it at a scale, cleaned up, in sheet order: (the SVG's attributes, its defs and
     styles, [(group, (kind, name, storey), names of redrawn elements)])."""
     root = cutter.svg(scale)
@@ -438,8 +439,18 @@ def engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pip
             dashed = beamplan.drawn(g.ownerDocument, beams, low, high, on_plan(g, scale))
             if dashed.childNodes:
                 g.appendChild(dashed)
+        if lines and info[0] == "plan":
+            dashed = beamplan.drawn_whole(g.ownerDocument, lines, *above(model, g, info[2])[:2], on_plan(g, scale))
+            if dashed.childNodes:
+                g.appendChild(dashed)
+        if bridges and info[0] == "plan":
+            dashed = beamplan.drawn(g.ownerDocument, bridges, *above(model, g, info[2])[:2], on_plan(g, scale), "overcrane", "data_crane")
+            if dashed.childNodes:
+                g.appendChild(dashed)
         if pipes and info[0] == "plan":
             show_pipes(g, info[2], pipes, model, scale)
+        if ducts and info[0] == "plan":
+            show_ducts(g, info[2], ducts, model, scale)
         if machines and info[0] == "plan" and scale <= schedule.FINEST_WITHOUT_TAGS:  # here, so that dimensions and tags keep clear of them
             named = equipnames.names(g.ownerDocument, g, "plan", above(model, g, info[2])[2], machines, everything(model), scale, words_on(g, 2.5, 0.6))
             if named:
@@ -500,11 +511,9 @@ def above(model, g, storey):
     return json.loads(g.getAttribute("ifc:plane"))[2][3] * 1000, min((z for z, _ in model.storeys if z > level + 1), default=math.inf), level
 
 
-def show_pipes(g, storey, lines, model, scale):
-    """Add to a plan what the engine leaves out of it: the pipes between its cut and the next floor, dashed, and beside every line of
-    pipe and every valve on this storey its name. In the plan's own group, so that dimensions and tags keep clear of both."""
-    (cut, top, level), spot, doc = above(model, g, storey), on_plan(g, scale), g.ownerDocument
-    solids, others, taken = [], [], words_on(g, 2.5, 0.6)
+def edges_on(g):
+    """What a plan has already, as edges: (one list for each solid thing, one list of all the other lines)."""
+    solids, others = [], []
     for part in g.getElementsByTagName("g"):
         what = part.getAttribute("class")
         edges = [e for p in part.childNodes if p.nodeName == "path" for e in pieces_of(p.getAttribute("d"))]
@@ -512,6 +521,14 @@ def show_pipes(g, storey, lines, model, scale):
             solids.append(edges)
         elif not what.startswith("IfcSpace"):
             others += edges
+    return solids, others
+
+
+def show_pipes(g, storey, lines, model, scale):
+    """Add to a plan what the engine leaves out of it: the pipes between its cut and the next floor, dashed, and beside every line of
+    pipe and every valve on this storey its name. In the plan's own group, so that dimensions and tags keep clear of both."""
+    (cut, top, level), spot, doc = above(model, g, storey), on_plan(g, scale), g.ownerDocument
+    (solids, others), taken = edges_on(g), words_on(g, 2.5, 0.6)
     shapes = {ln["guid"]: pipeplan.outline(ln, cut, top) for ln in lines}
     dashed = pipeplan.drawn(doc, shapes, spot)
     others += [e for p in dashed.getElementsByTagName("path") for e in pieces_of(p.getAttribute("d"))]
@@ -536,11 +553,31 @@ def show_pipes(g, storey, lines, model, scale):
         g.appendChild(group)
 
 
+def show_ducts(g, storey, lines, model, scale):
+    """The same for ducts and cable trays: dashed above the cut, each with its name and size, and the height of its underside."""
+    (cut, top, level), spot, doc = above(model, g, storey), on_plan(g, scale), g.ownerDocument
+    solids, others = edges_on(g)
+    for what, tray in (("overduct", False), ("overtray", True)):
+        dashed = pipeplan.drawn(doc, {ln["guid"]: ductplan.outline(ln, cut, top) for ln in lines if ln["tray"] == tray}, spot, what)
+        if dashed.childNodes:
+            others += [e for p in dashed.getElementsByTagName("path") for e in pieces_of(p.getAttribute("d"))]
+            g.appendChild(dashed)
+    if scale > schedule.FINEST_WITHOUT_TAGS:
+        return
+    names, levels = zip(*(ductplan.labelled(ln, level, top, spot) for ln in lines))
+    taken = words_on(g, 2.5, 0.6)
+    placed = pipeplan.place([n for n in names if n], solids, others, taken)
+    heights = with_heights(g, [s for ss in levels for s in ss], placed, solids, others, taken)
+    for kind, some in (("duct", [t for t in placed if t]), ("underside", heights)):
+        if some:
+            g.appendChild(pipeplan.labels(doc, some, kind))
+
+
 def with_heights(g, levels, placed, solids, others, taken):
     """The heights of a view's level pipes, placed; those without room are written down in the view's group for make() to report."""
     heights, left_out = pipeplan.heights(levels, placed, solids, others, taken)
     if left_out:
-        g.setAttribute("data-no-height", json.dumps(left_out))
+        g.setAttribute("data-no-height", json.dumps(json.loads(g.getAttribute("data-no-height") or "[]") + left_out))
     return heights
 
 
@@ -824,6 +861,9 @@ def make(ifc, folder, spec, job_id, model_name):
     beyond = seen.Beyond(ifc)
     cutter = engine.Engine(ifc, views, beyond.parts, [model.mesh(w) for w in ifc.by_type("IfcWall") if w.Representation])
     beams = beamplan.collect(ifc, model) if "plans" in views else {}
+    lines = beamplan.conveyors(ifc, model) if "plans" in views else {}
+    bridges = beamplan.cranes(ifc, model) if "plans" in views else {}
+    ducts = ductplan.collect(ifc) if "plans" in views else []
     openings = highwindows.collect(ifc, model) if "plans" in views else {}
     doors = gateplan.collect(ifc, model) if "plans" in views else {}
     slopes = rampplan.collect(ifc, model) if "plans" in views else []
@@ -840,7 +880,7 @@ def make(ifc, folder, spec, job_id, model_name):
     under = foundationplan.collect(ifc, model, bool(spec.get("foundations"))) if spec.get("foundations", "plans" in views and bool(footings.BUILT)) else None
 
     def draw_at(scale):
-        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes, pits, doors)
+        drawn = engine_views(ifc, model, cutter, views, scale, own_doors, stairs, north, pipes, beyond, beams, openings, machines, slopes, pits, doors, lines, ducts, bridges)
         laid = lay_out(drawn[2], model, scale, north, spec.get("dimensions", True), listed, pipes, machines, grid)
         return drawn, laid + ([foundation_view(*under, grid, scale, north)] if under and under[0] else [])
     scale, (attributes, keep, found), laid, sheet_size = on_paper(draw_at, spec)
@@ -867,7 +907,7 @@ def make(ifc, folder, spec, job_id, model_name):
         used.add(file)
         doc, box, arrow = lay["doc"], lay["box"], lay["arrow"]
         x0, y0, w, h = around(box, sheet_size)
-        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines or pits else "") + (beamplan.CSS if kind == "plan" and beams else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gateplan.CSS if kind == "plan" and doors else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
+        new = empty_sheet(doc, attributes, keep, dimensions.CSS + schedule.CSS + (pipeplan.CSS if pipes or machines or pits or ducts else "") + (beamplan.CSS if kind == "plan" and (beams or lines or bridges) else "") + (rampplan.CSS if kind == "plan" and slopes else "") + (highwindows.CSS if kind == "plan" and openings else "") + (gateplan.CSS if kind == "plan" and doors else "") + (gridplan.CSS if lay["grid"] else ""), x0, y0, w, h)
         new.appendChild(doc.importNode(g, True))
         if lay["grid"]:
             new.appendChild(lay["grid"])
@@ -886,11 +926,13 @@ def make(ifc, folder, spec, job_id, model_name):
                 says += [ANGLED_NOTE] if any("angled" in k and "curved" not in k for k in kinds) else []
                 says += [CURVED_NOTE] if any("curved" in k for k in kinds) else []
         dashed = [k for n_ in g.getElementsByTagName("g") for k in n_.getAttribute("data-kinds").split()]
-        dashed += [what for what, name in (("beams", "u3d-overbeam"), ("pipes", "u3d-overhead")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
+        dashed += [what for what, name in (("beams", "u3d-overbeam"), ("conveyors", "u3d-overconveyor"), ("cranes", "u3d-overcrane"), ("pipes", "u3d-overhead"), ("ducts", "u3d-overduct"), ("cable trays", "u3d-overtray")) if any(n_.getAttribute("class") == name for n_ in g.getElementsByTagName("g"))]
         if dashed:
             says.append(pipeplan.NOTE.format(" and ".join([", ".join(dashed[:-1]), dashed[-1]] if dashed[1:] else dashed)))
         if any(n_.getAttribute("class") == "u3d-height-label" for n_ in new.getElementsByTagName("g")):
             says.append(pipeplan.HEIGHTS_NOTE)
+        under_ = {pipeplan.said(n_).split()[0] for n_ in g.getElementsByTagName("g") if n_.getAttribute("class") == "u3d-underside-label"}
+        says += [note for k, note in ductplan.NOTES.items() if k in under_]
         if any(n_.getAttribute("class") == "u3d-gate" for n_ in g.getElementsByTagName("g")):
             says.append(gateplan.NOTE)
         cuts = sorted(sawn.get(storey, ())) if kind == "plan" else []

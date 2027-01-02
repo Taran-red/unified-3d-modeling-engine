@@ -34,13 +34,13 @@ ENGINE = ["blender/worker.py", "blender/verifier.py", "blender/common.py", "blen
           "blender/standby.py", "blender/layoutcheck.py", "blender/shapes.py",
           "blender/elementcheck.py", "blender/dormers.py", "blender/dormerparts.py", "blender/dormercheck.py", "blender/dimensions.py", "blender/paper.py", "blender/rooms.py", "blender/angled.py",
           "blender/railings.py", "blender/railcheck.py", "blender/ramps.py", "blender/rampcheck.py", "blender/rampplan.py", "blender/schedule.py", "blender/schedulecheck.py",
-          "blender/framing.py", "blender/framecheck.py", "blender/machines.py", "blender/machinework.py", "blender/machinecheck.py", "blender/gridplan.py", "blender/gridcheck.py", "blender/halls.py", "blender/racks.py", "blender/rackcheck.py", "blender/platforms.py", "blender/vessels.py", "blender/vesselwork.py", "blender/vesselcheck.py", "blender/linelist.py", "blender/linelistcheck.py", "blender/listsheets.py", "blender/platformcheck.py", "blender/pipespans.py", "blender/pits.py", "blender/pitcheck.py", "blender/pitplan.py", "blender/docks.py", "blender/dockcheck.py", "blender/gates.py", "blender/gatecheck.py", "blender/gateplan.py", "blender/joints.py", "blender/jointcheck.py", "blender/hallcheck.py", "blender/cladding.py", "blender/claddingcheck.py", "blender/footings.py", "blender/footcheck.py", "blender/foundationplan.py", "blender/foundationcheck.py",
+          "blender/framing.py", "blender/framecheck.py", "blender/racking.py", "blender/rackingcheck.py", "blender/conveyors.py", "blender/conveyorwork.py", "blender/cranes.py", "blender/cranework.py", "blender/cranecheck.py", "blender/conveyorcheck.py", "blender/ducting.py", "blender/ductwork.py", "blender/ductcheck.py", "blender/ductplan.py", "blender/machines.py", "blender/machinework.py", "blender/machinecheck.py", "blender/gridplan.py", "blender/gridcheck.py", "blender/halls.py", "blender/racks.py", "blender/rackcheck.py", "blender/platforms.py", "blender/vessels.py", "blender/vesselwork.py", "blender/vesselcheck.py", "blender/linelist.py", "blender/linelistcheck.py", "blender/listsheets.py", "blender/platformcheck.py", "blender/pipespans.py", "blender/pits.py", "blender/pitcheck.py", "blender/pitplan.py", "blender/docks.py", "blender/dockcheck.py", "blender/gates.py", "blender/gatecheck.py", "blender/gateplan.py", "blender/joints.py", "blender/jointcheck.py", "blender/hallcheck.py", "blender/cladding.py", "blender/claddingcheck.py", "blender/footings.py", "blender/footcheck.py", "blender/foundationplan.py", "blender/foundationcheck.py",
           "blender/piping.py", "blender/gauges.py", "blender/gaugecheck.py", "blender/piperoute.py", "blender/pipesupport.py", "blender/pipework.py", "blender/pipecheck.py",
           "blender/pipeplan.py", "blender/pipeviews.py", "blender/pipeplancheck.py", "blender/isometric.py", "blender/isocheck.py", "blender/pid.py", "blender/pidmodel.py", "blender/pidcheck.py",
           "blender/moves.py", "blender/wallparts.py", "blender/roomsize.py", "blender/sizecheck.py", "blender/bayroof.py", "blender/baygable.py", "blender/baygablecheck.py", "blender/takeout.py", "blender/takeoutcheck.py", "blender/splitroom.py", "blender/splitcheck.py", "blender/changeopening.py", "blender/framed.py", "blender/changeopeningcheck.py", "blender/storeys.py", "blender/storeycheck.py", "blender/bayroofcheck.py", "blender/partcheck.py", "blender/movecheck.py", "blender/equipment.py", "blender/seen.py", "blender/engine.py", "blender/equipmentcheck.py", "blender/equipnames.py", "blender/equipnamecheck.py", "blender/beamplan.py", "blender/highwindows.py", "blender/highcheck.py", "unified_3d_modeling_engine/dxf.py", "blender/dxfcheck.py",
           "unified_3d_modeling_engine/partjob.py", "sidecar/make_part.py", "sidecar/partstrength.py", "sidecar/partstrengthcheck.py", "engine/src/solve.rs", "engine/src/dwg.rs", "unified_3d_modeling_engine/dwg.py", "unified_3d_modeling_engine/dwgread.py", "engine/src/cells.rs", "engine/bin/windows-x64/u3d-engine.exe", "unified_3d_modeling_engine/asmjob.py", "unified_3d_modeling_engine/standardparts.py", "sidecar/make_assembly.py", "sidecar/check_assembly.py", "sidecar/mates.py", "sidecar/standardsolids.py", "sidecar/check_part.py", "sidecar/printcheck.py", "sidecar/partpoints.py", "sidecar/partpicture.py", "sidecar/partsizes.py", "sidecar/partviews.py", "sidecar/partsheet.py",
           "sidecar/drawingcheck.py", "sidecar/sheetcheck.py", "sidecar/asmsheet.py", "sidecar/asmdrawingcheck.py",
-          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
+          "blender/glb.py", "blender/pcf.py", "blender/pressure.py", "blender/pressurecheck.py", "blender/weights.py", "blender/weightcheck.py", "blender/frames.py", "blender/strength.py", "blender/strengthcheck.py", "blender/pcfcheck.py", "blender/meshcheck.py", "sidecar/threemf.py",
           "unified_3d_modeling_engine/framejob.py", "sidecar/make_frame.py", "sidecar/check_frame.py", "schemas/frame.schema.json",
           "unified_3d_modeling_engine/sheetjob.py", "sidecar/make_sheet.py", "sidecar/bentsheet.py", "sidecar/check_sheet.py", "sidecar/bentcheck.py",
           "unified_3d_modeling_engine/flowjob.py", "sidecar/make_flow.py", "sidecar/flowsheet.py", "sidecar/check_flow.py", "sidecar/flowcheck.py",
@@ -229,9 +229,11 @@ def declared_outputs(job):
         return ["components.csv", "axes.csv", "drawings.png", "drawings.pdf"]
     if job["document_type"] == "drafting":
         return ["drawings.png", "drawings.pdf"] + (["changes.csv"] if "base" in job else []) + ([Path(out["model"]).stem + ".dwg"] if out.get("dwg") else [])
-    names = meshes + (["quantities.csv"] if out.get("quantities") else [])
+    names = meshes + (["quantities.csv"] if out.get("quantities") else []) + (["weights.csv"] if out.get("weights") else [])
     if job.get("strength"):
         names += ["strength.csv", "support_loads.csv"]
+    if any(f["op"] in ("duct", "cable_tray") for f in job["features"]):
+        names.append("ducts.csv")
     if any(f["op"] == "pipe" for f in job["features"]):
         names.append("pipes.csv")
         if any(f.get("flow") for f in job["features"] if f["op"] == "pipe"):
@@ -307,17 +309,25 @@ def inspect(job_id: str) -> dict:
     return state
 
 
-def run_job(job: dict, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
+def pin(job: dict) -> tuple[dict, dict, str]:
+    """(the job with its loops written out and its input files pinned, where those are, the fingerprint of both)."""
     expanded, problems = prepare(job)  # repeat/grid loops become ordinary features here, before hashing
     problems = problems or dwg.problems(expanded)
     if problems:
-        return {"job_id": job.get("job_id"), "status": "rejected", "problems": problems}
-    job = expanded
+        raise Rejected(problems)
+    pinned, sources = resolve_dependencies(expanded)
+    return pinned, sources, digest(pinned)
+
+
+def run_job(job: dict, **how) -> dict:
     try:
-        pinned, sources = resolve_dependencies(job)
+        return build(*pin(job), **how)
     except Rejected as exc:
-        return {"job_id": job["job_id"], "status": "rejected", "problems": exc.problems}
-    fingerprint = digest(pinned)
+        return {"job_id": job.get("job_id"), "status": "rejected", "problems": exc.problems}
+
+
+def build(pinned: dict, sources: dict, fingerprint: str, *, probe=None, worker_timeout=HARD_TIMEOUT, verify_timeout=HARD_TIMEOUT) -> dict:
+    job = pinned
     cad = CAD.get(pinned["document_type"])
     _state.RUNS.mkdir(exist_ok=True)
     folder = job_dir(job["job_id"])

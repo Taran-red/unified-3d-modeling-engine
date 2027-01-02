@@ -355,6 +355,75 @@ files in [samples/](../samples)).
 - **Sizes only**: nobody has calculated whether the steel, deck or railing holds, or is braced enough. The sections come from you.
 - Examples: `jobs/examples/demo-platform-r1.json`, and `demo-platform-r2.json` worked out under loads.
 
+### Pallet racking
+```json
+{"op": "pallet_racking", "name": "RK-1", "container": "$ground", "at_mm": [34100, 6500], "direction_deg": 90, "rows": ["single", "double", "double", "single"], "bays": 6, "bay_mm": 2700,
+ "aisle_mm": 2900, "levels_mm": [1700, 3400, 5100], "pallet": {"width_mm": 800, "depth_mm": 1200, "height_mm": 1450}, "truck": "reach", "lift_mm": 5500, "tunnels": [{"bay": 4, "height_mm": 3000}]}
+```
+- One step makes the frames with their bracing and foot plates, the pairs of beams, and the spacers of double rows. `at_mm` is the outer corner of the first frame; the rows run along `direction_deg` and
+  the next ones lie to the left of it, with an aisle between each two. `levels_mm` are the tops of the beams; pallets stand on the floor too unless `floor` is false.
+- **How many pallets** fit is worked out from the sizes, written on the plan beside the racking's name, and counted again by the check in the finished file.
+- **Room round a pallet** depends on the `truck` (`counterbalance`, `reach`, `turret_man_up`, `turret_man_down`) and on the height, by the
+  [published clearances of EN 15620](https://www.mecalux.com/warehouse-manual/warehouse-design/forklift-aisle-width). A level that leaves too little is refused with the height that would do. With `lift_mm`
+  the top level has to lie 200 mm lower than the truck lifts.
+- **The aisle** is measured between the pallets, which stand 50 mm out of the frames. It is refused when it is less than the load and 600 mm (turret trucks aside). What a truck really needs is in its
+  maker's data, and that is nearly always more.
+- **What has to stay free** is every pallet place, the aisles, the tunnels (`tunnels`: a bay to drive through across all rows) and `clear_above_mm` over the highest loads (500 unless given). A column, pipe or
+  beam in any of them fails the `pallet_racking` check by name. Sprinklers often need more room above, and sprinklers in the racking aren't laid out: ask the fire engineer.
+- **Sizes only**: beams, uprights and the floor under them aren't calculated. The racking's maker does that, and gives the load signs.
+- Example: `jobs/examples/demo-racking-r1.json`.
+
+### Conveyors
+```json
+{"op": "conveyor", "name": "CV-1", "container": "$ground", "kind": "belt", "start_mm": [1000, 2000], "end_mm": [7000, 2000], "top_mm": 750, "end_top_mm": 2300, "width_mm": 500,
+ "load": {"length_mm": 400, "width_mm": 400, "height_mm": 500}, "drive": "start", "material": "S235"}
+```
+- One step makes a straight `belt` or `roller` conveyor: side frames, belt round its drums or rollers, legs on foot plates, and a motor under its `start` or `end` (`drive`; `none` leaves it out). `start_mm` and
+  `end_mm` are the middles of its ends on plan, `top_mm` and `end_top_mm` what the loads stand on there. Two in line need a gap of some 60 mm between them, more where one of them climbs.
+- **`load`** is the smallest load's length, the widest one's width and the highest one's height. [Three rollers have to be under every load](https://www.interroll.com/fileadmin/products/product_data/Rollers_Technical_Information_Planning/Foerderrollen_Planungsgrundlagen_EN.pdf),
+  so the rollers stand a third of its length apart at most (`pitch_mm` for closer ones).
+- **How steep**: [16 degrees on a smooth belt](https://www.engineeringtoolbox.com/conveyor-slopes-d_1559.html), [30 on a rough one and 45 with cleats](https://www.cisco-eagle.com/category/3368/incline-conveyor-guide)
+  (`surface`). Rollers only go level or fall, by 5 degrees at most. What the goods really allow is a matter of a trial or the belt's maker.
+- On plans, what runs above the cut is dashed as one outline, and the note on the sheet says so. Every conveyor has its name on the drawings and its line in the equipment list.
+- The `conveyors` check finds frames, rollers or belt, legs and motor again in the finished shape, and names whatever stands in the room of the loads, `height_mm` above the whole length.
+- **Sizes only**: drive power, belt pull, speed and strength aren't calculated, and guards, side guides and emergency stops aren't drawn.
+- Example: `jobs/examples/demo-conveyors-r1.json`.
+
+### Overhead cranes
+
+```json
+{"op": "overhead_crane", "name": "CR-1", "container": "$ground", "start_mm": [0, 10000], "end_mm": [36000, 10000], "span_mm": 18710, "rail_top_mm": 6000, "runway": "HEB300",
+ "supports_mm": [0, 6000, 12000, 18000, 24000, 30000, 36000], "bracket": {"profile": "HEB200", "face_mm": 450}, "capacity_t": 5, "approach_mm": [1000, 1200], "hook_top_mm": 5000}
+```
+
+- One step makes the runway (beams, rails, stops and brackets) and the bridge on it: one girder with the hoist under it, or two (`girders`) with the hoist on top. `start_mm` and `end_mm` are the line in the
+  middle between the rails; `supports_mm` says where the runway beams are held, from the start: the hall's frames.
+- With `bracket`, every support gets one on the column behind it, `face_mm` from the middle of the rail. Without, columns of your own have to stand under the beams there.
+- **Kept free**: everything between the stops from the rails up to the highest part of the crane and [3 inches over it, and 2 inches beside it](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.179) (76.2 and 50.8 mm). The `overhead_cranes` check names what is
+  in there, wherever the bridge is drawn. Other countries and your crane's maker ask for their own clearances: leave more where they do.
+- The check also finds rails, wheels, girders and hook again in the finished shape, makes sure that something holds the beams at every support, and reports how high the hook lifts
+  (`hook_lifts_to_mm`), how far it gets along and across (`hook_reaches_mm`), and what is too high to lift a load over (`higher_than_the_hook`).
+- Take the sizes from the maker's data sheet: `girder_mm`, `wheelbase_mm`, `approach_mm` and `hook_top_mm` are rough when left out. `capacity_t` is only written on it. In `weights.csv` the bridge has no weight until
+  the job gives one.
+- On plans, a bridge above the cut is dashed, and so are its runway beams. Drawings name it, and the equipment list has it.
+- Example: `jobs/examples/demo-crane-hall-r1.json`.
+
+### Ducts and cable trays
+```json
+{"op": "duct", "name": "SA-1", "container": "$ground", "path_mm": [[1000, 2000, 3800], [12000, 2000, 3800], [12000, 8500, 3800]], "width_mm": 600, "height_mm": 300, "hang_from_mm": 4500},
+{"op": "duct", "name": "EA-1", "container": "$ground", "path_mm": [[1000, 5000, 3900], [8000, 5000, 3900], [8000, 5000, 2000]], "diameter_mm": 315, "hang_from_mm": 4500},
+{"op": "cable_tray", "name": "CT-1", "container": "$ground", "path_mm": [[1000, 7000, 3500], [10000, 7000, 3500], [10000, 9000, 3500]], "width_mm": 300, "hang_from_mm": 4500}
+```
+- `path_mm` is the middle of the section, corner by corner, with heights above the storey's floor. Each corner becomes a bend, in any direction on plan, or up and down.
+- A duct is rectangular (`width_mm`, `height_mm`) or round (`diameter_mm`) with walls of `sheet_mm`; a cable tray is a ladder: two side rails of `height_mm` and rungs every `rungs_mm`.
+- **`hang_from_mm`** is the underside of the slab or beam above: level stretches then get hangers up to there, `support_mm` apart. Without it there are none. Risers get none either.
+- The sizes you leave out (sheet 1 mm, hangers every 2.5 m and 1.5 m, bends of 150 and 300 mm radius) are ours, not from a standard. Give the project's own.
+- On plans what runs above the cut is dashed, a ladder as one band, with its name and size (`SA-1 600 x 300`) and the height of its underside above the floor: `BOD 3650` for a duct, `BOT 3450` for a tray.
+- `ducts.csv` lists metres with the cut lengths, bends and hangers of every run.
+- The `ducts` and `cable_trays` checks measure every piece again in the finished shape and name whatever stands inside a run or in its hangers, a thing that fits wholly inside a duct too.
+- **Sizes only**: air flow, pressure loss, noise, cable fill and strength aren't calculated. No branches, reducers, dampers, grilles or insulation yet, and holes in walls aren't cut by themselves.
+- Example: `jobs/examples/demo-services-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
@@ -592,6 +661,10 @@ near the building? By default it only warns (`warnings` in the result, and the p
   You get the highest stress and where it is, the safety against yield, the movement, the support forces and a picture in colours. The check cuts the part with planes and adds up the stress on them.
   **A first check: an engineer has to approve it.** Example: `jobs/examples/demo-pump-bracket-r1.json`.
 - **Pressure drop**: a `flow` on a pipe gives `pressure_drop.csv`: friction, fittings, valves and height for liquids, worked out again by the check from the measured solids.
+- **Weights**: `"weights": true` writes `weights.csv`: what every line of pipe, vessel and structure (per material) weighs, empty and full of water, with its centre of gravity, and a total. Metal is measured on
+  the solids. Valves, pumps, exchangers and gauges are only outlines, so give theirs: `"weights": {"contents_kg_m3": 850, "materials": {"Sandwich panel": 120}, "items": {"HV-1": 34, "P-201": {"empty_kg": 310, "full_kg": 325}}}`.
+  What nobody gave is named in the `Not_weighed` column and in a warning, and isn't in the sums. Known by name: steels like S355 and P265GH, 1.43xx and 1.44xx stainless, concrete like C30/37 (2500 kg/m3 with its bars).
+  Pipes without a material count as steel and say so. Bolts, gaskets, insulation, paint and what is in valves aren't counted. The check finds groups, contents and centres again in its own way.
 - **Dimensions** (on unless `false`): openings, set-backs, walls and overall sizes around each plan, every room's
   clear sizes inside it (both arms of an L-shaped room), and the width and place of doors between rooms; storey levels, heights and
   the overall width on elevations and sections. Sections are cut through the building's walls, also when something long, like a ramp, stands outside. In millimetres; levels in metres. Outside dimensions run to the outer faces
@@ -680,10 +753,12 @@ Everything is published to `runs/<job_id>/verified/`:
 | `drawing-*.dwg` | `outputs.dwg` |
 | `<model>.glb`, `<model>.3mf` | `outputs.glb`; `outputs.3mf` (parts and assemblies) |
 | `<line>.pcf` | `outputs.pcf` |
+| `weights.csv` | `outputs.weights` |
 | `strength.csv`, `support_loads.csv` | The job has `strength` cases |
 | `strength.csv`, `strength.json`, `preview_strength.png` | A part job has `strength` |
 | `pressure_drop.csv` | A pipe has a `flow` |
 | `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges, gaskets, bolts |
+| `ducts.csv` | The job has ducts or cable trays: metres per run with cut lengths, bends, hangers |
 | `schedule.csv` | With drawings, when the model has doors or windows |
 | `footings.csv` | With a foundation plan: mark, sizes, top, quantity and concrete of the footings |
 | `clashes.bcf` | Any clash found (open it in a BIM tool) |

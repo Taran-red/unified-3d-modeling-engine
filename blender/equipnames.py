@@ -39,7 +39,7 @@ def collect(ifc, model, every=False):
         verts = np.concatenate([v for _, v, _ in meshes])
         storey = ue.get_container(el, ifc_class="IfcBuildingStorey")
         kind = f"Assembly of {len(meshes)} part{'s' * (len(meshes) > 1)}" if el.is_a("IfcElementAssembly") else \
-            "Equipment" if el.is_a("IfcBuildingElementProxy") else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", el.is_a()[3:]).capitalize()
+            "Equipment" if el.is_a("IfcBuildingElementProxy") else el.ObjectType if el.is_a("IfcTransportElement") and el.ObjectType else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", el.is_a()[3:]).capitalize()
         out.append({"guid": el.GlobalId, "text": " ".join((el.Name or "").split())[:pipeplan.MOST] or None, "name": " ".join((el.Name or "").split()), "kind": kind,
                     "ids": {i for i, _, _ in meshes}, "parts": [m[1:] for m in meshes], "lo": verts.min(0), "hi": verts.max(0),
                     "storey": (storey.Name or "Storey") if storey else "-",

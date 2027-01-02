@@ -507,6 +507,71 @@
         "pcf": {
           "type": "boolean",
           "description": "Also each pipe of the job as <its name>.pcf, a piping component file for isometric, stress and pipe shop programs: its pieces with their ends, corners, bores, symbol keys and supports, what it meets, and a list of materials. Gaskets, bolts, welds and gauges aren't in it."
+        },
+        "weights": {
+          "description": "What every pipe line, piece of equipment and structure weighs, empty and full, with its centre of gravity, in weights.csv. true, or an object with what the model can't say.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "contents_kg_m3": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 30000,
+                  "description": "What lines and vessels are filled with when full (default 1000, water, as in a pressure test)."
+                },
+                "materials": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 30000
+                  },
+                  "description": "kg/m3 by material name, for materials it doesn't know or to override. Known: S235-type and P265GH-type steels, 1.43xx/1.44xx stainless, C30/37-type concrete (2500 with its bars)."
+                },
+                "items": {
+                  "type": "object",
+                  "description": "By element name, what its data sheet says: kg, or an object. Valves, pumps, exchangers and gauges are only outlines in the model: without this they are named as not weighed.",
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100000000.0
+                      },
+                      {
+                        "type": "object",
+                        "minProperties": 1,
+                        "additionalProperties": false,
+                        "properties": {
+                          "empty_kg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000000.0
+                          },
+                          "full_kg": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100000000.0
+                          },
+                          "contents_kg_m3": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 30000
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -2174,6 +2239,554 @@
             "column",
             "beam",
             "joist"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Pallet racking (IfcElementAssembly): rows of frames, pairs of beams and spacers with aisles between them, tunnels to drive through, and the number of pallet places. Refused when the loads, the truck and the published clearances (EN 15620) don't fit. Sizes only: nothing is calculated for strength.",
+          "properties": {
+            "op": {
+              "const": "pallet_racking"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "at_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The outer corner of the first frame of the first row, on its right side."
+            },
+            "direction_deg": {
+              "$ref": "#/$defs/num",
+              "description": "The way the rows run: 0 = +X (default), 90 = +Y. The next rows lie to the left of that."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The floor it stands on above the storey (default 0)."
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 60,
+              "items": {
+                "enum": [
+                  "single",
+                  "double"
+                ]
+              },
+              "description": "From right to left, an aisle between each two: double is two rows back to back. A usual hall is single, double, double, single."
+            },
+            "bays": {
+              "$ref": "#/$defs/num",
+              "description": "How many bays a row has."
+            },
+            "bay_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two uprights: 2700 for three EUR pallets, 1800 for two."
+            },
+            "aisle_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the pallets on either side: what the truck's maker asks for; often 2700 to 3000 for a reach truck, 3500 to 4000 for a counterbalance, 1600 to 1900 for a turret truck. Needed with two rows or more."
+            },
+            "levels_mm": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "The tops of the beams above the floor, from the lowest up."
+            },
+            "pallet": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width_mm",
+                "depth_mm",
+                "height_mm"
+              ],
+              "description": "The pallet with its load.",
+              "properties": {
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Along the row: 800 for a EUR pallet stored the usual way."
+                },
+                "depth_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Into the rack: 1200 for a EUR pallet."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Pallet and load together."
+                }
+              }
+            },
+            "per_bay": {
+              "$ref": "#/$defs/num",
+              "description": "Pallets side by side (default: as many as fit)."
+            },
+            "truck": {
+              "enum": [
+                "counterbalance",
+                "reach",
+                "turret_man_up",
+                "turret_man_down"
+              ],
+              "description": "Decides the room beside and above every pallet (default reach)."
+            },
+            "lift_mm": {
+              "$ref": "#/$defs/num",
+              "description": "How high the truck lifts: the top level has to be 200 mm lower."
+            },
+            "frame_depth_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Default 1100, for pallets 1200 deep."
+            },
+            "back_gap_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the frames of a double row (default 200)."
+            },
+            "beam_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Depth of the beams (default 120)."
+            },
+            "above_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The frames above the top level (default 500)."
+            },
+            "clear_above_mm": {
+              "$ref": "#/$defs/num",
+              "description": "What has to stay free above the highest loads (default 500, at least 457): sprinklers often need more, ask the fire engineer."
+            },
+            "floor": {
+              "type": "boolean",
+              "description": "Pallets on the floor too (default true)."
+            },
+            "tunnels": {
+              "type": "array",
+              "maxItems": 20,
+              "description": "Bays to drive or walk through, across all rows.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "bay",
+                  "height_mm"
+                ],
+                "properties": {
+                  "bay": {
+                    "$ref": "#/$defs/num",
+                    "description": "Which bay, 1 is the first."
+                  },
+                  "height_mm": {
+                    "$ref": "#/$defs/num",
+                    "description": "What has to be free below the beams there."
+                  }
+                }
+              }
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Of all its parts, e.g. S355."
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "at_mm",
+            "rows",
+            "bays",
+            "bay_mm",
+            "levels_mm",
+            "pallet"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A straight belt or roller conveyor (IfcTransportElement) from its sizes: side frames, belt or rollers, legs and motor. It may rise or fall. Drawings name and list it. Refused when loads would slide, or lie on fewer than three rollers. Sizes only: no drive power, belt pull or strength.",
+          "properties": {
+            "op": {
+              "const": "conveyor"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "kind": {
+              "enum": [
+                "belt",
+                "roller"
+              ]
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of the end where loads get on."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The middle of the other end. Between two conveyors in line leave a gap of some 60 mm."
+            },
+            "base_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The floor it stands on above the storey (default 0)."
+            },
+            "top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "What the loads stand on, above that floor, at the start."
+            },
+            "end_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The same at the end (default: level). A roller conveyor can only fall."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the side frames: the widest load and 50 to 100 mm more."
+            },
+            "load": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "length_mm",
+                "width_mm",
+                "height_mm"
+              ],
+              "description": "The smallest load's length, the widest one's width, the highest one's height.",
+              "properties": {
+                "length_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Along the conveyor: decides how close the rollers are."
+                },
+                "width_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "Across it."
+                },
+                "height_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "This much stays free above it."
+                }
+              }
+            },
+            "surface": {
+              "enum": [
+                "smooth",
+                "rough",
+                "cleated"
+              ],
+              "description": "Of a belt: smooth climbs up to 16 degrees (default), rough 30, cleated 45."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two pairs of legs at most (default 2500)."
+            },
+            "roller_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The rollers' diameter (default 50)."
+            },
+            "pitch_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two rollers at most (default: a third of the load's length)."
+            },
+            "drive": {
+              "enum": [
+                "start",
+                "end",
+                "none"
+              ],
+              "description": "Where the motor hangs (default end)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "kind",
+            "start_mm",
+            "end_mm",
+            "top_mm",
+            "width_mm",
+            "load"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "An overhead travelling crane: its runway (IfcElementAssembly \"NAME runway\": beams, rails, stops, brackets) and the bridge with hoist and hook (IfcTransportElement). The check keeps the room free that the bridge needs on its way, with 76.2 mm over it and 50.8 mm beside it, and says where the hook gets to. Take the sizes from the crane's maker: those left out are rough. Sizes only: no strength, deflection or wheel loads.",
+          "properties": {
+            "op": {
+              "const": "overhead_crane"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "start_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "The start of the runway on plan, in the middle between its two rails."
+            },
+            "end_mm": {
+              "$ref": "#/$defs/xy_mm",
+              "description": "Its other end."
+            },
+            "span_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the middles of the two rails."
+            },
+            "rail_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The top of the rails above the storey."
+            },
+            "runway": {
+              "$ref": "#/$defs/profile",
+              "description": "The beams under the rails: an I section."
+            },
+            "supports_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 200,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "Where the runway beams are held, from the start of the runway: the hall's frames. Without bracket something has to stand under them there, such as columns up to the beams' underside."
+            },
+            "bracket": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "profile",
+                "face_mm"
+              ],
+              "description": "Brackets from the hall's columns to under the runway beams, at every support.",
+              "properties": {
+                "profile": {
+                  "$ref": "#/$defs/profile",
+                  "description": "An I section."
+                },
+                "face_mm": {
+                  "$ref": "#/$defs/num",
+                  "description": "From the middle of a rail out to the face of the column behind it."
+                }
+              }
+            },
+            "capacity_t": {
+              "$ref": "#/$defs/num",
+              "description": "What it lifts, in tonnes: written on the crane, not used in any calculation."
+            },
+            "girders": {
+              "enum": [
+                1,
+                2
+              ],
+              "description": "1 (default): the hoist hangs under the girder; 2: it runs on top of them."
+            },
+            "girder_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "A girder's width and height (default: about a fortieth and a twentieth of the span)."
+            },
+            "wheelbase_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between the wheels on one rail (default: about a seventh of the span, 2000 or more)."
+            },
+            "approach_mm": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/num"
+              },
+              "description": "How near the hook gets to the left and to the right rail, looking from start to end (default 1000 each)."
+            },
+            "hook_top_mm": {
+              "$ref": "#/$defs/num",
+              "description": "The underside of the hook at its highest, above the storey (default: as high as the hoist lets it)."
+            },
+            "hook_at_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the hook is drawn, to the left of the middle (default 0)."
+            },
+            "at_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Where the bridge is drawn along the runway (default: halfway)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "start_mm",
+            "end_mm",
+            "span_mm",
+            "rail_top_mm",
+            "runway",
+            "supports_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "An air duct, rectangular (width_mm and height_mm) or round (diameter_mm), along a list of points: a system of hollow straights and bends joined through ports, on hangers if asked. Refused when a bend doesn't fit or it would end up on its edge. Sizes only: no air flow, pressure loss or noise. Cut openings where it goes through walls.",
+          "properties": {
+            "op": {
+              "const": "duct"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "path_mm": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/num"
+                }
+              },
+              "description": "The corners of the duct's middle line from end to end, [x, y, height above the storey]. Its bends are made at the corners; points on a straight line need no stop."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside, level across the duct."
+            },
+            "height_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside."
+            },
+            "diameter_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside, of a round duct, instead of width and height."
+            },
+            "sheet_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the sheet (default 1; not from a standard: give your specification's)."
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Inside a bend (default 150)."
+            },
+            "hang_from_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height above the storey of what it hangs from, such as the underside of a slab: adds hangers under every level part. Without it there are none."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two hangers at most (default 2500; not from a standard: give your specification's)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "path_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A cable ladder along a list of points: a system of straights and bends with side rails and rungs, on hangers if asked. Sizes only: no cable fill, load or strength. Cut openings where it goes through walls.",
+          "properties": {
+            "op": {
+              "const": "cable_tray"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "path_mm": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/num"
+                }
+              },
+              "description": "The corners of the ladder's middle line from end to end, [x, y, height above the storey]. Its bends are made at the corners; points on a straight line need no stop."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Over the side rails."
+            },
+            "height_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the side rails (default 100; 50, 100, 125 and 150 are usual)."
+            },
+            "rungs_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two rungs at most (default 300)."
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Inside a bend (default 300)."
+            },
+            "hang_from_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height above the storey of what it hangs from, such as the underside of a slab: adds hangers under every level part. Without it there are none."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two hangers at most (default 1500; not from a standard: give your specification's)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "path_mm",
+            "width_mm"
           ],
           "additionalProperties": false
         },

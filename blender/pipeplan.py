@@ -18,9 +18,9 @@ NEAR = 2.3  # paper: without a line to it, the middle line of a name's letters s
 MIDDLE = 4.0  # paper: without a line to it, the middle of a name stands no farther from its pipe or valve than this
 MOST = 40  # letters
 CSS = """
-.u3d-overhead path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
-.u3d-pipe-labels path, .u3d-valve-labels path, .u3d-height-labels path, .u3d-equipment-labels path, .u3d-pit-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
-.u3d-pipe-labels text, .u3d-valve-labels text, .u3d-height-labels text, .u3d-equipment-labels text, .u3d-pit-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
+.u3d-overhead path, .u3d-overduct path, .u3d-overtray path { fill: none; stroke: #000; stroke-width: 0.18; stroke-dasharray: 1.4 0.7; }
+.u3d-pipe-labels path, .u3d-valve-labels path, .u3d-height-labels path, .u3d-equipment-labels path, .u3d-pit-labels path, .u3d-duct-labels path, .u3d-underside-labels path { fill: none; stroke: #000; stroke-width: 0.13; }
+.u3d-pipe-labels text, .u3d-valve-labels text, .u3d-height-labels text, .u3d-equipment-labels text, .u3d-pit-labels text, .u3d-duct-labels text, .u3d-underside-labels text { font-size: 2px; text-anchor: middle; stroke: #fff; stroke-width: 0.6; paint-order: stroke; }
 """
 NOTE = "Dashed: {} above the plan's cut."
 HEIGHTS_NOTE = "CL: height of a pipe's centre line above the floor it is on."
@@ -29,8 +29,13 @@ SHORTEST = 8.0  # paper: a level stretch that shows less than this has no height
 
 # ---- what there is
 
-def collect(ifc):
-    """Every line of pipe with its valves: {"guid", "text" (name and size, None when it isn't one of the pipe op's), "parts": [(verts, faces, straight)],
+def _dn(kind, name):
+    m = re.match(r"DN\d+ (?=pipe )", name or "")
+    return m.group().strip() if m else None
+
+
+def collect(ifc, kinds=("PipeSegment", "PipeFitting", "Valve"), size_of=_dn):
+    """Every line of pipe (or of other kinds, with size_of(kind, its type's name)) with its valves: {"guid", "text" (name and size, None when it isn't one of the pipe op's), "parts": [(verts, faces, straight)],
     "ids": their elements' ids, "levels" (stretches(), of a line with a text), "valves": [{"id", "guid", "text" (its name, None like the line's), "mesh"}]}, world mm. Pipes that belong to no system come as one line without a guid."""
     import ifcopenshell.geom
     import ifcopenshell.util.element as ue
@@ -41,7 +46,7 @@ def collect(ifc):
     lines = {}
     for el in ifc.by_type("IfcElement"):
         kind = ue.get_type(el)
-        what = next((k for k in ("PipeSegment", "PipeFitting", "Valve") if el.is_a(f"Ifc{k}") or kind is not None and kind.is_a(f"Ifc{k}Type")), None)
+        what = next((k for k in kinds if el.is_a(f"Ifc{k}") or kind is not None and kind.is_a(f"Ifc{k}Type")), None)
         if not what or not el.Representation:
             continue
         try:
@@ -53,10 +58,10 @@ def collect(ifc):
             continue
         system = next((r.RelatingGroup for r in el.HasAssignments if r.is_a("IfcRelAssignsToGroup") and r.RelatingGroup.is_a("IfcSystem")), None)
         line = lines.setdefault(system.GlobalId if system else "", {"guid": system.GlobalId if system else "", "text": None, "parts": [], "ids": [], "valves": []})
-        size = re.match(r"DN\d+ (?=pipe )", getattr(kind, "Name", None) or "")
+        size = size_of(what, getattr(kind, "Name", None))
         if size and system and system.Name:
-            line["text"] = " ".join(system.Name.split())[:MOST - 6] + " " + size.group().strip()
-        line["parts"].append((verts, faces, what == "PipeSegment"))
+            line["text"] = " ".join(system.Name.split())[:MOST - 6] + " " + size
+        line["parts"].append((verts, faces, what.endswith("Segment")))
         line["ids"].append(el.id())
         if what == "Valve":
             line["valves"].append({"id": el.id(), "guid": el.GlobalId, "text": " ".join((el.Name or "").split())[:MOST] or None, "mesh": (verts, faces)})
@@ -150,8 +155,8 @@ def _looking_up(tri):
     return tri[flat > 0] if volume > 0 and abs(flat.sum()) < 1e-3 * np.abs(flat).sum() else tri
 
 
-def overhead(verts, faces, lo, hi):
-    """What a solid between two heights covers, seen from above (a shapely shape, world mm)."""
+def overhead(verts, faces, lo, hi, finish=None):
+    """What a solid between two heights covers, seen from above (a shapely shape, world mm). finish: makes it of the triangles, instead of _whole()."""
     tri = np.asarray(verts, float)[np.asarray(faces, int)]
     if len(tri) and tri[:, :, 2].max() <= hi:
         tri = _looking_up(tri)
@@ -160,7 +165,7 @@ def overhead(verts, faces, lo, hi):
     tri = tri[np.abs(x1 * y2 - x2 * y1) > 1e-3]
     if not len(tri):
         return shapely.Polygon()
-    return _whole(shapely.polygons(tri))
+    return (finish or _whole)(shapely.polygons(tri))
 
 
 def _whole(shapes):
@@ -484,8 +489,13 @@ def heights(runs, placed, solids, lines, taken):
     return [t for t in out if t], [[r["guid"], r["text"]] for r, t in zip(runs, out) if not t]
 
 
+def said(label):
+    """The words of a drawn label."""
+    return "".join(c.data for c in label.getElementsByTagName("text")[0].childNodes)
+
+
 def labels(doc, placed, kind="pipe"):
-    """The labels as drawn. kind: "pipe", "valve", "height", "equipment" or "pit"."""
+    """The labels as drawn. kind: "pipe", "valve", "height", "equipment", "pit", "duct" or "underside"."""
     g = _node(doc, "g", cls=f"u3d-{kind}-labels")
     for t in placed:
         one = _node(doc, "g", cls=f"u3d-{kind}-label", **{{"valve": "data_valve", "equipment": "data_item", "pit": "data_item"}.get(kind, "data_line"): t.get("guid", "")})

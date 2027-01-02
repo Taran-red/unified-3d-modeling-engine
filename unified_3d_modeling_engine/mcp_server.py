@@ -10,9 +10,11 @@ from pathlib import Path
 import ifcopenshell  # noqa: F401
 import ifcopenshell.util.element as ue
 import ifcopenshell.util.selector as sel
-from mcp.server.fastmcp import FastMCP, Image
+from mcp.server.fastmcp import Context, FastMCP, Image
+from mcp.types import ClientCapabilities, ElicitationCapability
+from pydantic import BaseModel, Field
 
-from . import host, renders, schema, skill_index, supervisor
+from . import consent, host, renders, schema, skill_index, supervisor
 from . import state as _state
 from .state import read
 
@@ -77,7 +79,26 @@ def check_job(job: dict | None = None, job_path: str | None = None, show_expande
     return schema.report(_load(job, job_path), show_expanded)
 
 
-@server.tool()
+class Answer(BaseModel):
+    build_it: bool = Field(title="Build it", description="Yes to this job as it is. A changed job is asked about again.")
+
+
+async def run_or_ask(job: dict | None = None, job_path: str | None = None, include_preview: bool = True, ctx: Context = None):
+    """run_job, and with UNIFIED_3D_MODE=approve the question to the owner before it, through the client where it can ask."""
+    if consent.mode() != "approve":
+        return run_job(job, job_path, include_preview)
+    job = _load(job, job_path)
+    held = consent.held(job)
+    if held is None or held["status"] != "waiting_for_approval" or not ctx.session.check_client_capability(ClientCapabilities(elicitation=ElicitationCapability())):
+        return held or run_job(job, None, include_preview)
+    pinned, _, fingerprint = supervisor.pin(job)
+    said = await ctx.elicit(consent.question(pinned), Answer)
+    if said.action == "accept" and said.data.build_it:
+        consent.give(pinned["job_id"], fingerprint)
+        return run_job(job, None, include_preview)  # an input file that changed meanwhile has another fingerprint, and waits again
+    return consent.declined(pinned) if said.action != "cancel" else held
+
+
 def run_job(job: dict | None = None, job_path: str | None = None, include_preview: bool = True):
     """Run one job: stage inputs, build in a headless Blender worker, verify in a fresh process, publish if every
     check passes. Returns status (verified / failed / rejected / blocked), passed and failed checks with details, and
@@ -87,8 +108,12 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     back left, front and above, with parts the layout check flagged in red), the job's own elements, and the drawings.
     A part job (document_type "part") runs without Blender in 15 to 30 s; its result has `measured` (size, volume, mass).
     So does a sheet metal job ("sheet_metal"), in 15 to 40 s, a welded frame ("welded_frame"), in about a minute, an assembly job ("assembly"), in one to two minutes with a drawing, a flow diagram ("flow_diagram"), in ten seconds, an electrical diagram ("electrical_diagram"), in twenty, a hydraulic or pneumatic one ("fluid_power_diagram"), in ten, and a 2D drawing ("drafting"), in ten.
-    `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user."""
-    result = supervisor.run_job(_load(job, job_path))
+    `warnings` lists what no check failed on but looks odd (e.g. a floating part): fix it or tell the user.
+    Status waiting_for_approval, declined or refused: the owner decides what this server builds. Tell them what `how` or `problems` says; don't look for a way round it."""
+    job = _load(job, job_path)
+    if held := consent.held(job):
+        return held
+    result = supervisor.run_job(job)
     if not include_preview:
         return result
     files = result.get("files", {})
@@ -97,6 +122,9 @@ def run_job(job: dict | None = None, job_path: str | None = None, include_previe
     if not images:
         return result
     return [json.dumps(result, indent=1), *images]
+
+
+server.tool(name="run_job", description=run_job.__doc__)(run_or_ask)
 
 
 @server.tool()
@@ -113,6 +141,8 @@ def render_model(job_id: str, view: str = "front_right", quality: str = "draft")
     the picture and its path), failed or busy (another render is running). Don't call in a loop.
     view: front_right, front_left, back_right, back_left (front = seen from -Y). quality: draft (960 x 540, start with
     this) or good (1600 x 900, several times the work)."""
+    if consent.mode() == "read_only":
+        return consent.refused("renders nothing")
     result = renders.render(job_id, view, quality)
     if result["status"] != "finished":
         return result
@@ -270,7 +300,8 @@ def detach_stdin():
 
 def main():
     from . import warm
-    warm.configure(keep=True)  # a long-lived server keeps warm Blender standbys for the next job
+    if consent.mode() != "read_only":  # a wrong UNIFIED_3D_MODE stops the server here
+        warm.configure(keep=True)  # a long-lived server keeps warm Blender standbys for the next job
     detach_stdin()
     server.run(transport="stdio")
 
