@@ -130,7 +130,7 @@ function paint() {
     const m = cut ? 2 : 0, seen = things.filter(t => t.on);
     gl.uniform4f(U.P, ...(cut || [0, 0, 0, 0]));
     const faces = clear => {
-      gl.uniform1i(U.mode, m); gl.enable(gl.POLYGON_OFFSET_FILL); 
+      gl.uniform1i(U.mode, m); gl.enable(gl.POLYGON_OFFSET_FILL);
       for (const t of seen) for (const [c, from, count] of t.looks) if ((c[3] < 1) === clear) {
         const k = t === chosen ? [0.93, 0.55, 0.2, Math.max(c[3], 0.6)] : c;
         gl.uniform4f(U.K, ...k); gl.polygonOffset(1, 2 + 4 * (t.n % 16)); gl.bindVertexArray(t.vao); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4);
