@@ -218,3 +218,22 @@ def test_a_file_that_was_cut_off_is_said(tmp_path, name):
     (tmp_path / name).write_bytes(raw[:len(raw) * 2 // 3])
     with pytest.raises(ValueError, match="can't be read"):
         modelview.load(tmp_path / name)
+
+
+def test_a_saved_page_never_replaces_another_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(viewpages.render, "_headless", lambda *a: (_ for _ in ()).throw(OSError("no browser here")))
+    glb.write(tmp_path / "a.glb", things(1))
+    (tmp_path / "mine.html").write_text("<p>my page</p>")
+    with pytest.raises(ValueError, match="already"):
+        mcp_server.view_model(path=str(tmp_path / "a.glb"), save_page_as=str(tmp_path / "mine.html"))
+    assert (tmp_path / "mine.html").read_text() == "<p>my page</p>"
+    for _ in range(2):  # its own page may be made again
+        mcp_server.view_model(path=str(tmp_path / "a.glb"), save_page_as=str(tmp_path / "new.html"))
+
+
+def test_a_read_only_server_saves_no_page_elsewhere(tmp_path, monkeypatch):
+    monkeypatch.setenv("UNIFIED_3D_MODE", "read_only")
+    glb.write(tmp_path / "a.glb", things(1))
+    with pytest.raises(ValueError, match="read_only"):
+        mcp_server.view_model(path=str(tmp_path / "a.glb"), save_page_as=str(tmp_path / "new.html"))
+    assert not (tmp_path / "new.html").exists()

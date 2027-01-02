@@ -245,6 +245,10 @@ def _view(file, save_page_as):
     from . import viewpages
     if save_page_as is not None and (not Path(save_page_as).is_absolute() or Path(save_page_as).suffix.lower() != ".html"):
         raise ValueError("save_page_as must be an absolute .html path")
+    if save_page_as is not None and consent.mode() == "read_only":
+        raise ValueError("UNIFIED_3D_MODE is read_only: this server saves no files elsewhere. Leave save_page_as out")
+    if save_page_as is not None and Path(save_page_as).exists() and not viewpages.ours(save_page_as):
+        raise ValueError(f"{save_page_as} is there already and is no page of this viewer; choose another name")
     said = viewpages.save(file, _state.RUNS / "_views", save_page_as)
     text = json.dumps(said, indent=1, ensure_ascii=False)
     return [text, Image(path=said["picture"])] if "picture" in said else text

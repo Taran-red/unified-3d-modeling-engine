@@ -26,6 +26,15 @@ def page(kind, data: dict) -> str:
     return shell(kind).replace('id="data">', f'id="data">{said}', 1)
 
 
+def ours(path) -> bool:
+    """Is this file a page that page() made?"""
+    try:
+        said = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    return any(f'const KIND = "{kind}";' in said for kind in ("drawing", "model")) and 'id="data">' in said
+
+
 @lru_cache(maxsize=3)
 def _text(path, changed, size):
     return json.dumps(READ[Path(path).suffix.lower()](path), ensure_ascii=False, separators=(",", ":"))
