@@ -84,6 +84,18 @@ SHAPES = {
 }
 
 
+def test_a_vessel_made_under_the_projects_old_name_is_filled_too(tmp_path):
+    ifc, _ = vessel(material="S235")
+    new = listed(ifc, tmp_path)["T-1", "S235"]
+    for pset in ifc.by_type("IfcPropertySet"):
+        pset.Name = pset.Name.replace("Unified3D_", "BlenderMCP_")
+    assert listed(ifc, tmp_path)["T-1", "S235"] == new and judged(ifc, tmp_path)[0] == []
+    weights.write(ifc, tmp_path / "weights.csv", {})
+    emptied = (tmp_path / "weights.csv").read_text(encoding="utf-8").replace(new["Full_kg"], new["Empty_kg"])
+    (tmp_path / "weights.csv").write_text(emptied, encoding="utf-8")
+    assert judged(ifc, tmp_path)[0] != []
+
+
 @pytest.mark.parametrize("shape", SHAPES)
 def test_the_middle_of_what_a_vessel_holds(shape, tmp_path):
     """The room inside a skirt under the vessel once counted as contents too, and pulled the middle down by 680 mm."""

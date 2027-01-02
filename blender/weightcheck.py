@@ -128,7 +128,7 @@ def expected(ifc, asked, mesh_of=None):
     import ifcopenshell.geom as kernel
     import ifcopenshell.util.placement as up
     import ifcopenshell.util.unit as uu
-    from common import solids_only
+    from common import our_data, solids_only
     problems, table, line_of = [], {}, {}
     fine, loose = solids_only(kernel.settings(), ifc), kernel.settings()
     fine.set("use-world-coords", True)
@@ -174,7 +174,7 @@ def expected(ifc, asked, mesh_of=None):
                 problems.append(f"{el.Name}: what it holds can't be told from its open ends")
             else:
                 row["held"].append((got[0] * fill, got[1]))
-        elif (body := _hollowed_with(el)) is not None and "Unified3D_Vessel" in {r.RelatingPropertyDefinition.Name for r in el.IsDefinedBy if r.is_a("IfcRelDefinesByProperties")}:
+        elif (body := _hollowed_with(el)) is not None and our_data(el, "Vessel"):
             g = kernel.create_shape(loose, body)
             iv, iff = np.array(g.verts).reshape(-1, 3) * 1000, np.array(g.faces).reshape(-1, 3)
             m = np.array(up.get_local_placement(el.ObjectPlacement), float)

@@ -201,6 +201,7 @@ def _meshes(ifc, els):
 def rows(ifc, asked):
     """The rows of the list. asked: {"contents_kg_m3", "materials": {name: kg/m3}, "items": {name: kg or {"empty_kg", "full_kg", "contents_kg_m3"}}}."""
     import ifcopenshell.util.element as ue
+    from common import our_data
     own, given, fill = asked.get("materials", {}), dict(asked.get("items", {})), asked.get("contents_kg_m3", WATER)
     groups = _groups(ifc)
     els = [ifc.by_id(i) for i in groups if ifc.by_id(i).Representation]
@@ -234,7 +235,7 @@ def rows(ifc, asked):
         elif pipe:
             held, at = inside(verts, faces)
             row["held"].append((held * said.get("contents_kg_m3", fill) * 1e-9, at))
-        elif holds := (ue.get_pset(el, "Unified3D_Vessel") or {}).get("HoldsM3"):
+        elif holds := our_data(el, "Vessel").get("HoldsM3"):
             row["held"].append((holds * said.get("contents_kg_m3", fill), _shell(verts, faces, of)))
     return _said(_merged(table))
 
