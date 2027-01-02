@@ -26,6 +26,7 @@ try:
         importlib.import_module(f"ifcopenshell.api.{mod}")
     import elements  # noqa: E402  (needs ifcopenshell, so imported here)
     import dormerparts  # noqa: E402
+    import ductwork  # noqa: E402
     import pipework  # noqa: E402
     import strength  # noqa: E402
     from elements import curved_quantities, railing_length, ramp_quantities  # noqa: E402
@@ -345,6 +346,8 @@ def take_quantities(spec):
     for el in elements:  # the rules leave a railing's length empty: along its rail
         if el.is_a("IfcRailing") and railing_length(el):
             results.setdefault(el, {})["Qto_RailingBaseQuantities"] = {"Length": railing_length(el) / uu.calculate_unit_scale(ifc)}
+        if el.is_a("IfcCableCarrierSegment") and len(ductwork.us.get_ports(el)) == 2:
+            results.setdefault(el, {})["Qto_CableCarrierSegmentBaseQuantities"] = {"Length": ductwork.length(ifc, el)}
     for guid in native.get("built", {}).get("ramp", []):  # and a ramp's runs: along their slope
         for part in ue.get_parts(ifc.by_guid(guid)):
             if part.is_a("IfcRampFlight") and part in elements:
@@ -456,7 +459,7 @@ def element_op(build):
         el = build(ifc, res, aliases["body"], f_)
         if "as" in f_:
             aliases[f_["as"]] = el
-        if f_["op"] in ("grid_lines", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "slab_opening", "column", "beam", "stair", "ramp", "railing", "roof", "dormer", "roof_window", "pipe"):  # the verifier measures each of these against the job
+        if f_["op"] in ("grid_lines", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "duct", "cable_tray", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "slab_opening", "column", "beam", "stair", "ramp", "railing", "roof", "dormer", "roof_window", "pipe"):  # the verifier measures each of these against the job
             native.setdefault("built", {}).setdefault(f_["op"], []).append(el.GlobalId)
         elif f_["op"] == "wall" and "through_mm" in f_:
             native.setdefault("built", {}).setdefault("curved_wall", []).append(el.GlobalId)
@@ -494,7 +497,7 @@ def op_hall_cladding(f_):
 OPS = {"wall": element_op(elements.wall), "slab": element_op(elements.slab), "opening": element_op(elements.opening),
        "slab_opening": element_op(elements.slab_opening), "move_wall": op_move_wall, "add_storey": op_add_storey, "remove_wall": op_remove_wall, "split_room": op_split_room, "change_opening": op_change_opening, "stair": element_op(elements.stair), "ramp": element_op(elements.ramp),
        "railing": element_op(elements.railing), "roof": element_op(elements.roof), "dormer": op_dormer, "roof_window": op_dormer,
-       "grid_lines": element_op(elements.grid_lines), "steel_hall": element_op(elements.steel_hall), "pipe_rack": element_op(elements.pipe_rack), "platform": element_op(elements.platform), "pallet_racking": element_op(elements.pallet_racking), "conveyor": op_vessel, "vessel": op_vessel, "equipment": op_vessel, "rack_lines": lambda f_: None,  # its pipes follow it
+       "grid_lines": element_op(elements.grid_lines), "steel_hall": element_op(elements.steel_hall), "pipe_rack": element_op(elements.pipe_rack), "platform": element_op(elements.platform), "pallet_racking": element_op(elements.pallet_racking), "conveyor": op_vessel, "duct": element_op(ductwork.duct), "cable_tray": element_op(ductwork.cable_tray), "vessel": op_vessel, "equipment": op_vessel, "rack_lines": lambda f_: None,  # its pipes follow it
        "hall_cladding": op_hall_cladding, "hall_foundations": element_op(elements.hall_foundations), "footing": element_op(elements.footing), "pit": element_op(elements.pit), "floor_joints": element_op(elements.floor_joints), "bund": element_op(elements.bund), "loading_dock": element_op(elements.loading_dock), "column": element_op(elements.column), "beam": element_op(elements.beam),
        "pipe": element_op(pipework.pipe),
        "new_project": op_new_project, "open_model": op_open_model, "api": op_api, "place": op_place,
@@ -508,6 +511,8 @@ try:
         res = Resolver(ifc, job["parameters"], aliases)
         if feature["op"] == "move_wall" and all(f["op"] != "move_wall" for f in job["features"][i + 1:]):
             finish_moves()
+    if ductwork.LISTED:
+        native["duct_list_rows"] = ductwork.write_list(folder / "ducts.csv")
     if any(f["op"] == "pipe" for f in job["features"]):
         native["stage"] = "pipes"
         ways = pipework.finish(ifc, pipework.kept_free(ifc, res, (job.get("validation") or {}).get("clearance", [])))

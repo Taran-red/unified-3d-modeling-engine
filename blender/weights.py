@@ -142,14 +142,24 @@ def _material(el):
     return names[0] if len(set(names)) == 1 else " + ".join(dict.fromkeys(names)) or None
 
 
+def _runs(el):
+    """"line" for a piece of pipe, "duct" for one of a duct or of a cable carrier, which holds nothing; else None."""
+    import ifcopenshell.util.element as ue
+    of = ue.get_type(el)
+    if any(x is not None and x.is_a().startswith(("IfcDuct", "IfcCable")) for x in (el, of)):
+        return "duct"
+    return "line" if el.is_a("IfcFlowSegment") else None
+
+
 def _groups(ifc):
-    """{element id: (group, kind)}: the pipe line it is in, else itself if it is equipment, else the outermost assembly it is part of."""
+    """{element id: (group, kind)}: the pipe line or the duct it is in, else itself if it is equipment, else the outermost assembly it is part of."""
     import ifcopenshell.util.element as ue
     out = {}
     for system in ifc.by_type("IfcSystem"):
         members = [e for rel in system.IsGroupedBy or [] for e in rel.RelatedObjects if e.is_a("IfcElement")] if hasattr(system, "IsGroupedBy") else []
-        if any(e.is_a("IfcPipeSegment") or e.is_a("IfcFlowSegment") for e in members):
-            out.update({e.id(): (system.Name, "line") for e in members})
+        kinds = {_runs(e) for e in members}
+        if "line" in kinds or "duct" in kinds:
+            out.update({e.id(): (system.Name, "line" if "line" in kinds else "duct") for e in members})
     for el in ifc.by_type("IfcElement"):
         if el.id() in out or el.is_a("IfcFeatureElement") or not el.Representation:
             continue
@@ -240,7 +250,7 @@ def _merged(table):
 
 
 def _said(table):
-    order = {"line": 0, "equipment": 1, "structure": 2}
+    order = {"line": 0, "duct": 1, "equipment": 2, "structure": 3}
     out, all_ = [], {"kind": "total", "empty": [], "held": [], "without": [], "parts": 0}
     for (group, material), row in sorted(table.items(), key=lambda t: (order[t[1]["kind"]], t[0])):
         out.append(_row(group, material, row))

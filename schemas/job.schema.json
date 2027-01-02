@@ -2527,6 +2527,143 @@
           "additionalProperties": false
         },
         {
+          "description": "An air duct, rectangular (width_mm and height_mm) or round (diameter_mm), along a list of points: a system of hollow straights and bends joined through ports, on hangers if asked. Refused when a bend doesn't fit or it would end up on its edge. Sizes only: no air flow, pressure loss or noise. Cut openings where it goes through walls.",
+          "properties": {
+            "op": {
+              "const": "duct"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "path_mm": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/num"
+                }
+              },
+              "description": "The corners of the duct's middle line from end to end, [x, y, height above the storey]. Its bends are made at the corners; points on a straight line need no stop."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside, level across the duct."
+            },
+            "height_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside."
+            },
+            "diameter_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Outside, of a round duct, instead of width and height."
+            },
+            "sheet_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Thickness of the sheet (default 1; not from a standard: give your specification's)."
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Inside a bend (default 150)."
+            },
+            "hang_from_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height above the storey of what it hangs from, such as the underside of a slab: adds hangers under every level part. Without it there are none."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two hangers at most (default 2500; not from a standard: give your specification's)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "path_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "A cable ladder along a list of points: a system of straights and bends with side rails and rungs, on hangers if asked. Sizes only: no cable fill, load or strength. Cut openings where it goes through walls.",
+          "properties": {
+            "op": {
+              "const": "cable_tray"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "container": {
+              "$ref": "#/$defs/ref"
+            },
+            "path_mm": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "$ref": "#/$defs/num"
+                }
+              },
+              "description": "The corners of the ladder's middle line from end to end, [x, y, height above the storey]. Its bends are made at the corners; points on a straight line need no stop."
+            },
+            "width_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Over the side rails."
+            },
+            "height_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Of the side rails (default 100; 50, 100, 125 and 150 are usual)."
+            },
+            "rungs_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two rungs at most (default 300)."
+            },
+            "radius_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Inside a bend (default 300)."
+            },
+            "hang_from_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Height above the storey of what it hangs from, such as the underside of a slab: adds hangers under every level part. Without it there are none."
+            },
+            "support_mm": {
+              "$ref": "#/$defs/num",
+              "description": "Between two hangers at most (default 1500; not from a standard: give your specification's)."
+            },
+            "material": {
+              "type": "string",
+              "minLength": 1
+            },
+            "as": {
+              "$ref": "#/$defs/alias"
+            }
+          },
+          "required": [
+            "op",
+            "name",
+            "container",
+            "path_mm",
+            "width_mm"
+          ],
+          "additionalProperties": false
+        },
+        {
           "description": "A tank, vessel or silo from its sizes (one IfcTank): shell, ends, flanged nozzles that pipes can start from or end at, and legs, a skirt or saddles. Sizes only: nothing is calculated for pressure or strength.",
           "properties": {
             "op": {

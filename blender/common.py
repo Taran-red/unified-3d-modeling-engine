@@ -100,6 +100,14 @@ def remove_products(ifc, products):
                         ifc.remove(p)
 
 
+def touching(tree, a, b, within_mm):
+    """The hits of a with b that touch or come closer than within_mm. The clearance search alone misses faces that lie exactly on each other, like a
+    tank in the middle of a floor: it takes them for running into each other, and the search for that doesn't count touching."""
+    if not a or not b:
+        return []
+    return [*tree.clash_clearance_many(a, b, clearance=within_mm / 1000, check_all=True), *tree.clash_collision_many(a, b, allow_touching=True)]
+
+
 def meetings(model, changed, old):
     """Pairs of elements with a changed one in them: {"into": running through each other, "cross": the same by their faces, which also finds
     a wall that ends exactly level with the floor it runs through, "near": touching}."""
@@ -117,7 +125,7 @@ def meetings(model, changed, old):
     pairs = lambda hits: {tuple(sorted(model.by_id(x.id()).GlobalId for x in (h.a, h.b))) for h in hits}  # noqa: E731
     into = pairs(tree.clash_intersection_many(mine, els, tolerance=0.001, check_all=True)) if mine else set()
     cross = pairs(tree.clash_collision_many(mine, els, allow_touching=False)) if mine else set()
-    near = pairs(tree.clash_clearance_many(mine, els, clearance=0.005, check_all=True)) if mine else set()
+    near = pairs(touching(tree, mine, els, 5))
     held = lambda p: old[p[0]]["host"] == p[1] or old[p[1]]["host"] == p[0]  # noqa: E731  a door in its own wall
     free = lambda found: {p for p in found if p[0] != p[1] and not held(p)}  # noqa: E731
     return {"into": free(into), "cross": free(cross), "near": {p for p in near | into if p[0] != p[1]}}
@@ -143,7 +151,11 @@ def quantify(ifc, elements, rules):
 
     ue.get_element_mass_density = known
     try:
-        return qto.quantify(ifc, elements, rules)
+        found = qto.quantify(ifc, elements, rules)
+        for sets in found.values():
+            for name in [k for k, v in sets.items() if not v]:  # rules that find nothing leave an empty set, which IFC doesn't allow
+                del sets[name]
+        return found
     finally:
         ue.get_element_mass_density = density
 

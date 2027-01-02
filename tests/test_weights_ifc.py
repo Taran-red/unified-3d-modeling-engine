@@ -201,3 +201,17 @@ def test_random_lines(seed, tmp_path):
     pipework.finish(p.ifc)
     listed(p.ifc, tmp_path)
     assert judged(p.ifc, tmp_path)[0] == []
+
+
+@pytest.mark.parametrize("version", ["IFC4", "IFC2X3"])
+@pytest.mark.parametrize("op, sizes, kg", [("duct", {"width_mm": 400, "height_mm": 200, "sheet_mm": 1}, 4 * (2 * 0.4 + 2 * 0.198) * 0.001 * 7850), ("duct", {"diameter_mm": 400, "sheet_mm": 1}, 4 * np.pi * 0.399 * 0.001 * 7850),
+                                           ("cable_tray", {"width_mm": 300}, None)])
+def test_ducts_and_cable_trays_hold_no_water(version, op, sizes, kg, tmp_path):
+    import ductwork
+    from common import Resolver
+    p = Plant(version)
+    getattr(ductwork, op)(p.ifc, Resolver(p.ifc, {}, p.aliases), p.body, {"name": "D-1", "container": "$g", "path_mm": [[0, 0, 3000], [4000, 0, 3000]], "material": "S235", **sizes})
+    row = next(r for (group, _), r in listed(p.ifc, tmp_path).items() if group == "D-1")
+    assert row["Kind"] == "duct" and row["Empty_kg"] == row["Full_kg"]
+    assert kg is None or float(row["Empty_kg"]) == pytest.approx(kg, rel=0.005)
+    assert judged(p.ifc, tmp_path)[0] == []

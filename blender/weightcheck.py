@@ -93,10 +93,17 @@ def _named(el, words):
     return any(el.is_a("Ifc" + w) for w in words)
 
 
+def _dry(el):
+    """Is it a piece of duct or cable carrier, which nothing fills? IFC2X3 says so only in its type."""
+    kinds = [r.RelatingType for r in el.IsDefinedBy if r.is_a("IfcRelDefinesByType")] if not hasattr(el, "IsTypedBy") else [r.RelatingType for r in el.IsTypedBy]
+    words = {"DuctSegment", "DuctFitting", "CableCarrierSegment", "CableCarrierFitting", "CableSegment"}
+    return _named(el, words) or any(_named(k, {w + "Type" for w in words}) for k in kinds)
+
+
 def _home(el, line_of):
     """(group, kind) of an element."""
     if el.id() in line_of:
-        return line_of[el.id()], "line"
+        return line_of[el.id()]
     top = None
     up = next((r.RelatingObject for r in el.Decomposes or []), None)
     while up is not None and up.is_a("IfcElementAssembly"):
@@ -128,8 +135,12 @@ def expected(ifc, asked, mesh_of=None):
     for s in (fine, loose):
         s.set("mesher-angular-deflection", 0.08)
     for rel in ifc.by_type("IfcRelAssignsToGroup"):
-        if rel.RelatingGroup.is_a("IfcSystem") and any(_named(o, {"PipeSegment", "FlowSegment"}) for o in rel.RelatedObjects if o.is_a("IfcElement")):
-            line_of.update({o.id(): rel.RelatingGroup.Name for o in rel.RelatedObjects if o.is_a("IfcElement")})
+        mine = [o for o in rel.RelatedObjects if o.is_a("IfcElement")] if rel.RelatingGroup.is_a("IfcSystem") else []
+        dry = [_dry(o) for o in mine]
+        if any(_named(o, {"PipeSegment", "FlowSegment"}) and not d for o, d in zip(mine, dry)):
+            line_of.update({o.id(): (rel.RelatingGroup.Name, "line") for o in mine})
+        elif any(dry):
+            line_of.update({o.id(): (rel.RelatingGroup.Name, "duct") for o in mine})
     dense, given = asked.get("materials", {}), asked.get("items", {})
     els = [e for e in ifc.by_type("IfcElement") if e.Representation and not e.is_a("IfcFeatureElement")]
     meshes = _all_meshes(ifc, els, kernel, fine)

@@ -241,6 +241,8 @@ def _unbuildable(f, parameters, stair=None, pipes=None, hall=None, skin=None):
             return _unbuildable_racking(f, parameters)
         elif f["op"] == "conveyor":
             return _unbuildable_conveyor(f, parameters)
+        elif f["op"] in ("duct", "cable_tray"):
+            return _unbuildable_run(f, parameters)
         elif f["op"] == "hall_cladding":
             return _unbuildable_cladding(f, parameters, hall)
         elif f["op"] == "footing":
@@ -420,6 +422,31 @@ def _unbuildable_conveyor(f, parameters):
     want = conveyors.said(n, f)
     if not any(unknown):
         conveyors.layout(**want)
+    return None
+
+
+def _unbuildable_run(f, parameters):
+    """Why a duct or a cable tray can't be made along its points, or None."""
+    if f["op"] == "duct" and (("diameter_mm" in f) == ("width_mm" in f or "height_mm" in f) or ("width_mm" in f) != ("height_mm" in f)):
+        return "a duct needs width_mm and height_mm, or diameter_mm alone when it is round"
+    unknown = []
+
+    def n(k, usual=None):
+        got = _number(f[k], parameters) if k in f else usual
+        unknown.append(k in f and got is None)
+        return got
+    tray = f["op"] == "cable_tray"
+    points = [[_number(c, parameters) for c in p] for p in f["path_mm"]]
+    wide, high = n("diameter_mm") or n("width_mm"), n("diameter_mm") or n("height_mm", 100.0)
+    sheet, radius, apart, rungs = n("sheet_mm", 1.0), n("radius_mm", 300.0 if tray else 150.0), n("support_mm", 1500.0 if tray else 2500.0), n("rungs_mm", 300.0)
+    top = n("hang_from_mm")
+    if any(unknown) or any(c is None for p in points for c in p):
+        return None
+    for what, v, lo, hi in (("width" if "diameter_mm" not in f else "diameter", wide, 50, 4000), ("height", high, 30, 4000), ("sheet_mm", sheet, 0.3, min(wide, high) / 4),
+                            ("radius_mm", radius, 0 if not tray else 100, 5000), ("support_mm", apart, 500, 6000), ("rungs_mm", rungs, 100, 600)):
+        if not lo <= v <= hi:
+            return f"{what} must be {lo:g} to {hi:g} mm, not {v:g}"
+    _shapes("ducting").layout(points, wide, high, radius, apart, top, round_="diameter_mm" in f)
     return None
 
 
@@ -1025,7 +1052,7 @@ def _rules(job) -> list[str]:
             skins[f["as"]] = f
         if f["op"] in ("stair", "ramp") and "as" in f:
             stairs[f["as"]] = f
-        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
+        if f["op"] in ("wall", "column", "beam", "steel_hall", "pipe_rack", "platform", "pallet_racking", "conveyor", "duct", "cable_tray", "vessel", "equipment", "hall_cladding", "hall_foundations", "footing", "pit", "bund", "loading_dock", "floor_joints", "stair", "ramp", "railing", "roof", "pipe") and not any(p.startswith(where) for p in problems):
             why = _unbuildable(f, job["parameters"], stairs.get(str(f.get("on"))[1:]), pipes, steel.get(str(f.get("hall"))[1:]), skins.get(str(f.get("cladding"))[1:]))
             if why:
                 problems.append(f"{where}: {why}")

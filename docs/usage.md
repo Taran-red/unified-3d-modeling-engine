@@ -389,6 +389,22 @@ files in [samples/](../samples)).
 - **Sizes only**: drive power, belt pull, speed and strength aren't calculated, and guards, side guides and emergency stops aren't drawn.
 - Example: `jobs/examples/demo-conveyors-r1.json`.
 
+### Ducts and cable trays
+```json
+{"op": "duct", "name": "SA-1", "container": "$ground", "path_mm": [[1000, 2000, 3800], [12000, 2000, 3800], [12000, 8500, 3800]], "width_mm": 600, "height_mm": 300, "hang_from_mm": 4500},
+{"op": "duct", "name": "EA-1", "container": "$ground", "path_mm": [[1000, 5000, 3900], [8000, 5000, 3900], [8000, 5000, 2000]], "diameter_mm": 315, "hang_from_mm": 4500},
+{"op": "cable_tray", "name": "CT-1", "container": "$ground", "path_mm": [[1000, 7000, 3500], [10000, 7000, 3500], [10000, 9000, 3500]], "width_mm": 300, "hang_from_mm": 4500}
+```
+- `path_mm` is the middle of the section, corner by corner, with heights above the storey's floor. Each corner becomes a bend, in any direction on plan, or up and down.
+- A duct is rectangular (`width_mm`, `height_mm`) or round (`diameter_mm`) with walls of `sheet_mm`; a cable tray is a ladder: two side rails of `height_mm` and rungs every `rungs_mm`.
+- **`hang_from_mm`** is the underside of the slab or beam above: level stretches then get hangers up to there, `support_mm` apart. Without it there are none. Risers get none either.
+- The sizes you leave out (sheet 1 mm, hangers every 2.5 m and 1.5 m, bends of 150 and 300 mm radius) are ours, not from a standard. Give the project's own.
+- On plans what runs above the cut is dashed, a ladder as one band, with its name and size (`SA-1 600 x 300`) and the height of its underside above the floor: `BOD 3650` for a duct, `BOT 3450` for a tray.
+- `ducts.csv` lists metres with the cut lengths, bends and hangers of every run.
+- The `ducts` and `cable_trays` checks measure every piece again in the finished shape and name whatever stands inside a run or in its hangers, a thing that fits wholly inside a duct too.
+- **Sizes only**: air flow, pressure loss, noise, cable fill and strength aren't calculated. No branches, reducers, dampers, grilles or insulation yet, and holes in walls aren't cut by themselves.
+- Example: `jobs/examples/demo-services-r1.json`.
+
 ### Foundations
 ```json
 {"op": "footing", "name": "Press base", "container": "$ground", "at_mm": [12000, 9000], "size_mm": [3000, 2000], "depth_mm": 800, "top_mm": -20, "material": "C30/37"}
@@ -709,6 +725,7 @@ Everything is published to `runs/<job_id>/verified/`:
 | `strength.csv`, `strength.json`, `preview_strength.png` | A part job has `strength` |
 | `pressure_drop.csv` | A pipe has a `flow` |
 | `pipes.csv` | The job has pipe runs: pipe per line with cut lengths, bends, tees, flanges, gaskets, bolts |
+| `ducts.csv` | The job has ducts or cable trays: metres per run with cut lengths, bends, hangers |
 | `schedule.csv` | With drawings, when the model has doors or windows |
 | `footings.csv` | With a foundation plan: mark, sizes, top, quantity and concrete of the footings |
 | `clashes.bcf` | Any clash found (open it in a BIM tool) |
